@@ -1,9 +1,16 @@
 // Run: node test-match-live.cjs
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const crypto=require('node:crypto');
 const vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
 for(const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
+const fallbackStart=html.indexOf('function fallbackDraftChampion(');
+const fallbackContext=vm.createContext({DRAFT_PATCH:'16.23.1'});
+vm.runInContext(html.slice(fallbackStart,html.indexOf('let DRAFT_CHAMPIONS=',fallbackStart)),fallbackContext);
+for(const [name,id] of [["Bel'Veth",'Belveth'],["Cho'Gath",'Chogath'],["K'Sante",'KSante'],['Nunu & Willump','Nunu'],['Wukong','MonkeyKing']]){
+ fallbackContext.name=name;const champion=vm.runInContext('fallbackDraftChampion(name)',fallbackContext);assert.equal(champion.id,id);assert.ok(champion.img.endsWith('/'+id+'.png'));
+}
 const context=vm.createContext({console,Math:Object.create(Math)});
 let seed=17;
 context.Math.random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -19,6 +26,8 @@ vm.runInContext(`
  function playerOvr(){return 85;}
  const state={club:'Our Team',roster:POS.map((pos,i)=>({n:'Player'+i,pos,r:90})),currentDraft:{side:'blue'}};
 `,context);
+vm.runInContext(fs.readFileSync('assets/riot-map11/map-data.js','utf8'),context);
+vm.runInContext(fs.readFileSync('rift-map.js','utf8'),context);
 vm.runInContext(fs.readFileSync('match-live.js','utf8'),context);
 const start=html.indexOf('function simulateMatch(m){');
 const end=html.indexOf('const ARENA_BG_URL=',start);
@@ -44,21 +53,43 @@ assert.ok(output.w.units.some(u=>u.cs>0),'Minions/camps must produce farm');
 assert.ok(output.w.units.every(u=>u.x>=0&&u.x<=100&&u.y>=0&&u.y<=100));
 assert.ok(output.w.minions.length<200,'Dead waves must be removed');
 assert.equal(output.w.events.at(-1).kind,'nexus');
+assert.equal(output.result.enemyGold,Math.round(output.w.gold[1]/100)/10);
+assert.equal(output.w.towers.length,22);assert.equal(output.w.inhibitors.length,6);
+assert.ok(output.w.events.some(e=>e.kind==='rift'),'Second dragon must transform the Rift');
+assert.equal(output.w.units.reduce((sum,u)=>sum+output.w.A[u.side][u.i],0),output.w.events.filter(e=>e.kind==='kill').reduce((sum,e)=>sum+e.assists.length,0),'Assist feed and KDA must agree');
+assert.ok(output.w.events.some(e=>e.kind==='kill'&&e.assists.length),'Combat must expose assisting players');
+const sources=JSON.parse(fs.readFileSync('assets/riot-map11/SOURCES.json','utf8'));
+for(const [name,source]of Object.entries(sources.assets))assert.equal(crypto.createHash('sha256').update(fs.readFileSync('assets/riot-map11/'+name)).digest('hex'),source.sha256,'Riot image must remain unchanged: '+name);
+const navigation=vm.runInContext(`(()=>{
+ const results=[];
+ for(const rift of Object.keys(HOL_RIFT_NAMES)){
+  const unit={...holRiftNearest({x:4.2,y:95.8},rift),rift},target={x:66,y:70};let steps=0;
+  while(Math.hypot(unit.x-target.x,unit.y-target.y)>1.5&&steps++<1000){
+   const previous={x:unit.x,y:unit.y};unit.stepTime=steps;const oldGate=unit.gateReadyAt;
+   holRiftMove(unit,target,1.4);
+   if(oldGate===unit.gateReadyAt&&!holRiftClear(previous,unit,rift))throw new Error('Crossed Rift wall');
+  }
+  if(steps>=1000)throw new Error('Route stalled: '+rift);results.push(rift);
+ }
+ return results;
+})()`,context);
+assert.equal(navigation.length,7,'All six elemental Rifts plus base must be navigable');
 const series=vm.runInContext(`holLiveSeriesResult([${JSON.stringify(output.result)},${JSON.stringify(output.result)}],{opponent:'Enemy Team'})`,context);
 assert.equal(series.playerRows[0].games,2);
 assert.equal(series.kills,output.result.kills*2);
 assert.equal(series.playerRows[0].k,output.result.playerRows[0].k*2);
 assert.equal(series.sets.length,2);
 const red=vm.runInContext(`(()=>{state.currentDraft.side='red';const w=new HolLiveWorld(36),it=simulateMatchSteps({opponent:'Enemy Team',bo:1},w);it.next();return {home:w.home(0),side:w.mapSide(0)};})()`,context);
-assert.equal(red.home.x,91);assert.equal(red.side,1);
+assert.ok(red.home.x>90);assert.equal(red.side,1);
 assert.throws(()=>vm.runInContext(`(()=>{const w=new HolLiveWorld(),it=simulateMatchSteps({opponent:'Enemy Team',bo:1},w);it.next();w.finish();})()`,context),/넥서스/,'No result may be decided before a nexus falls');
 const respawn=vm.runInContext(`(()=>{
  const w=new HolLiveWorld(),it=simulateMatchSteps({opponent:'Enemy Team',bo:1},w);it.next();
- const killer=w.units[0],victim=w.units[5];w.time=100;w.kill(victim,killer);
- const killed={hp:victim.hp,kills:w.k[0],deaths:w.D[1][0]};w.step(victim.deadUntil);
+ const killer=w.units[0],victim=w.units[5];w.time=100;victim.hits.set('0:1',95);victim.hits.set('0:2',89);w.kill(victim,killer);
+ const killed={hp:victim.hp,kills:w.k[0],deaths:w.D[1][0],assists:w.A[0].slice()};w.step(victim.deadUntil);
  return {killed,hp:victim.hp,maxHp:victim.maxHp,respawned:w.events.some(e=>e.kind==='respawn'&&e.side===1)};
 })()`,context);
 assert.equal(respawn.killed.hp,0);assert.equal(respawn.killed.kills,1);assert.equal(respawn.killed.deaths,1);
+assert.equal(respawn.killed.assists[1],1);assert.equal(respawn.killed.assists[2],0,'Expired damage must not grant an assist');
 assert.ok(respawn.hp>0&&respawn.hp<=respawn.maxHp&&respawn.respawned,'Dead champion must return after its respawn timer');
 const offline=vm.runInContext(`simulateMatch({opponent:'Enemy Team',bo:1})`,context);
 assert.ok(typeof offline.win==='boolean'&&offline.duration>=20,'Offline/quick simulation must still work');

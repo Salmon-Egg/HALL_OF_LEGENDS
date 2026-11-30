@@ -1,17 +1,18 @@
 /* Live match: shared player ratings and result builder; decisions resolve as the clock advances. */
-const HOL_LANES=[[[9,91],[9,22],[22,9],[91,9]],[[9,91],[91,9]],[[9,91],[78,91],[91,78],[91,9]]];
+const HOL_LANES=HOL_RIFT_DATA.lanes;
+const HOL_LANE_SEGMENTS=HOL_LANES.map(points=>points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1])));
+const HOL_LANE_LENGTHS=HOL_LANE_SEGMENTS.map(lengths=>lengths.reduce((a,b)=>a+b,0));
 const holLiveDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function holLanePoint(lane,progress){
- const points=HOL_LANES[lane],lengths=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));
- let distance=Math.max(0,Math.min(1,progress))*lengths.reduce((a,b)=>a+b,0);
+ const points=HOL_LANES[lane],lengths=HOL_LANE_SEGMENTS[lane];
+ let distance=Math.max(0,Math.min(1,progress))*HOL_LANE_LENGTHS[lane];
  for(let i=0;i<lengths.length;i++){
   if(distance<=lengths[i]||i===lengths.length-1){const f=distance/lengths[i];return {x:points[i][0]+(points[i+1][0]-points[i][0])*f,y:points[i][1]+(points[i+1][1]-points[i][1])*f};}
   distance-=lengths[i];
  }
 }
 function holLiveMove(unit,target,speed){
- const distance=holLiveDistance(unit,target),f=Math.min(1,speed/(distance||1));
- unit.x+=(target.x-unit.x)*f;unit.y+=(target.y-unit.y)*f;
+ holRiftMove(unit,target,speed);
 }
 function holLiveChampImage(champion){
  const image=new Image();
@@ -20,7 +21,7 @@ function holLiveChampImage(champion){
  image.src=champion?.img||DD_PLACEHOLDER;return image;
 }
 class HolLiveWorld{
- constructor(duration=34+Math.floor(Math.random()*7)){this.duration=duration;this.time=0;this.gold=[2500,2500];this.dragons=[0,0];this.minions=[];this.events=[];this.firstBlood=false;this.winner=null;this.buffs=[0,0];}
+ constructor(duration=34+Math.floor(Math.random()*7)){this.duration=duration;this.time=0;this.gold=[2500,2500];this.dragons=[0,0];this.minions=[];this.events=[];this.firstBlood=false;this.winner=null;this.buffs=[0,0];this.rift="base";this.dragonCount=0;this.dragonOrder=["infernal","mountain","ocean","cloud","hextech","chemtech"];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this.dragonOrder[i],this.dragonOrder[j]]=[this.dragonOrder[j],this.dragonOrder[i]];}}
  bind(data){
   Object.assign(this,data);this.ourSide=this.draft.side==="red"?1:0;
   this.units=[this.myRoster,this.enemyRoster].flatMap((roster,side)=>POS.map((pos,i)=>{
@@ -28,21 +29,23 @@ class HolLiveWorld{
    const stats=buildInGamePhaseStats(p,pos),base=this.base*(side?-1:1);
    const strength=Math.max(.65,Math.min(1.5,1+((p.r||85)-85)/110+base/70));
    const home=this.home(side),maxHp=pos==="TOP"||pos==="JUG"?1100:900;
-   return {...home,previous:{...home},side,i,pos,name:p.n,champion,stats,strength,maxHp,hp:maxHp,deadUntil:0,recall:0,lane:i===0?0:i===2?1:2,damage:0,cs:0,image:typeof Image==="function"?holLiveChampImage(champion):null};
+   return {...home,previous:{...home},side,i,pos,name:p.n,champion,stats,strength,baseHp:maxHp,maxHp,hp:maxHp,deadUntil:0,recall:0,lane:i===0?0:i===2?1:2,damage:0,cs:0,rift:this.rift,hits:new Map(),image:typeof Image==="function"?holLiveChampImage(champion):null};
   }));
-  this.towers=[0,1].flatMap(side=>[0,1,2].flatMap(lane=>[.13,.24,.36].map((p,tier)=>({...holLanePoint(lane,side?1-p:p),side,lane,tier,hp:2800,maxHp:2800}))).concat([0,1].map(i=>({...holLanePoint(1,side?.96:.04),x:(side?88:12)+i*3,y:(side?12:88)+i*3,side,lane:1,tier:-1,hp:3600,maxHp:3600}))));
-  const camps=[[22,69,"블루",300],[34,77,"두꺼비",120],[27,52,"늑대",120],[48,74,"칼날부리",120],[58,82,"레드",300],[70,83,"돌거북",120]];
-  this.camps=[0,1].flatMap(side=>camps.map(([x,y,name,respawn])=>({x:side?100-x:x,y:side?100-y:y,name,side,respawn,upAt:90,hp:600,maxHp:600})));
-  this.objectives=[{x:66,y:65,name:"드래곤",kind:"dragon",upAt:300,hp:3000,maxHp:3000,respawn:300},{x:34,y:35,name:"공허 유충",kind:"grubs",upAt:360,hp:2000,maxHp:2000,respawn:240}];
-  this.nexuses=[0,1].map(side=>({...this.home(side),side,hp:5000,maxHp:5000}));
+  this.towers=HOL_RIFT_DATA.towers.map(t=>({...t,hp:t.tier===-1?3600:2800,maxHp:t.tier===-1?3600:2800}));
+  this.inhibitors=HOL_RIFT_DATA.inhibitors.map(t=>({...t,hp:1800,maxHp:1800,upAt:0}));
+  this.camps=HOL_RIFT_DATA.camps.map(c=>({...c,upAt:90,hp:600,maxHp:600}));
+  for(const name of ["Baron Crab","Dragon Crab"]){const [x,y]=HOL_RIFT_DATA.objectives[name];this.camps.push({x,y,spawn:{x,y},side:2,name:"바위게",icon:"smallcamp",upAt:210,respawn:150,hp:500,maxHp:500});}
+  const [dx,dy]=HOL_RIFT_DATA.objectives.Dragon,[bx,by]=HOL_RIFT_DATA.objectives.Horde;
+  this.objectives=[{x:dx,y:dy,name:"드래곤",kind:"dragon",element:this.dragonOrder[0],upAt:300,hp:3000,maxHp:3000,respawn:300},{x:bx,y:by,name:"공허 유충",kind:"grubs",upAt:360,hp:2000,maxHp:2000,respawn:240}];
+  this.nexuses=[0,1].map(side=>({...HOL_RIFT_DATA.nexuses[this.mapSide(side)],side,hp:5000,maxHp:5000}));
   this.emit("start",null,"양 팀이 협곡에 진입했습니다.");
  }
- home(side){return (side^this.ourSide)?{x:91,y:9}:{x:9,y:91};}
+ home(side){return holRiftNearest((side^this.ourSide)?{x:95.6,y:4.4}:{x:4.2,y:95.8},this.rift);}
  mapSide(side){return side^this.ourSide;}
  emit(kind,side,text,extra={}){this.events.push({minute:this.time/60,second:this.time,kind,side,text,...extra});}
  alive(unit){return unit.hp>0;}
  towerProtected(tower){
-  if(tower.tier===-1)return [0,1,2].every(lane=>this.towers.some(t=>t.side===tower.side&&t.lane===lane&&t.tier===0&&t.hp>0));
+  if(tower.tier===-1)return this.inhibitors.filter(t=>t.side===tower.side).every(t=>t.hp>0);
   return this.towers.some(t=>t.side===tower.side&&t.lane===tower.lane&&t.tier>tower.tier&&t.hp>0);
  }
  focus(){
@@ -53,15 +56,16 @@ class HolLiveWorld{
   if(unit.recall)return home;
   if(this.time>=this.duration*60-180){
    const enemyMapSide=this.mapSide(unit.side)^1;
-   const tower=this.towers.filter(t=>t.side===enemyMapSide&&t.lane===1&&t.hp>0).sort((a,b)=>b.tier-a.tier)[0];
-   return tower||this.nexuses[unit.side^1];
+   const laneTower=this.towers.filter(t=>t.side===enemyMapSide&&t.lane===1&&t.tier>=0&&t.hp>0).sort((a,b)=>b.tier-a.tier)[0];
+   const inhibitor=this.inhibitors.find(t=>t.side===enemyMapSide&&t.lane===1&&t.hp>0);
+   return laneTower||inhibitor||this.towers.find(t=>t.side===enemyMapSide&&t.tier===-1&&t.hp>0)||this.nexuses[unit.side^1];
   }
   const rotate=unit.pos==="JUG"||unit.pos==="SUP"||unit.pos==="MID"||focus?.kind==="dragon"&&unit.pos==="ADC"||phase>=20&&this.time%240<100;
   if(focus&&rotate){
    return {x:focus.x+(this.mapSide(unit.side)?4:-4)+(unit.i%2)*2,y:focus.y+(this.mapSide(unit.side)?-4:4)};
   }
   if(unit.pos==="JUG"){
-   const camps=this.camps.filter(c=>c.side===this.mapSide(unit.side)&&c.upAt<=this.time+12).sort((a,b)=>holLiveDistance(unit,a)-holLiveDistance(unit,b));
+   const camps=this.camps.filter(c=>(c.side===this.mapSide(unit.side)||c.side===2)&&c.upAt<=this.time+12).sort((a,b)=>holLiveDistance(unit,a)-holLiveDistance(unit,b));
    if(camps.length)return camps[0];
    const ally=this.units.find(u=>u.side===unit.side&&u.i===2);return ally||home;
   }
@@ -75,37 +79,41 @@ class HolLiveWorld{
   victim.hp=0;victim.deadUntil=this.time+Math.min(80,12+Math.floor(this.time/45));victim.recall=0;
   this.K[killer.side][killer.i]++;this.D[victim.side][victim.i]++;this.k[killer.side]++;
   this.gold[killer.side]+=this.firstBlood?300:400;
-  this.units.filter(u=>u.side===killer.side&&u!==killer&&this.alive(u)&&holLiveDistance(u,victim)<15).forEach(u=>{this.A[u.side][u.i]++;this.gold[u.side]+=50;});
-  this.emit("kill",killer.side,`${killer.name} → ${victim.name}`,{killer:killer.i,victim:victim.i,first:!this.firstBlood,x:victim.x,y:victim.y});
+  const assists=this.units.filter(u=>u.side===killer.side&&u!==killer&&this.time-(victim.hits.get(u.side+":"+u.i)??-Infinity)<=10);
+  assists.forEach(u=>{this.A[u.side][u.i]++;this.gold[u.side]+=50;});
+  this.emit("kill",killer.side,`${killer.name} 처치 → ${victim.name}${assists.length?" · 어시스트 "+assists.map(u=>u.name).join(", "):" · 단독 처치"}`,{killer:killer.i,victim:victim.i,assists:assists.map(u=>u.i),first:!this.firstBlood,x:victim.x,y:victim.y});
   this.firstBlood=true;
  }
  step(time){
-  this.time=time;this.units.forEach(u=>{u.previous={x:u.x,y:u.y};});
+  this.time=time;this.units.forEach(u=>{u.previous={x:u.x,y:u.y};u.stepTime=time;});
   if(this.winner!==null)return;
   if(time===65||time>65&&(time-65)%30===0){
-   for(const side of [0,1])for(const lane of [0,1,2])for(let i=0;i<3;i++){
+   for(const side of [0,1])for(const lane of [0,1,2])for(let i=0;i<6;i++){
     const progress=this.mapSide(side)?1-i*.008:i*.008;
     this.minions.push({...holLanePoint(lane,progress),side,lane,progress,hp:280+Math.floor(time/300)*20,born:time});
    }
   }
   this.gold[0]+=10;this.gold[1]+=10;
+  this.camps.filter(c=>c.side===2&&c.upAt<=time).forEach(c=>{const offset=Math.sin(time/17)*1.7;Object.assign(c,holRiftNearest({x:c.spawn.x+offset,y:c.spawn.y+offset},this.rift));});
   const turn=time%2?this.units:[...this.units].reverse();
   for(const u of turn){
+   const levelHp=u.baseHp+Math.min(1500,Math.floor(time/60)*35);if(levelHp>u.maxHp){if(this.alive(u))u.hp+=levelHp-u.maxHp;u.maxHp=levelHp;}
    if(!this.alive(u)){
-    if(time>=u.deadUntil){Object.assign(u,this.home(u.side));u.hp=u.maxHp;this.emit("respawn",u.side,`${u.name} 부활`,{player:u.i});}
+    if(time>=u.deadUntil){Object.assign(u,this.home(u.side));u.hp=u.maxHp;u.hits.clear();this.emit("respawn",u.side,`${u.name} 부활`,{player:u.i});}
     continue;
    }
    if(u.hp<u.maxHp*.20&&!u.recall)u.recall=time+8;
-   if(u.recall){if(time>=u.recall){Object.assign(u,this.home(u.side));u.hp=u.maxHp;u.recall=0;}continue;}
+   if(u.recall){if(time>=u.recall){Object.assign(u,this.home(u.side));u.hp=u.maxHp;u.recall=0;u.hits.clear();}continue;}
    const enemy=this.units.filter(v=>v.side!==u.side&&this.alive(v)&&holLiveDistance(u,v)<16).sort((a,b)=>holLiveDistance(u,a)-holLiveDistance(u,b))[0];
    if(enemy){
-    if(holLiveDistance(u,enemy)>6){holLiveMove(u,enemy,1.4);continue;}
+    if(holLiveDistance(u,enemy)>6){holLiveMove(u,enemy,2.2);continue;}
+    if(!holRiftClear(u,enemy,this.rift)){holLiveMove(u,enemy,2.2);continue;}
     u.recall=0;const phase=INGAME_PHASES[Math.min(5,time<300?0:time<600?1:time<840?2:time<1200?3:time<1800?4:5)].key;
     const items=1+this.gold[u.side]/22000;
     const damage=(12+Math.random()*12)*u.strength*items*(u.stats[phase]||80)/85*(this.buffs[u.side]>time?1.18:1);
-    enemy.hp-=damage;u.damage+=damage;if(enemy.hp<=0)this.kill(enemy,u);
+    enemy.hits.set(u.side+":"+u.i,time);enemy.hp-=damage;u.damage+=damage;if(enemy.hp<=0)this.kill(enemy,u);
    }else{
-    holLiveMove(u,this.target(u),1.4+(u.pos==="JUG"?.15:0));u.hp=Math.min(u.maxHp,u.hp+2);
+    holLiveMove(u,this.target(u),2.2+(u.pos==="JUG"?.15:0));u.hp=Math.min(u.maxHp,u.hp+2);
    }
    if(u.pos==="JUG"&&!enemy){
     const camp=this.camps.find(c=>c.upAt<=time&&holLiveDistance(u,c)<4);
@@ -121,7 +129,7 @@ class HolLiveWorld{
     const blocked=this.towerProtected(enemyTower);
     if(!blocked)enemyTower.hp-=7*(this.buffs[minion.side]>time?1.5:1);
    }
-   else{minion.progress+=(this.mapSide(minion.side)?-1:1)*.006;Object.assign(minion,holLanePoint(minion.lane,minion.progress));}
+   else{minion.progress+=(this.mapSide(minion.side)?-1:1)*2.2/HOL_LANE_LENGTHS[minion.lane];Object.assign(minion,holLanePoint(minion.lane,minion.progress));}
    const champions=this.units.filter(u=>u.side!==minion.side&&this.alive(u)&&!u.recall&&holLiveDistance(u,minion)<6);
    if(champions.length){minion.hp-=champions.reduce((sum,u)=>sum+22*u.strength,0);if(minion.hp<=0){const farmer=champions.find(u=>u.pos!=="SUP")||champions[0];farmer.cs++;this.gold[farmer.side]+=21;}}
   }
@@ -133,15 +141,21 @@ class HolLiveWorld{
    const enemies=this.units.filter(u=>u.side===enemySide&&this.alive(u)&&!u.recall&&holLiveDistance(u,tower)<7);
    const blocked=this.towerProtected(tower);
    if(wave)wave.hp-=55;
-   else if(enemies.length){enemies[0].hp-=95;if(enemies[0].hp<=0){const victim=enemies[0];victim.hp=0;victim.deadUntil=time+30;this.D[victim.side][victim.i]++;this.emit("towerkill",enemySide^1,`${victim.name} 포탑에 처형`,{player:victim.i});}}
+   else if(enemies.length){enemies[0].hp-=95;if(enemies[0].hp<=0){const victim=enemies[0],last=this.units.filter(u=>u.side!==victim.side&&time-(victim.hits.get(u.side+":"+u.i)??-Infinity)<=10).sort((a,b)=>victim.hits.get(b.side+":"+b.i)-victim.hits.get(a.side+":"+a.i))[0];if(last)this.kill(victim,last);else{victim.hp=0;victim.deadUntil=time+30;this.D[victim.side][victim.i]++;this.emit("towerkill",enemySide^1,`${victim.name} 포탑에 처형`,{player:victim.i});}}}
    if(!blocked)tower.hp-=enemies.reduce((sum,u)=>sum+45*u.strength*(1+this.gold[u.side]/22000)*(wave?1:.4),0);
-   // ponytail: base towers represent inhibitors; add separate respawnable inhibitors for a detailed siege model.
    if(blocked)tower.hp=Math.max(1,tower.hp);
    if(tower.hp<=0){tower.destroyed=true;this.gold[enemySide]+=550;this.emit("tower",enemySide,"포탑 파괴",{x:tower.x,y:tower.y});}
   }
+  for(const inhibitor of this.inhibitors){
+   if(inhibitor.hp<=0){if(time>=inhibitor.upAt){inhibitor.hp=inhibitor.maxHp;this.emit("inhibitorRespawn",inhibitor.side^this.ourSide,"억제기 재생");}continue;}
+   if(this.towers.some(t=>t.side===inhibitor.side&&t.lane===inhibitor.lane&&t.tier===0&&t.hp>0))continue;
+   const side=inhibitor.side^this.ourSide^1;
+   inhibitor.hp-=this.units.filter(u=>u.side===side&&this.alive(u)&&!u.recall&&holLiveDistance(u,inhibitor)<7).reduce((sum,u)=>sum+45*u.strength,0);
+   if(inhibitor.hp<=0){inhibitor.upAt=time+300;this.gold[side]+=250;this.emit("inhibitor",side,"억제기 파괴",{lane:inhibitor.lane});}
+  }
   for(const nexus of this.nexuses){
    const side=nexus.side^1;
-   const defended=this.towers.some(t=>t.side===this.mapSide(nexus.side)&&t.hp>0&&t.tier===-1);
+   const defended=this.towers.some(t=>t.side===this.mapSide(nexus.side)&&t.hp>0&&t.tier===-1)||this.inhibitors.filter(t=>t.side===this.mapSide(nexus.side)).every(t=>t.hp>0);
    if(defended)continue;
    const attackers=this.units.filter(u=>u.side===side&&this.alive(u)&&!u.recall&&holLiveDistance(u,nexus)<8);
    nexus.hp-=attackers.reduce((sum,u)=>sum+65*u.strength,0);
@@ -156,16 +170,23 @@ class HolLiveWorld{
    o.hp-=groups[side].reduce((sum,u)=>sum+22*u.strength,0);
    if(o.hp>0)continue;
    this.gold[side]+=o.kind==="baron"?1500:500;
-   this.emit("objective",side,`${o.name} 처치`,{objective:o.kind,x:o.x,y:o.y});
+   this.emit("objective",side,`${o.kind==="dragon"?HOL_DRAGON_NAMES[o.element]+" 드래곤":o.name} 처치`,{objective:o.kind,element:o.element,x:o.x,y:o.y});
    if(o.kind==="dragon"){
-    this.dragons[side]++;
+    this.dragons[side]++;this.dragonCount++;
+    if(this.dragonCount===2)this.setRift(this.dragonOrder[2]);
+    o.element=this.dragonOrder[Math.min(2,this.dragonCount)];
     if(this.dragons[side]===4){this.emit("soul",side,"드래곤의 영혼 획득");o.kind="elder";o.name="장로 드래곤";o.respawn=360;o.maxHp=5000;}
    }else if(o.kind==="baron"||o.kind==="elder")this.buffs[side]=time+180;
    if(o.kind==="grubs"){o.kind="herald";o.name="협곡의 전령";o.upAt=Math.max(840,time+180);o.maxHp=3500;}
-   else if(o.kind==="herald"){o.kind="baron";o.name="내셔 남작";o.upAt=Math.max(1200,time+180);o.respawn=360;o.maxHp=5500;}
+   else if(o.kind==="herald"){[o.x,o.y]=HOL_RIFT_DATA.objectives.Baron;o.kind="baron";o.name="내셔 남작";o.upAt=Math.max(1200,time+180);o.respawn=360;o.maxHp=5500;}
    else o.upAt=time+o.respawn;
    o.hp=o.maxHp;
   }
+ }
+ setRift(rift){
+  if(!HOL_RIFT_DATA.grids[rift])throw new Error("알 수 없는 원소 협곡");
+  this.rift=rift;this.units.forEach(u=>{u.rift=rift;if(!holRiftWalkable(u,rift)){Object.assign(u,holRiftNearest(u,rift));u.previous={x:u.x,y:u.y};}});
+  this.emit("rift",null,HOL_RIFT_NAMES[rift]+"으로 지형이 변화합니다.",{rift});
  }
  finish(){
   if(this.winner===null)throw new Error("넥서스가 파괴되기 전에 결과를 요청했습니다.");
@@ -180,7 +201,20 @@ function holLiveSeriesResult(results,m){
   return {...first,k:rows.reduce((v,x)=>v+x.k,0),d:rows.reduce((v,x)=>v+x.d,0),a:rows.reduce((v,x)=>v+x.a,0),rating:rows.reduce((v,x)=>v+x.rating,0)/rows.length,games:results.length,w:key==="playerRows"?wins:losses,l:key==="playerRows"?losses:wins,mvpAwards:results.filter(r=>r.mvp?.p.n===first.p.n&&key==="playerRows").length};
  });
  const playerRows=aggregate("playerRows"),opponentRows=aggregate("opponentRows"),mvp=playerRows.reduce((a,b)=>a.rating>=b.rating?a:b);
- return {...last,win:wins>losses,score:m.playoff?`${wins}-${losses}`:`${wins} : ${losses}`,duration:results.reduce((sum,r)=>sum+r.duration,0),playerRows,opponentRows,mvp,series:results.length>1,sets:results.map((r,i)=>({set:i+1,win:r.win,duration:r.duration,kills:r.kills,deaths:r.deaths})),kills:results.reduce((v,r)=>v+r.kills,0),deaths:results.reduce((v,r)=>v+r.deaths,0),gold:results.reduce((v,r)=>v+r.gold,0),lines:results.flatMap((r,i)=>r.lines.map(line=>`${i+1}세트 · ${line}`)),opponent:m.opponent};
+ return {...last,win:wins>losses,score:m.playoff?`${wins}-${losses}`:`${wins} : ${losses}`,duration:results.reduce((sum,r)=>sum+r.duration,0),playerRows,opponentRows,mvp,series:results.length>1,sets:results.map((r,i)=>({set:i+1,win:r.win,duration:r.duration,kills:r.kills,deaths:r.deaths})),kills:results.reduce((v,r)=>v+r.kills,0),deaths:results.reduce((v,r)=>v+r.deaths,0),gold:results.reduce((v,r)=>v+r.gold,0),enemyGold:results.every(r=>Number.isFinite(r.enemyGold))?results.reduce((v,r)=>v+r.enemyGold,0):null,events:results.flatMap((r,i)=>(r.events||[]).map(e=>({...e,set:i+1}))),lines:results.flatMap((r,i)=>r.lines.map(line=>`${i+1}세트 · ${line}`)),opponent:m.opponent};
+}
+
+function holMatchResultMarkup(m,r){
+ const safe=fmSafeText,rows=r.playerRows||[],enemyRows=r.opponentRows||[],mvp=r.mvp||rows.slice().sort((a,b)=>b.rating-a.rating)[0];
+ const teamTable=(list,name,ours)=>`<section class="hol-result-team ${ours?"ours":"theirs"}" data-color="${((ours?0:1)^(r.draft?.side==="red"?1:0))?"red":"blue"}"><header>${teamBadgeMarkup(name)}<strong>${safe(name)}</strong><span>${ours?"우리 팀":"상대 팀"}</span></header><table><thead><tr><th scope="col">포지션</th><th scope="col">선수 · 챔피언</th><th scope="col">킬 / 데스 / 어시스트</th><th scope="col">평점</th></tr></thead><tbody>${list.map((row,i)=>{
+  const champion=(ours?r.draft?.ours:r.draft?.theirs)?.[i],isMvp=ours&&row.p?.n===mvp?.p?.n;
+  return `<tr ${isMvp?'class="is-mvp"':""}><td>${safe(row.p?.pos||POS[i])}</td><td><div class="hol-result-player"><img src="${safe(champion?.img||DD_PLACEHOLDER)}" alt="" onerror="ddImgFix(this)"><span><strong>${safe(row.p?.n||"선수")}${isMvp?'<em>MVP</em>':""}</strong><small>${safe(row.champion||champion?.name||"미기록")}</small></span></div></td><td class="hol-result-kda"><b>${row.k||0}</b><span>/</span><b>${row.d||0}</b><span>/</span><b>${row.a||0}</b></td><td class="hol-result-rating">${Number(row.rating||0).toFixed(1)}</td></tr>`;
+ }).join("")}</tbody></table></section>`;
+ const units=[rows,enemyRows].flatMap((list,side)=>list.map((row,i)=>({name:row.p?.n,pos:row.p?.pos,i,side,champion:(side?r.draft?.theirs:r.draft?.ours)?.[i]})));
+ const highlights=(r.events||[]).filter(e=>e.kind!=="nexus").slice(-10);
+ const duration=typeof r.duration==="number"?`총 ${r.duration}분`:safe(r.duration||"시간 미기록");
+ const score=String(r.score||"—"),myKills=rows.reduce((sum,x)=>sum+(x.k||0),0),enemyKills=enemyRows.reduce((sum,x)=>sum+(x.k||0),0);
+ return `<section class="hol-result" aria-label="경기 결과"><header class="hol-result-hero ${r.win?"is-win":"is-loss"}"><div><span>${safe(m.label||"MATCH")} · BO${m.bo||1}</span><h2>${r.win?"승리":"패배"}</h2><p>${safe(r.win?state.club:m.opponent)} 승리 · ${r.sets?.length?r.sets.length+"세트":"경기"} · ${duration}</p></div><div class="hol-result-final-score"><span>${safe(state.club)}</span><strong>${safe(score)}</strong><span>${safe(m.opponent)}</span></div></header><div class="hol-result-summary"><div><span>팀 킬</span><strong>${myKills} <small>vs</small> ${enemyKills}</strong></div><div><span>누적 팀 골드</span><strong>${Number(r.gold||0).toFixed(1)}K <small>vs</small> ${Number.isFinite(r.enemyGold)?Number(r.enemyGold).toFixed(1)+"K":"—"}</strong></div><div><span>우리 팀 MVP</span><strong>${safe(mvp?.p?.n||"—")} <small>${Number(mvp?.rating||0).toFixed(1)}</small></strong></div></div>${r.sets?.length?`<div class="hol-result-sets">${r.sets.map(set=>`<article class="${set.win?"is-win":"is-loss"}"><b>${set.set}세트</b><strong>${set.win?"승리":"패배"}</strong><span>${set.kills} : ${set.deaths} 킬 · ${set.duration}분</span></article>`).join("")}</div>`:""}<div class="hol-result-tables">${teamTable(rows,state.club,true)}${teamTable(enemyRows,m.opponent,false)}</div><details class="hol-result-details"><summary>경기 주요 장면</summary><div class="hol-result-highlights">${highlights.length?highlights.map(event=>`<article><header>${event.set?event.set+"세트 · ":""}${holLiveClock(event.second||0)} · ${event.side===null?"협곡":safe(event.side===0?state.club:m.opponent)}</header>${event.kind==="kill"?holCombatMarkup(event,units):`<p>${safe(event.text)}</p>`}</article>`).join(""):(r.lines||[]).slice(-12).map(line=>`<p>${safe(line)}</p>`).join("")}</div></details>${r.phaseReport?.length?`<details class="hol-result-details"><summary>단계별 능력 비교 · 밴픽 분석</summary><div class="hol-result-phase-head"><span>단계</span><span>${safe(state.club)}</span><span>${safe(m.opponent)}</span></div>${r.phaseReport.map(phase=>`<div class="hol-result-phase-row"><span>${safe(phase.label)}</span><b>${phase.ours}</b><b>${phase.theirs}</b></div>`).join("")}<p>밴픽 전력 보정 ${Number(r.draft?.bonus||0).toFixed(2)} · 조합 ${safe(r.draft?.compScore||"—")} / 10</p></details>`:""}<div class="hol-result-action"><button type="button" id="resultContinue">결과 저장하고 계속하기</button></div></section>`;
 }
 
 let holLiveSession=null;
@@ -192,32 +226,26 @@ function showLiveMatch(m){
  $("matchModalTitle").textContent=m.label||"경기 진행";
  const target=Math.floor((m.playoff?5:m.bo||1)/2)+1;
  const session=holLiveSession={m,target,results:[],speed:1,paused:false,elapsed:0,last:0,shown:0,frame:0,world:null,iterator:null,done:false};
- modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");modal.setAttribute("aria-labelledby","matchModalTitle");
- const trapFocus=event=>{
-  if(event.key!=="Tab")return;
-  const controls=[...body.querySelectorAll("button:not(:disabled)")].filter(button=>button.offsetParent!==null);
-  const first=controls[0],last=controls.at(-1);if(!first)return;
-  if(!body.contains(document.activeElement)||event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
-  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
- };
- document.addEventListener("keydown",trapFocus);
- session.cleanup=()=>document.removeEventListener("keydown",trapFocus);
  const safe=fmSafeText;
- body.innerHTML=`<section class="hol-live" aria-label="경기 생중계"><header class="hol-live-scoreboard"><div class="hol-live-team" id="liveOurTeam"><span>우리 팀</span><strong>${safe(state.club)}</strong><b id="liveOurKills">0</b><small id="liveOurStats">2.5K · 포탑 0 · 용 0</small></div><div class="hol-live-center"><span id="liveSetScore">1세트 · 0 : 0</span><strong id="liveClock">00:00</strong><small id="liveStage">협곡 진입</small></div><div class="hol-live-team" id="liveTheirTeam"><span>상대 팀</span><strong>${safe(m.opponent)}</strong><b id="liveTheirKills">0</b><small id="liveTheirStats">2.5K · 포탑 0 · 용 0</small></div></header><div class="hol-live-controls"><span id="liveRemaining">세트 진행 0:00 · 기본 약 2분</span><div class="hol-live-playback"><button type="button" id="livePause" aria-pressed="false">일시정지</button><div class="hol-live-speeds" aria-label="경기 배속">${[1,1.5,2].map(speed=>`<button type="button" data-live-speed="${speed}" aria-pressed="${speed===1}">${speed}배속</button>`).join("")}</div></div></div><div class="hol-live-progress" aria-hidden="true"><i id="liveProgress"></i></div><div class="hol-live-lineups"><div id="liveOurLineup"></div><div id="liveTheirLineup"></div></div><div class="hol-live-grid"><div class="hol-live-map-panel"><div class="hol-live-section-head"><h3>소환사의 협곡</h3><span id="liveMapStatus">양 팀 전체 시야</span></div><canvas id="liveMap" width="960" height="960" role="img" aria-label="챔피언, 미니언, 정글 몬스터와 포탑의 실시간 위치"></canvas><div class="hol-live-map-key"><span><i class="blue"></i>블루 팀</span><span><i class="red"></i>레드 팀</span><span><i class="camp"></i>정글 캠프</span><span>◆ 주요 오브젝트</span></div></div><aside class="hol-live-feed-panel"><div class="hol-live-section-head"><h3>경기 타임라인</h3><span id="liveEventCount">0개 이벤트</span></div><div class="hol-live-filters" aria-label="이벤트 필터">${[["all","전체"],["kill","킬"],["objective","오브젝트"],["tower","포탑"]].map(([key,label])=>`<button type="button" data-live-filter="${key}" aria-pressed="${key==="all"}">${label}</button>`).join("")}</div><div id="liveFeed" class="hol-live-feed" role="log" aria-label="경기 이벤트" aria-live="polite" aria-relevant="additions"></div><button type="button" id="liveFollow" hidden>최신 이벤트 보기</button></aside></div><p class="hol-live-announcement" id="liveAnnouncement" role="status" aria-live="polite"></p></section>`;
+ body.innerHTML=`<section class="hol-live" aria-label="경기 생중계"><header class="hol-live-scoreboard"><div class="hol-live-team" id="liveOurTeam"><div class="hol-team-identity">${teamBadgeMarkup(state.club)}<div><span>우리 팀</span><strong>${safe(state.club)}</strong></div></div><small id="liveOurStats"></small><b id="liveOurKills" aria-label="우리 팀 킬">0</b></div><div class="hol-live-center"><span id="liveSetScore">1세트 · 0 : 0</span><strong id="liveClock">00:00</strong><small id="liveStage">협곡 진입</small></div><div class="hol-live-team" id="liveTheirTeam"><div class="hol-team-identity">${teamBadgeMarkup(m.opponent)}<div><span>상대 팀</span><strong>${safe(m.opponent)}</strong></div></div><small id="liveTheirStats"></small><b id="liveTheirKills" aria-label="상대 팀 킬">0</b></div></header><div class="hol-gold-lead"><strong id="liveGoldDiff">골드 차이 0</strong><div class="hol-gold-track" aria-label="양 팀 골드 비율"><i id="liveGoldBlue"></i><i id="liveGoldRed"></i><span></span></div></div><div class="hol-live-controls"><span id="liveRemaining">세트 진행 0:00 · 기본 약 2분</span><div class="hol-live-playback" aria-label="경기 진행 제어"><button type="button" id="livePause" aria-pressed="false">일시정지</button><div class="hol-live-speeds" aria-label="경기 배속">${[1,1.5,2].map(speed=>`<button type="button" data-live-speed="${speed}" aria-pressed="${speed===1}">${speed}배속</button>`).join("")}</div></div></div><div class="hol-live-progress" aria-hidden="true"><i id="liveProgress"></i></div><div class="hol-live-lineups"><div id="liveOurLineup"></div><div id="liveTheirLineup"></div></div><div class="hol-live-grid"><div class="hol-live-map-panel"><div class="hol-live-section-head"><h3>소환사의 협곡</h3><span id="liveMapStatus">양 팀 전체 시야</span></div><canvas id="liveMap" width="960" height="960" role="img" aria-label="챔피언, 미니언, 정글 몬스터와 포탑의 실시간 위치"></canvas><div class="hol-live-map-key"><span><i class="blue"></i>블루 팀</span><span><i class="red"></i>레드 팀</span><span><i class="camp"></i>정글 캠프</span><span>◆ 주요 오브젝트</span></div></div><aside class="hol-live-feed-panel"><div class="hol-live-section-head"><h3>경기 타임라인</h3><span id="liveEventCount">0개 이벤트</span></div><div class="hol-live-filters" aria-label="이벤트 필터">${[["all","전체"],["kill","킬"],["objective","오브젝트"],["tower","포탑"]].map(([key,label])=>`<button type="button" data-live-filter="${key}" aria-pressed="${key==="all"}">${label}</button>`).join("")}</div><div id="liveFeed" class="hol-live-feed" role="log" aria-label="경기 이벤트" aria-live="polite" aria-relevant="additions"></div><button type="button" id="liveFollow" hidden>최신 이벤트 보기</button></aside></div><p class="hol-live-announcement" id="liveAnnouncement" role="status" aria-live="polite"></p></section>`;
+ modal.querySelector(".modal-head").append(body.querySelector(".hol-live-playback"));
  const colors=state.currentDraft?.side==="red"?["red","blue"]:["blue","red"];
  $("liveOurTeam").dataset.color=colors[0];$("liveTheirTeam").dataset.color=colors[1];
+ $("liveOurTeam").style.gridColumn=colors[0]==="blue"?"1":"3";$("liveTheirTeam").style.gridColumn=colors[1]==="blue"?"1":"3";
+ $("liveOurLineup").style.order=colors[0]==="blue"?0:1;$("liveTheirLineup").style.order=colors[1]==="blue"?0:1;
  session.filter="all";session.follow=true;
- $("liveFeed").addEventListener("scroll",()=>{const el=$("liveFeed");session.follow=el.scrollHeight-el.scrollTop-el.clientHeight<50;$("liveFollow").hidden=session.follow;});
+ $("liveFeed").addEventListener("scroll",()=>{if(holLiveSession!==session)return;const el=$("liveFeed");if(!el)return;session.follow=el.scrollHeight-el.scrollTop-el.clientHeight<50;$("liveFollow").hidden=session.follow;});
  $("liveFollow").onclick=()=>{session.follow=true;$("liveFeed").scrollTop=$("liveFeed").scrollHeight;$("liveFollow").hidden=true;};
- body.querySelectorAll("[data-live-speed]").forEach(button=>button.onclick=()=>{session.speed=Number(button.dataset.liveSpeed);body.querySelectorAll("[data-live-speed]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));});
+ modal.querySelectorAll("[data-live-speed]").forEach(button=>button.onclick=()=>{session.speed=Number(button.dataset.liveSpeed);modal.querySelectorAll("[data-live-speed]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));});
  $("livePause").onclick=()=>{session.paused=!session.paused;$("livePause").textContent=session.paused?"계속 진행":"일시정지";$("livePause").setAttribute("aria-pressed",String(session.paused));};
  body.querySelectorAll("[data-live-filter]").forEach(button=>button.onclick=()=>{session.filter=button.dataset.liveFilter;body.querySelectorAll("[data-live-filter]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));holRenderLiveFeed(session,true);});
  const fail=error=>{
   console.error("Live match simulation error",error);session.paused=true;$("livePause").disabled=true;
   $("liveAnnouncement").textContent="경기 진행 중 오류가 발생했습니다. 아래 버튼으로 같은 경기를 다시 시작하세요.";
-  const retry=document.createElement("button");retry.textContent="경기 다시 시작";retry.onclick=()=>{cancelAnimationFrame(session.frame);session.cleanup();holLiveSession=null;showLiveMatch(m);};$("liveAnnouncement").append(retry);retry.focus();
+  const retry=document.createElement("button");retry.textContent="경기 다시 시작";retry.onclick=()=>{cancelAnimationFrame(session.frame);holLiveSession=null;showLiveMatch(m);};$("liveAnnouncement").append(retry);retry.focus();
  };
  const startSet=()=>{
+  modal.scrollTop=0;
   session.world=new HolLiveWorld();session.iterator=simulateMatchSteps({...m,bo:1,playoff:false},session.world);
   session.next=session.iterator.next();session.elapsed=0;session.shown=0;session.follow=true;session.filter=session.filter||"all";
   $("liveFeed").replaceChildren();$("liveAnnouncement").textContent="";
@@ -236,7 +264,7 @@ function showLiveMatch(m){
    $("liveAnnouncement").textContent=`${result.win?state.club:m.opponent} ${session.results.length}세트 승리. 다음 세트를 시작합니다.`;
    session.between=2;session.nextSet=startSet;return;
   }
-  session.done=true;cancelAnimationFrame(session.frame);session.cleanup();holLiveSession=null;
+  session.done=true;cancelAnimationFrame(session.frame);holLiveSession=null;
   try{showMatchResult(m,holLiveSeriesResult(session.results,m));}
   catch(error){console.error("Live match result render error",error);showEmergencyMatchResult(m,holLiveSeriesResult(session.results,m));}
   ($("resultContinue")||$("emergencyContinue"))?.focus();
@@ -273,14 +301,26 @@ function holRenderLiveStats(session){
  ["Our","Their"].forEach((label,side)=>{
   $(`live${label}Kills`).textContent=w.k[side];
   const towers=w.towers.filter(t=>t.side!==w.mapSide(side)&&t.hp<=0).length;
-  $(`live${label}Stats`).textContent=`${(w.gold[side]/1000).toFixed(1)}K · 포탑 ${towers} · 용 ${w.dragons[side]}`;
+  $(`live${label}Stats`).innerHTML=`<span class="hol-gold-total"><small>골드</small><b>${(w.gold[side]/1000).toFixed(1)}K</b></span><span title="파괴한 포탑"><img src="assets/riot-map11/tower.png" alt="포탑"><b>${towers}</b></span><span title="획득한 드래곤"><img src="assets/riot-map11/dragon_infernal.png" alt="드래곤"><b>${w.dragons[side]}</b></span>`;
  });
+ const difference=w.gold[0]-w.gold[1],leader=difference>=0?0:1;
+ $("liveGoldDiff").textContent=difference===0?"골드 동률":`${w.teams[leader]} +${(Math.abs(difference)/1000).toFixed(1)}K 골드 우세`;
+ $("liveGoldDiff").dataset.color=w.mapSide(leader)?"red":"blue";
+ const blue=w.gold[w.ourSide],red=w.gold[w.ourSide^1];
+ $("liveGoldBlue").style.width=`${blue/(blue+red)*100}%`;$("liveGoldRed").style.width=`${red/(blue+red)*100}%`;
+ $("liveMapStatus").textContent=HOL_RIFT_NAMES[w.rift]+" · 전체 시야";
  w.units.forEach(u=>{
   const el=document.querySelector(`[data-live-player="${u.side}-${u.i}"]`);if(!el)return;
   el.classList.toggle("is-dead",!w.alive(u));el.querySelector(".hol-live-death").textContent=w.alive(u)?"":Math.max(0,u.deadUntil-w.time);
-  el.querySelector(".hol-live-kda").textContent=`${w.K[u.side][u.i]}/${w.D[u.side][u.i]}/${w.A[u.side][u.i]}`;
+  el.querySelector(".hol-live-kda").textContent=`${w.K[u.side][u.i]}/${w.D[u.side][u.i]}/${w.A[u.side][u.i]}`;el.querySelector(".hol-live-kda").title=`킬 ${w.K[u.side][u.i]} · 데스 ${w.D[u.side][u.i]} · 어시스트 ${w.A[u.side][u.i]}`;
   el.querySelector(".hol-live-hp i").style.width=`${Math.max(0,u.hp/u.maxHp*100)}%`;
  });
+}
+function holCombatMarkup(event,units){
+ const safe=fmSafeText,killer=units.find(u=>u.side===event.side&&u.i===event.killer),victim=units.find(u=>u.side!==event.side&&u.i===event.victim);
+ const participant=(unit,label)=>`<div class="hol-kill-participant ${label==="킬"?"is-killer":"is-victim"}"><small>${label}</small><img src="${safe(unit?.champion?.img||DD_PLACEHOLDER)}" alt="${safe(unit?.champion?.name||"")}" onerror="ddImgFix(this)"><span><strong>${safe(unit?.name||"선수")}</strong><small>${safe(unit?.champion?.name||unit?.pos||"")}</small></span></div>`;
+ const assists=(event.assists||[]).map(i=>units.find(u=>u.side===event.side&&u.i===i)).filter(Boolean);
+ return `<div class="hol-kill-duel">${participant(killer,"킬")}<span class="hol-kill-versus" aria-hidden="true">⚔</span>${participant(victim,"데스")}</div><div class="hol-kill-assists"><b>${assists.length?"어시스트":"단독 처치"}</b>${assists.map(u=>`<span><img src="${safe(u.champion?.img||DD_PLACEHOLDER)}" alt="" onerror="ddImgFix(this)">${safe(u.name)}</span>`).join("")}</div>`;
 }
 function holRenderLiveFeed(session,reset=false){
  const w=session.world,feed=$("liveFeed"),safe=fmSafeText;if(!feed)return;
@@ -289,15 +329,14 @@ function holRenderLiveFeed(session,reset=false){
  const events=w.events.slice(session.shown);session.shown=w.events.length;
  for(const event of events){
   if(event.kind==="respawn")continue;
-  const type=event.kind==="soul"?"objective":event.kind==="towerkill"?"kill":event.kind;
+  const type=["soul","rift"].includes(event.kind)?"objective":event.kind==="towerkill"?"kill":event.kind==="inhibitor"?"tower":event.kind;
   if(session.filter!=="all"&&type!==session.filter)continue;
   const row=document.createElement("article");row.className="hol-live-event";
   row.dataset.color=event.side===null?"neutral":w.mapSide(event.side)?"red":"blue";
-  const label=event.first?"퍼스트 블러드":({kill:"챔피언 처치",towerkill:"포탑 처형",respawn:"부활",objective:"오브젝트 확보",soul:"드래곤의 영혼",tower:"포탑 파괴",nexus:"넥서스 파괴",start:"경기 시작"}[event.kind]||"경기 진행");
+  const label=event.first?"퍼스트 블러드":({kill:"챔피언 처치",towerkill:"포탑 처형",respawn:"부활",objective:"오브젝트 확보",soul:"드래곤의 영혼",tower:"포탑 파괴",inhibitor:"억제기 파괴",inhibitorRespawn:"억제기 재생",rift:"원소 협곡 변화",nexus:"넥서스 파괴",start:"경기 시작"}[event.kind]||"경기 진행");
   let content=safe(event.text);
   if(event.kind==="kill"){
-   const killer=w.units.find(u=>u.side===event.side&&u.i===event.killer),victim=w.units.find(u=>u.side!==event.side&&u.i===event.victim);
-   content=`<span class="hol-live-event-player"><img src="${safe(killer.champion?.img||DD_PLACEHOLDER)}" alt="" onerror="ddImgFix(this)"><b>${safe(killer.name)}</b></span><span class="hol-live-kill-label">처치</span><span class="hol-live-event-player"><img src="${safe(victim.champion?.img||DD_PLACEHOLDER)}" alt="" onerror="ddImgFix(this)"><b>${safe(victim.name)}</b></span>`;
+   content=holCombatMarkup(event,w.units);
   }
   row.innerHTML=`<div class="hol-live-event-meta"><time>${holLiveClock(event.second)}</time><strong>${label}</strong>${event.side!==null?`<span>${safe(w.teams[event.side])}</span>`:""}</div><div class="hol-live-event-content">${content}</div>`;feed.append(row);
  }
@@ -308,29 +347,31 @@ function holDrawLiveMap(session,fraction){
  const canvas=$("liveMap");if(!canvas)return;
  const c=canvas.getContext("2d"),w=session.world,s=canvas.width/100,colors=["#63a6ff","#ff657c"];
  c.setTransform(s,0,0,s,0,0);c.clearRect(0,0,100,100);
- c.fillStyle="#11252c";c.fillRect(0,0,100,100);
- c.strokeStyle="#29474a";c.lineWidth=12;c.lineCap="round";
- for(const points of HOL_LANES){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();}
- c.strokeStyle="#244753";c.lineWidth=10;c.beginPath();c.moveTo(13,13);c.bezierCurveTo(42,25,58,75,87,87);c.stroke();
- const terrain=[[19,37,5,12],[39,57,9,4],[42,19,11,4],[64,26,10,5],[76,49,4,10],[53,81,9,4],[18,58,4,7],[81,37,4,7]];
- for(const [x,y,rx,ry]of terrain){c.fillStyle="#0b1b22";c.beginPath();c.ellipse(x,y,rx,ry,-.6,0,Math.PI*2);c.fill();c.strokeStyle="#34504b";c.lineWidth=.35;c.stroke();}
+ const texture=holRiftImage(HOL_RIFT_DATA.textures[w.rift]);
+ c.fillStyle="#081716";c.fillRect(0,0,100,100);
+ if(texture?.complete&&texture.naturalWidth)c.drawImage(texture,0,0,100,100);
  c.textAlign="center";c.textBaseline="middle";
- for(const side of [0,1]){
-  const home=w.home(side);c.fillStyle=colors[w.mapSide(side)]+"33";c.beginPath();c.arc(home.x,home.y,8,0,Math.PI*2);c.fill();
-  c.fillStyle=w.nexuses[side].hp<=0?"#435252":colors[w.mapSide(side)];c.beginPath();c.moveTo(home.x,home.y-3);c.lineTo(home.x+3,home.y);c.lineTo(home.x,home.y+3);c.lineTo(home.x-3,home.y);c.closePath();c.fill();
+ for(const nexus of w.nexuses){
+  if(nexus.hp<=0)continue;holRiftDrawIcon(c,"icon_ui_nexus_minimap_v2",nexus.x,nexus.y,5,w.mapSide(nexus.side));
  }
  for(const camp of w.camps){
-  c.fillStyle=camp.upAt>w.time?"#4a5b5b":"#dfc796";c.beginPath();c.arc(camp.x,camp.y,camp.upAt>w.time?.65:1.15,0,Math.PI*2);c.fill();
-  if(camp.upAt>w.time){c.fillStyle="#9daeb1";c.font="1.7px sans-serif";c.fillText(Math.ceil(camp.upAt-w.time),camp.x,camp.y+2.3);}
+  if(camp.upAt<=w.time)holRiftDrawIcon(c,camp.icon||"smallcamp",camp.x,camp.y,3.1);
+  else{c.fillStyle="#091815bb";c.beginPath();c.arc(camp.x,camp.y,1.7,0,Math.PI*2);c.fill();c.fillStyle="#dfd7b4";c.font="1.7px sans-serif";c.fillText(Math.ceil(camp.upAt-w.time),camp.x,camp.y);}
  }
  for(const tower of w.towers){
-  c.fillStyle=tower.hp<=0?"#435252":colors[tower.side];const size=tower.hp<=0?.7:1.4;c.fillRect(tower.x-size,tower.y-size,size*2,size*2);
-  if(tower.hp>0&&tower.hp<tower.maxHp){c.fillStyle="#111e24";c.fillRect(tower.x-2,tower.y+2,4,.5);c.fillStyle=colors[tower.side];c.fillRect(tower.x-2,tower.y+2,4*tower.hp/tower.maxHp,.5);}
+  if(tower.hp<=0){c.fillStyle="#444a45";c.fillRect(tower.x-.5,tower.y-.5,1,1);continue;}
+  holRiftDrawIcon(c,"tower",tower.x,tower.y,3.6,tower.side);
+  if(tower.hp<tower.maxHp){c.fillStyle="#111e24";c.fillRect(tower.x-2,tower.y+2,4,.6);c.fillStyle=colors[tower.side];c.fillRect(tower.x-2,tower.y+2,4*tower.hp/tower.maxHp,.6);}
+ }
+ for(const inhibitor of w.inhibitors){
+  if(inhibitor.hp>0)holRiftDrawIcon(c,"icon_ui_inhibitor_minimap_v2",inhibitor.x,inhibitor.y,3.6,inhibitor.side);
+  else{c.fillStyle="#edd6a4";c.font="1.6px sans-serif";c.fillText(Math.ceil(inhibitor.upAt-w.time),inhibitor.x,inhibitor.y);}
  }
  for(const o of w.objectives){
-  const active=o.upAt<=w.time;c.fillStyle=active?"#f4d48b":"#2c4047";c.beginPath();c.arc(o.x,o.y,3,0,Math.PI*2);c.fill();
-  c.fillStyle=active?"#1c292e":"#9aadb4";c.font="bold 2.5px sans-serif";c.fillText(active?({dragon:"용",elder:"장로",grubs:"유충",herald:"전령",baron:"바론"}[o.kind]):Math.ceil(o.upAt-w.time),o.x,o.y);
-  if(active&&o.hp<o.maxHp){c.fillStyle="#f4d48b";c.fillRect(o.x-3,o.y+4,6*o.hp/o.maxHp,.65);}
+  const active=o.upAt<=w.time;
+  if(active){const icon=o.kind==="dragon"?"dragon_"+o.element:o.kind==="elder"?"dragon_elder":o.kind==="grubs"?"grub":o.kind==="herald"?"riftherald":"baron";holRiftDrawIcon(c,icon,o.x,o.y,6);}
+  else{c.fillStyle="#0b1f20cc";c.beginPath();c.arc(o.x,o.y,2.8,0,Math.PI*2);c.fill();c.fillStyle="#e4d3ae";c.font="bold 1.9px sans-serif";c.fillText(holLiveClock(o.upAt-w.time),o.x,o.y);}
+  if(active&&o.hp<o.maxHp){c.fillStyle="#eed394";c.fillRect(o.x-3,o.y+3.7,6*o.hp/o.maxHp,.65);}
  }
  for(const minion of w.minions){c.fillStyle=colors[w.mapSide(minion.side)];c.beginPath();c.arc(minion.x,minion.y,.4,0,Math.PI*2);c.fill();}
  const recent=w.events.filter(e=>e.kind==="kill"&&w.time-e.second<8);

@@ -1,0 +1,113 @@
+{
+  "owner": "Riot Games",
+  "provider": "CommunityDragon",
+  "geometry": "https://raw.communitydragon.org/latest/game/data/maps/mapgeometry/map11/base_srx.materials.bin.json",
+  "shipping": "https://raw.communitydragon.org/latest/game/data/maps/shipping/map11/map11.bin.json",
+  "navigation": "128x128 passability sampled from client minimap wall textures; not the binary game navmesh",
+  "assets": {
+    "2dlevelminimap_base_baron1.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/maps/info/map11/2dlevelminimap_base_baron1.png",
+      "sha256": "2c31d30589ab04a50b3edb9ab85f69c7f22b3ef2d34c7d6e70fb7cc649b6f722"
+    },
+    "2dlevelminimap_infernal_baron1.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/maps/info/map11/2dlevelminimap_infernal_baron1.png",
+      "sha256": "83c2c36881adb2860ad449f5cb997972366725ad10a113a59b778e223f15f1aa"
+    },
+    "2dlevelminimap_mountain_baron1.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/maps/info/map11/2dlevelminimap_mountain_baron1.png",
+      "sha256": "09dcba0fad08fcae2ee7bb72b03aa1f9d0f83804cd18280d5a8edc7452c6760c"
+    },
+    "2dlevelminimap_ocean_baron1.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/maps/info/map11/2dlevelminimap_ocean_baron1.png",
+      "sha256": "dd22d3a159391ad8e336d92fd5a0706da240b5a0813cdedb451f7632a8000af6"
+    },
+    "2dlevelminimap_cloud_baron1.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/maps/info/map11/2dlevelminimap_cloud_baron1.png",
+      "sha256": "2ebd9d13f63f51dc8d979223d460aef8d20f8634c790aac6938437cf7e557068"
+    },
+    "2dlevelminimap_hextech_baron1.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/maps/info/map11/2dlevelminimap_hextech_baron1.png",
+      "sha256": "2bd5066ad2f27e93e328844b8893bcd5e05be5bb815004293113fa3c36a706ed"
+    },
+    "tower.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/tower.png",
+      "sha256": "c377ad5452dbf5539847acb84fb02881c777682c05a83c0dfe80bed64b2bf084"
+    },
+    "tower_red_bounty.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/tower_red_bounty.png",
+      "sha256": "9b5e371d034fab87bc8c00c46fd2330a793848c2bf880f287fb23c587e0b3dcf"
+    },
+    "tower_blue_bounty.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/tower_blue_bounty.png",
+      "sha256": "0f1fd7008ad7359ec258976436b919338ba67c162b093fe27b5b49e7bc0d363d"
+    },
+    "icon_ui_inhibitor_minimap_v2.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/icon_ui_inhibitor_minimap_v2.png",
+      "sha256": "f9d19325e3464e694c273a65c0d86c2f6186a1e1a2cf011f34c9ffa28d5b50cf"
+    },
+    "icon_ui_nexus_minimap_v2.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/icon_ui_nexus_minimap_v2.png",
+      "sha256": "05381ed8b6108823a38856ea69f89872107cc08615fccad20a5dc5c09b8b74f7"
+    },
+    "blue.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/blue.png",
+      "sha256": "0b513737c106fe6962185e9795f72dca0b1df27fc9e35e4a2cb1441d796c5750"
+    },
+    "flamered.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/flamered.png",
+      "sha256": "6a21db62f6faf2291c32e0425e07cd4ea18d33f18ea466853eb8a1169ee98849"
+    },
+    "camp.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/camp.png",
+      "sha256": "9a90333d88606c17ca043f45946cfa9e59b30b4f2b6cede7dbcfb4176cf18b92"
+    },
+    "smallcamp.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/smallcamp.png",
+      "sha256": "10ed05acad46732ddc068486bf32ed0091d833837359833164501425462949a7"
+    },
+    "grub.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/grub.png",
+      "sha256": "fc227d339710e3f4cc7b829f76b373de3248d8fd6568e2d6b06bc2789b4dadbf"
+    },
+    "baron.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/baron.png",
+      "sha256": "e1d208f19982f9c1bd6ac380879e4438f55ada15326663e142c38c607d861564"
+    },
+    "riftherald.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/riftherald.png",
+      "sha256": "12ffad9928a29f17ee45e085db039ba2e4e066d960c54d998f2683af598fd5f8"
+    },
+    "dragon_elder.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/dragon_elder.png",
+      "sha256": "046b400023b9f5e3b6eda24ecfde326fa55e1a07fc3227d5d579bf12b96137a2"
+    },
+    "minimapicon_hexgate.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/minimapicon_hexgate.png",
+      "sha256": "49eeaef735ad82affc871ab45d9dcb68aa90b4f45642734b3ae972d8f54d8937"
+    },
+    "dragon_infernal.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/dragon_infernal.png",
+      "sha256": "1cbdc179f139465b06480780bb739049f5e653a83f70655e718eb6a3fde0b0ad"
+    },
+    "dragon_mountain.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/dragon_mountain.png",
+      "sha256": "0b154f13184920bb03a92f38e812b386962aa7deb46af2f82d143ad130431352"
+    },
+    "dragon_ocean.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/dragon_ocean.png",
+      "sha256": "edeef83cc787d503d4039347e01728f9746de03b322c58d2be641568e004311e"
+    },
+    "dragon_cloud.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/dragon_cloud.png",
+      "sha256": "04d51eefcdec3906475e71eb7f7a6f69bbfde64fd6fe69a8f462837bd714b096"
+    },
+    "dragon_hextech.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/dragon_hextech.png",
+      "sha256": "bc555144cb6337254c229180aecde8a760f7a94114d4e23a1d0c14f4e2eee96e"
+    },
+    "dragon_chemtech.png": {
+      "url": "https://raw.communitydragon.org/latest/game/assets/ux/minimap/icons/dragon_chemtech.png",
+      "sha256": "c67ce233349c75714d4fee9cf6b108fee0756b14a9057e591739cf96a76e2127"
+    }
+  }
+}
