@@ -49,16 +49,16 @@ V5.22 변경 사항
 - 업데이트 안내창 라이트모드, 선수 얼굴 프리뷰 가시성, 메인 버튼 글씨 대비, 로드맵 높이를 정리했습니다.
 
 방법 1 · Wrangler로 Workers에 배포
-1. 압축을 풀고 wrangler.jsonc와 public 폴더가 함께 있는 폴더를 엽니다.
+1. wrangler.jsonc와 index.html이 함께 있는 저장소 루트 폴더를 엽니다.
 2. 기존 Worker를 업데이트하려면 wrangler.jsonc의 name을 기존 Worker 이름과 똑같이 둡니다.
 3. 해당 폴더에서 npx wrangler login을 실행해 Cloudflare에 로그인합니다.
 4. 같은 폴더에서 npx wrangler deploy를 실행합니다.
 5. 배포가 끝나면 Cloudflare가 보여주는 https://<worker-name>.<account>.workers.dev/ 주소를 엽니다.
 
 압축 파일 자체나 index.html 파일을 브라우저 주소창에 올리거나 직접 열면 게임 사이트가 배포되지 않습니다.
-Workers 대시보드에서 정적 사이트를 올리는 경우에는 ZIP 파일이 아니라 public 폴더 안의 파일 전체를 정적 자산으로 배포해야 합니다.
+Workers 대시보드에서 정적 사이트를 올리는 경우에는 ZIP 파일이 아니라 index.html, assets, icons, sw.js, manifest.webmanifest, _headers를 정적 자산으로 배포해야 합니다.
 
-배포된 첫 화면은 public/index.html을 보여주도록 설정되어 있습니다. HTML은 브라우저에서 열리고, 이미지·아이콘은 public/assets와 public/icons에서 불러옵니다.
+배포된 첫 화면은 루트 index.html을 보여줍니다. 이미지·아이콘은 assets와 icons에서 불러옵니다.
 기존 브라우저 커리어 저장 데이터는 유지됩니다. 다른 기기로 커리어를 옮기는 Google 로그인 기능은 아직 연결되지 않았습니다.
 
 V5.20 주요 변경
