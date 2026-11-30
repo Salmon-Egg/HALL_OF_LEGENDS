@@ -2,6 +2,8 @@
 *
 !index.html
 !sw.js
+!match-live.js
+!match-live.css
 !manifest.webmanifest
 !assets/
 !assets/**

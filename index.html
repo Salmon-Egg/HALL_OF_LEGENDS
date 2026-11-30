@@ -4456,36 +4456,7 @@ function showEmergencyMatchResult(m,r){
  $("emergencyContinue").onclick=()=>{try{applyMatchResult(r)}catch(e){console.error(e)}$("matchOverlay").classList.add("hidden");try{renderDashboard();show("dashboard")}catch(e){console.error(e)}};
 }
 function showMatchLoading(m=activeDraft?.match||makeMatch()){
- matchBusy=true;
- const title=$("matchModalTitle"),body=$("matchBody"),overlay=$("matchOverlay"),close=$("closeMatch");
- if(!title||!body||!overlay){matchBusy=false;return;}
- title.textContent=m.label||"MATCH";
- body.innerHTML=`<div class="load-title">MATCH SIMULATION</div><div class="load-big">${state.club} <span style="color:#8ea4c4">VS</span> ${m.opponent}</div><p class="tiny" style="text-align:center">밴픽 분석 · 라인전 시뮬레이션 · 오브젝트 경쟁 · 넥서스 파괴</p><div class="load-track"><i id="loadBar" style="width:8%"></i></div><div class="load-percent" id="loadPercent">8%</div><div class="load-title" id="loadStatus">경기 데이터를 불러오는 중</div>`;
- overlay.classList.remove("hidden");if(close)close.classList.add("hidden");
- // Use one bounded task instead of a repeating timer that can leave the modal at 100%.
- const status=$("loadStatus"),bar=$("loadBar"),pct=$("loadPercent");
- const stages=["극초반 설계 · 인베이드와 와드 동선","극초반 라인전 · 첫 귀환 전","유충 및 첫 드래곤 교전","중반 라인전 · 14분 전","14분 이후 사이드 운영","오브젝트 시야·진입 설계","최종 경기 결과 집계"];
- let stage=0;
- const advance=()=>{
-  try{
-   stage++;
-   const progress=stage>=7?100:Math.round(stage/7*100);
-   if(bar)bar.style.width=progress+"%";
-   if(pct)pct.textContent=progress+"%";
-   if(status)status.textContent=stages[Math.min(stage-1,6)];
-   if(stage<7){setTimeout(advance,145);return;}
-   if(bar)bar.style.width="100%";if(pct)pct.textContent="100%";
-   let result;
-   try{result=simulateMatch(m);}catch(err){console.error("Match simulation error:",err?.stack||err);result=buildEmergencyMatchResult(m,`경기 계산 오류: ${String(err?.message||err||"알 수 없는 오류")}`);}
-   // Render immediately in this task; don't rely on a second timer to leave the 100% screen.
-   try{showMatchResult(m,result);}catch(err){console.error("Match result render error",err);showEmergencyMatchResult(m,buildEmergencyMatchResult(m,"결과 화면 표시 중 오류가 발생했습니다."));}
-  }catch(err){
-   console.error("Match transition error",err);
-   try{showEmergencyMatchResult(m,buildEmergencyMatchResult(m,"경기 진행 단계에서 오류가 발생해 복구 결과를 표시합니다."));}
-   catch(fatal){matchBusy=false;body.innerHTML=`<strong>경기 결과 처리 오류</strong><p>결과 화면을 표시하지 못했습니다. 경기 진행을 다시 시도해 주세요.</p><button id="retryMatchResult">다시 시도</button>`;const b=$("retryMatchResult");if(b)b.onclick=()=>showMatchLoading(m);}
-  }
- };
- setTimeout(advance,160);
+ showLiveMatch(m);
 }
 // V90: Six-stage in-game profile. These attributes are kept separate from career box-score stats.
 const INGAME_PHASES=[
@@ -4599,6 +4570,11 @@ function resolveSixPhaseFlow(myRoster,enemyRoster,myLabel,oppLabel){
 }
 
 function simulateMatch(m){
+ const steps=simulateMatchSteps(m);let next=steps.next();
+ while(!next.done)next=steps.next();
+ return next.value;
+}
+function* simulateMatchSteps(m,live=null){
  const sg=x=>1/(1+Math.exp(-x)),R=Math.random;
  const avg=Number.isFinite(teamPower())?teamPower():85,oppRating=Number.isFinite(teamRating(m?.opponent))?teamRating(m?.opponent):85;
  const draft=state.currentDraft&&typeof state.currentDraft==="object"?state.currentDraft:{};
@@ -4631,7 +4607,19 @@ function simulateMatch(m){
  const ev=[],add=(mi,x)=>ev.push({minute:Math.floor(mi),text:x}),nm=i=>i===0?myLabel:oppLabel;
  let G=0,t=0,fb=0,ended=-1,nextDrg=5,nextBaron=20,herald=0,soul=-1,soulT=0,elder=0,firstTower=0;
  const drg=[0,0],tw=[0,0],buff=[0,0];
- for(t=1;t<=52&&ended<0;t++){
+ if(live)live.bind({myRoster,enemyRoster,draft,mine,theirs,base,K,D,A,k,events:ev,teams:[myLabel,oppLabel]});
+ for(t=1;(live||t<=52)&&ended<0;t++){
+  if(live){
+   for(let second=0;second<60;second++){
+    live.step((t-1)*60+second+1);
+    yield live;
+    if(live.winner!==null)break;
+   }
+   G=live.gold[0]-live.gold[1];
+   for(const s of [0,1]){drg[s]=live.dragons[s];tw[s]=live.towers.filter(x=>x.side!==live.mapSide(s)&&x.hp<=0).length;}
+   if(live.winner!==null)ended=live.finish();
+   continue;
+  }
   const key=keyAt(t),snow=Math.max(-4,Math.min(4,G/1500));
   const a=base+((mine[key]||80)-(theirs[key]||80))*.22+(mod[key]||0)+laneEdge*.9*(t<6?1:t<15?.6:t<21?.3:0)+snow*(t<20?.3:.15),pw=sg(a/6);
   G+=a*30+(R()-.5)*260;
@@ -4652,16 +4640,16 @@ function simulateMatch(m){
   for(const s of[0,1])if(ended<0&&t>=20&&(tw[s]>=11||(fought===s&&tw[s]>=6&&((s?-G:G)>2500||buff[s]>=t)&&R()<.75)))ended=s;
   if(ended<0&&t>=48)ended=G>=0?0:1;
  }
- const duration=t-1,win=ended===0;
- add(duration,`${nm(ended)}이(가) 마지막 한타에서 승리하고 넥서스를 파괴했습니다.`);
- if(draft.matchupReasons?.length)add(8,`조합 상성: ${draft.matchupReasons[0]}.`);
+ const duration=live?Math.ceil(live.time/60):t-1,win=ended===0;
+ if(!live)add(duration,`${nm(ended)}이(가) 마지막 한타에서 승리하고 넥서스를 파괴했습니다.`);
+ if(!live&&draft.matchupReasons?.length)add(8,`조합 상성: ${draft.matchupReasons[0]}.`);
  if((draft.enemyRolePenalty||0)>=2)add(3,`${oppLabel}의 포지션 불일치가 초반 라인 배치에서 약점으로 드러났습니다.`);
  if((draft.rolePenalty||0)>=2)add(3,`${myLabel}의 포지션 불일치로 초반 라인 주도권을 내줬습니다.`);
- lanes.filter(l=>l.my&&l.en&&Math.abs(l.e)>=1.2).sort((x,y)=>Math.abs(y.e)-Math.abs(x.e)).slice(0,3).forEach(l=>{const pn=myRoster[l.i]?.n||KOR[POS[l.i]],tail=l.e>0?(l.mu<-.4?`${l.my.name}이(가) ${l.en.name}에게 상성상 불리했지만 ${pn} 선수의 라인전 능력으로 우위를 점했습니다.`:`${l.my.name}이(가) ${l.en.name}을(를) 상대로 라인전 주도권을 잡았습니다.`):(l.mu>.4?`${l.my.name}이(가) 상성 우위에도 ${l.en.name}의 라인전 능력에 밀렸습니다.`:`${l.my.name}이(가) ${l.en.name}에게 상성상 밀려 라인전이 힘듭니다.`);add(6,`${KOR[POS[l.i]]} 라인: ${tail}`)});
- ev.sort((x,y)=>x.minute-y.minute);const lines=ev.map(x=>`${x.minute}분 · ${x.text}`);
+ if(!live)lanes.filter(l=>l.my&&l.en&&Math.abs(l.e)>=1.2).sort((x,y)=>Math.abs(y.e)-Math.abs(x.e)).slice(0,3).forEach(l=>{const pn=myRoster[l.i]?.n||KOR[POS[l.i]],tail=l.e>0?(l.mu<-.4?`${l.my.name}이(가) ${l.en.name}에게 상성상 불리했지만 ${pn} 선수의 라인전 능력으로 우위를 점했습니다.`:`${l.my.name}이(가) ${l.en.name}을(를) 상대로 라인전 주도권을 잡았습니다.`):(l.mu>.4?`${l.my.name}이(가) 상성 우위에도 ${l.en.name}의 라인전 능력에 밀렸습니다.`:`${l.my.name}이(가) ${l.en.name}에게 상성상 밀려 라인전이 힘듭니다.`);add(6,`${KOR[POS[l.i]]} 라인: ${tail}`)});
+ ev.sort((x,y)=>x.minute-y.minute);const lines=ev.filter(x=>!live||x.kind!=="respawn").map(x=>`${live?holLiveClock(x.second??x.minute*60):x.minute+"분"} · ${x.text}`);
  const isBo1=(m.bo||1)===1;
  const myScore=isBo1?(win?1:0):(win?2:(R()<.12?0:1)),opScore=isBo1?(win?0:1):(win?(R()<.2?0:1):2);
- const gold=Math.max(35,Math.min(72,Math.round(50+G/(duration*55))));
+ const gold=live?Math.round(live.gold[0]/100)/10:Math.max(35,Math.min(72,Math.round(50+G/(duration*55))));
  const teamAvg=(r)=>INGAME_PHASES.reduce((s,p)=>s+(r[p.key]||80),0)/INGAME_PHASES.length,myTA=teamAvg(mine),enTA=teamAvg(theirs);
  const mkRow=(p,pos,i,side,TA,champ,ovr,off)=>{const ps=buildInGamePhaseStats(p,pos),pa=INGAME_PHASES.reduce((s,ph)=>s+(ps[ph.key]||80),0)/INGAME_PHASES.length,pb=Math.max(-.38,Math.min(.38,(pa-TA)/18)),kk=K[side][i],dd=D[side][i],aa=A[side][i],won=(side===0)===win;
   return {p,k:kk,d:dd,a:aa,rating:Math.max(5.2,Math.min(10,6.6+(kk+aa*.5-dd)*.11+(ovr-88)*.05+(won?.5:-.3)+pb+(R()-.5)*.8)),champion:champ||"—",phaseAvg:Math.round(pa)}};
@@ -4669,7 +4657,7 @@ function simulateMatch(m){
  const mvp=playerRows.slice().sort((x,y)=>y.rating-x.rating)[0];
  const enemyNames=opponentRosterForDraft({...draft,match:{...(draft.match||{}),opponent:m?.opponent}})||[];
  const opponentRows=POS.map((pos,i)=>{const name=enemyNames[i]||`${m.opponent} ${pos}`,enemy=enemyRoster[i]||{n:name,pos,r:oppRating},base0=Number(playerOvr(name)||enemy.r||85),row=mkRow(enemy,pos,i,1,enTA,draft.theirs?.[i]?.name,base0);row.p={n:name,pos,r:base0};return row});
- return {win,score:`${myScore} : ${opScore}`,kills:k[0],deaths:k[1],gold,duration,lines,playerRows,opponentRows,mvp,opponent:m.opponent,label:m.label,phase:m.phase,draft:state.currentDraft||null,phaseReport:flow.report,phaseEdge:Number(flow.phaseEdge.toFixed(2)),phaseRatings:{ours:mine,theirs},laneReport:lanes.map(l=>({lane:POS[l.i],matchup:+l.mu.toFixed(2),skillGap:Math.round(l.sk)}))};
+ return {win,score:`${myScore} : ${opScore}`,kills:k[0],deaths:live?D[0].reduce((sum,n)=>sum+n,0):k[1],gold,duration,lines,playerRows,opponentRows,mvp,opponent:m.opponent,label:m.label,phase:m.phase,draft:state.currentDraft||null,phaseReport:flow.report,phaseEdge:Number(flow.phaseEdge.toFixed(2)),phaseRatings:{ours:mine,theirs},laneReport:lanes.map(l=>({lane:POS[l.i],matchup:+l.mu.toFixed(2),skillGap:Math.round(l.sk)}))};
 }
 const ARENA_BG_URL="";/* 실제 롤파크 사진을 쓰려면 이미지 주소를 넣으세요 */
 function setModalMode(mode){const el=$("matchModal");if(!el)return;el.dataset.mode=mode;el.style.backgroundImage=(mode==="arena"&&ARENA_BG_URL)?`linear-gradient(180deg,#050a1999,#050a19ee 65%),url(${ARENA_BG_URL})`:""}
@@ -4688,7 +4676,17 @@ function showMatchResult(m,r){setModalMode("arena");
   catch(err){console.error("Apply match result error",err);body.insertAdjacentHTML("beforeend",`<p class="tiny">기록 저장 중 오류가 발생했습니다. 결과는 화면에 표시되어 있습니다.</p><button id="closeResultOnly">닫기</button>`);const b=$("closeResultOnly");if(b)b.onclick=()=>$("matchOverlay").classList.add("hidden");}
  };
 }
-function applyMatchResult(r){matchBusy=false;state.currentDraft=null;const leaguePhase=state.phase===0||state.phase===2;state.results.push(r);if(r.win)state.record.w++;else state.record.l++;if(leaguePhase){updateTable(state.club,r.win);updateTable(r.opponent,!r.win);simulateOtherLeagueMatches()}r.playerRows.forEach(x=>{const p=state.roster.find(y=>y.n===x.p.n);p.stats.games++;if(r.win)p.stats.w++;else p.stats.l++;p.stats.k+=x.k;p.stats.d+=x.d;p.stats.a+=x.a;p.stats.rating+=x.rating;if(x===r.mvp)p.stats.mvp++});state.round++;if(state.round>=phaseMatches()){state.phase++;state.round=0;if(state.phase===2)initLeagueTable();if(state.phase===4){state.finished=true;save();renderDashboard();finishSeason();return}}save();renderDashboard()}
+function applyPlayerMatchStats(r){
+ (r.playerRows||[]).forEach(x=>{
+  const player=state.roster.find(p=>p.n===x.p?.n);if(!player)return;
+  const games=Number(x.games)||1,stats=player.stats;
+  stats.games+=games;stats.w+=Number.isFinite(Number(x.w))?Number(x.w):(r.win?games:0);
+  stats.l+=Number.isFinite(Number(x.l))?Number(x.l):(r.win?0:games);
+  stats.k+=x.k||0;stats.d+=x.d||0;stats.a+=x.a||0;stats.rating+=(Number(x.rating)||0)*games;
+  stats.mvp+=Number.isFinite(Number(x.mvpAwards))?Number(x.mvpAwards):(x===r.mvp?1:0);
+ });
+}
+function applyMatchResult(r){matchBusy=false;state.currentDraft=null;const leaguePhase=state.phase===0||state.phase===2;state.results.push(r);if(r.win)state.record.w++;else state.record.l++;if(leaguePhase){updateTable(state.club,r.win);updateTable(r.opponent,!r.win);simulateOtherLeagueMatches()}applyPlayerMatchStats(r);state.round++;if(state.round>=phaseMatches()){state.phase++;state.round=0;if(state.phase===2)initLeagueTable();if(state.phase===4){state.finished=true;save();renderDashboard();finishSeason();return}}save();renderDashboard()}
 let quickMode=false;
 const rateOf=n=>teamRating(n);
 const simWin=(a,b)=>Math.random()<1/(1+Math.exp(-(rateOf(a)-rateOf(b))/9));
@@ -5363,7 +5361,7 @@ applyMatchResult=function(r){
   matchBusy=false;state.currentDraft=null;const po=state.playoffs[state.phase];const m=v69PrepareStage();if(!m)return;
   const opp=m.a===state.club?m.b:m.a;if(r?.win&&teamPower()<=rateOf(opp)-5)state._achievementUnderdogWins=(state._achievementUnderdogWins||0)+1;Object.assign(m,{winner:r.win?state.club:opp,loser:r.win?opp:state.club,score:r.score||''});
   state.results.push({...r,phase:state.phase,playoff:true,opponent:opp});if(r.win)state.record.w++;else state.record.l++;
-  (r.playerRows||[]).forEach(x=>{const p=state.roster.find(y=>y.n===x.p?.n);if(!p)return;const games=Number(x.games)||1;p.stats.games+=games;p.stats.w+=Number.isFinite(Number(x.w))?Number(x.w):(r.win?games:0);p.stats.l+=Number.isFinite(Number(x.l))?Number(x.l):(r.win?0:games);p.stats.k+=x.k||0;p.stats.d+=x.d||0;p.stats.a+=x.a||0;p.stats.rating+=(Number(x.rating)||0)*games;p.stats.mvp+=Number.isFinite(Number(x.mvpAwards))?Number(x.mvpAwards):(x===r.mvp?1:0);});
+  applyPlayerMatchStats(r);
   po.history[po.stage]=po.matches.map(x=>({...x}));
   if(po.stage===4){po.champion=po.matches[0].winner;v69FinishPlayoffs();}
   else{po.stage++;po.matches=null;const next=v69PrepareStage();if(!next){v69FinishPlayoffs();}else{save();renderDashboard();}}
@@ -5374,7 +5372,7 @@ applyMatchResult=function(r){
  const wasRegular=state&&(state.phase===0||state.phase===2)&&state.round<9;
  if(wasRegular&&state.round===8){
   const ph=state.phase;matchBusy=false;state.currentDraft=null;state.results.push(r);if(r.win)state.record.w++;else state.record.l++;updateTable(state.club,r.win);updateTable(r.opponent,!r.win);simulateOtherLeagueMatches();
-  (r.playerRows||[]).forEach(x=>{const p=state.roster.find(y=>y.n===x.p?.n);if(!p)return;p.stats.games++;if(r.win)p.stats.w++;else p.stats.l++;p.stats.k+=x.k||0;p.stats.d+=x.d||0;p.stats.a+=x.a||0;p.stats.rating+=x.rating||0;if(x===r.mvp)p.stats.mvp++;});
+  applyPlayerMatchStats(r);
   state.round=9;v69StartPlayoffs(ph);const m=v69PrepareStage();if(!m){v69FinishPlayoffs();}save();renderDashboard();return;
  }
  __v69_applyMatchResult(r);
@@ -5779,8 +5777,6 @@ document.addEventListener("keydown",e=>{
   e.preventDefault();holOpenPlayerProfile(card.dataset.playerPos);
  }
 });
-
-setTimeout(holEnhancePlayerBigGame,700);
 
 </script><div id="visualAssetCredits" style="max-width:760px;margin:0 auto 24px;padding:0 16px;color:#8192ab;font-size:9px;line-height:1.6">비공식 팬 프로젝트 · 구단명/브랜드 및 선수 사진의 권리는 각 권리자에게 있습니다. 경기장 사진: 한국관광공사 VISITKOREA(LoL PARK 소개). 선수 이미지: LoL Esports·Sheep Esports·팀 공식 선수 소개 및 공개 선수 기록 이미지.</div>
 
@@ -6685,6 +6681,8 @@ html body #dashboard .dashboard-next-match-panel #openMatchTactics{grid-column:2
 html body #dashboard .dashboard-next-match-panel #playMatch{margin-top:7px!important}
 html body #dashboard .dashboard-next-match-panel .quick-row{margin-top:7px!important}
 </style>
+<link rel="stylesheet" href="match-live.css">
+<script src="match-live.js"></script>
 </body></html>
 
 
