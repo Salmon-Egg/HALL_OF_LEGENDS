@@ -1,0 +1,440 @@
+/* Career development, finances and roster history. */
+const HOL_CAREER_ATTRIBUTES = ["laning", "mechanics", "teamfight", "macro", "consistency", "championPool"];
+// Birth years from Liquipedia player profiles. Unlisted ages are shown as estimates.
+const HOL_BIRTH_YEARS = {
+  faker:1996, peanut:1998, deft:1996, theshy:1999, ning:1998, rookie:1997, jackeylove:2000, baolan:1999,
+  zeus:2004, oner:2002, gumayusi:2002, keria:2002, doran:2000, chovy:2001, ruler:1998, canyon:2001,
+  kiin:1999, peyz:2005, showmaker:2000, beryl:1997, impact:1995, caps:1999, rekkles:1996, diable:2007, viper:2000, kanavi:2000, siwoo:2007
+};
+const HOL_AGING_PROFILES = {faker:[30,.57], peanut:[29,.68], deft:[30,.66]};
+const HOL_CAREER_TIER_FLOORS = {"S+":95, S:92, "A+":89, A:86, B:82, C:78, "유망주":68};
+const HOL_TRAINING_PLANS = [
+  {name:"기본 훈련", price:0, gain:0},
+  {name:"개인 코칭", price:5, gain:.45},
+  {name:"집중 육성", price:10, gain:.8}
+];
+const HOL_OPERATING_COSTS = [
+  {label:"구단 전기세", amount:1.5}, {label:"시설 임대료", amount:5}, {label:"선수단 식비", amount:1.5}
+];
+
+function holRoundCareer(value, decimals=1) {
+  return Number(value.toFixed(decimals));
+}
+function holCareerKey(player) {
+  return String(player?.n||"").trim().toLowerCase();
+}
+function holCareerHash(value) {
+  let hash=2166136261;
+  for(const char of String(value))hash=Math.imul(hash^char.codePointAt(0),16777619);
+  return hash>>>0;
+}
+function holCardYear(player) {
+  return Number(player.season)||2026;
+}
+function holCardAge(player) {
+  if(player.career)return {age:player.career.age, estimated:player.career.estimated};
+  const year=holCardYear(player), key=holCareerKey(player);
+  const explicit=Number(player.birthYear)||HOL_BIRTH_YEARS[key];
+  if(explicit)return {age:Math.max(15,year-explicit),estimated:false};
+  const debut=holCareerHistory().debut.get(key)||year;
+  return {age:Math.max(17,year-debut+18+holCareerHash(key)%4), estimated:true};
+}
+function holProspect(player, age) {
+  const id=String(player.id||"");
+  return !!player.prospect||!!player.academy||(!player.historyCard&&holCardYear(player)>=2026&&
+    (age<=21||/rookie|유망주/i.test(id+" "+(player.ach||""))));
+}
+function holCareerOverall(abilities) {
+  return holRoundCareer((abilities.laning+abilities.teamfight+abilities.macro)/3);
+}
+function holCareerPrice(player) {
+  if(player.academy&&!player.career)return {salary:1, fee:0};
+  const tier=holPlayerTier(player), bands=Math.max(0, Number(player.r)-HOL_CAREER_TIER_FLOORS[tier]);
+  return {
+    salary:holRoundCareer(HOL_TIER_SALARY[tier]*(1+.055*bands)),
+    fee:holRoundCareer(HOL_TIER_FEES[tier]*(1+.06*bands))
+  };
+}
+function holCareerState() {
+  return state.careerSystems??={seed:Math.floor(Math.random()*4294967296), players:{}, pairs:{}, titles:[]};
+}
+function holInitCareerRoster() {
+  if(!state||!Array.isArray(state.roster)||!state.roster.length)return;
+  const legacy=!state.careerSystems;
+  const career=holCareerState();
+  for(const player of state.roster){
+    if(!player.career){
+      const {age,estimated}=holCardAge(player);
+      const original=Number(player.r)||78, prospect=original<=97&&holProspect(player,age);
+      const longevityHash=holCareerHash(career.seed+"|"+holCareerKey(player));
+      const hash=holCareerHash(career.seed+"|"+holCareerKey(player)+"|"+holCardYear(player));
+      const verified=FM_TOURNAMENT_RATINGS[player.pos+"|"+player.n+"|"+holCardYear(player)];
+      const initial=player.abilities||((typeof player.stats?.laning==="number")?player.stats:null)
+        ||globalStatProfile(player.pos,player.n,original);
+      const base=verified?fmEvidenceAttributes(player,player.pos):initial;
+      const abilities=Object.fromEntries(HOL_CAREER_ATTRIBUTES.map(key=>[key,Number(base[key])||original]));
+      // Keep the card's published starting OVR and calibrate its three component stats to it.
+      const offset=original-holCareerOverall(abilities);
+      for(const key of ["laning","teamfight","macro"])abilities[key]+=offset;
+      const prospectRoll=82+Math.round((hash%16+(hash>>>8)%16+(hash>>>16)%16)/3);
+      const potential=prospect?Math.max(original,prospectRoll):original+3+hash%13;
+      const longevity=HOL_AGING_PROFILES[holCareerKey(player)]||
+        [28+((longevityHash>>>20)%5===0?1:0),.87+(longevityHash>>>24)%27/100];
+      const pastSeasons=legacy?Math.max(0,(Number(player.contractSeasons)||0)-
+        (state.finished&&player._tenureAdvancedSeason===state.season?1:0)):0;
+      player.career={age:age+pastSeasons,estimated,prospect,potential,longevity,abilities};
+      player.abilities={...abilities};
+      delete player.phaseStats;
+    }
+    if(!Number.isFinite(player.salary))player.salary=holCareerPrice(player).salary;
+    if(!player.stats||!Number.isFinite(player.stats.games)){
+      player.stats={games:0,w:0,l:0,k:0,d:0,a:0,mvp:0,rating:0,...player.stats};
+    }
+    // Keep the acquired card when a player leaves and later returns to the transfer market.
+    const {stats,phaseStats,salary,contractSeasons,contractRenewedThrough,_tenureAdvancedSeason,...stored}=player;
+    career.players[holCareerKey(player)]={...stored};
+  }
+}
+function holCareerPerformance(games, average, mvps, titleBonus) {
+  if(!games)return 0;
+  const confidence=Math.min(1,games/12);
+  return Math.max(-1,Math.min(1,((average-7.05)/1.45+Math.min(.23,mvps/games*.65)+titleBonus)*confidence));
+}
+function holGrowPlayer(player, performance, games=0, training=0) {
+  const data=player.career, age=data.age+1, hash=holCareerHash(holCareerKey(player));
+  const [declineAge,resilience]=data.longevity;
+  const gap=Math.max(0,data.potential-player.r);
+  const youth=age<=20?2.7:age<=23?1.9:age<=25?1.2:age<=27?.65:.35;
+  const development=age<declineAge&&games?
+    Math.min(gap,(youth*(1+.37*performance)+training*Math.max(0,(29-age)/11))*(.38+.62*Math.min(1,gap/8))*Math.min(1,games/8)):0;
+  const aging=age<declineAge?0:(age<=29?.65:age===30?1.4:age<=32?2.5:3.6)
+    *resilience*(1-.35*performance);
+  const form=age>=24&&age<declineAge&&games?Math.min(0,performance)*.45:0;
+  const traits= [.18,-.06,.09,-.12,-.10,-.11];
+  const strengths=[1.12,1.24,.98,.78,.87,.91];
+  const base=data.abilities, next={};
+  for(let i=0;i<HOL_CAREER_ATTRIBUTES.length;i++){
+    const key=HOL_CAREER_ATTRIBUTES[i], variation=((hash>>>(i*4))%5-2)*.035;
+    next[key]=holRoundCareer(Math.max(50,base[key]+development*(1+traits[i]*((hash%3)-1))-
+      aging*(strengths[i]+variation)+form),3);
+  }
+  const overall=holCareerOverall(next);
+  if(overall>data.potential){
+    const excess=overall-data.potential;
+    for(const key of ["laning","teamfight","macro"])next[key]-=excess;
+  }
+  const updated={...player, r:holCareerOverall(next), abilities:{...next}, career:{...data,age,abilities:next}};
+  delete updated.phaseStats;
+  return updated;
+}
+function holSeasonPlacements() {
+  const summaries=state.summaries||[];
+  const domestic=summaries.filter(item=>item.kind==="playoff"&&[10,12].includes(Number(item.ph))&&Number(item.place)>0);
+  const worlds=summaries.find(item=>Number(item.ph)===3&&Number(item.place)>0);
+  const msi=summaries.find(item=>Number(item.ph)===1&&Number(item.place)>0);
+  const regular=summaries.filter(item=>item.kind==="regular"&&Number(item.place)>0);
+  const rank=Math.min(99,...(domestic.length?domestic:regular).map(item=>Number(item.place)));
+  return {rank,worlds:Number(worlds?.place)||99,msi:Number(msi?.place)||99,
+    leagueTitles:domestic.filter(item=>Number(item.place)===1).length};
+}
+function holSponsorOffers(previous={}) {
+  const {rank=99,worlds=99,msi=99,leagueTitles=0}=previous;
+  const reputation=Math.min(5,(rank<=6?1:0)+(rank<=3?1:0)+(leagueTitles?1:0)+(msi<=4||worlds<=8?1:0)+(worlds===1?2:0));
+  const offers=[{name:"지역 파트너", base:12+2*reputation, bonus:4+reputation, target:8, international:false}];
+  if(reputation>=1)offers.push({name:"장비 파트너",base:17+2*reputation,bonus:8+reputation,target:4,international:false});
+  if(reputation>=3)offers.push({name:"리그 파트너",base:19+2*reputation,bonus:15+reputation,target:2,international:false});
+  if(reputation>=4)offers.push({name:"글로벌 파트너",base:23+2*reputation,bonus:20+reputation,target:4,international:true});
+  return offers;
+}
+function holCareerFinance() {
+  const career=holCareerState();
+  if(career.finance?.year!==state.season){
+    career.finance={year:state.season, offers:holSponsorOffers(career.lastPlacements), choice:null, training:0};
+  }
+  return career.finance;
+}
+function holCareerTransaction(type, amount, label, category) {
+  if(!amount)return;
+  state.financeLedger??=[];
+  state.cash=holRoundCareer(Number(state.cash||0)+(type==="income"?amount:-amount));
+  state.transferBudget=Math.max(0,state.cash);
+  state.financeLedger.push({type,amount:holRoundCareer(amount),label,category,date:state.season+" 시즌"});
+}
+function holSettleCareerSeason() {
+  if(!state||(!state.finished&&state.phase<4))return;
+  holInitCareerRoster();
+  const career=holCareerState();
+  if(career.settledYear===state.season)return;
+  holEnsureEconomy();
+  const placements=holSeasonPlacements(), finance=holCareerFinance();
+  const sponsor=finance.offers[finance.choice??0];
+  const sponsorBonus=(sponsor.international?placements.worlds:placements.rank)<=sponsor.target?sponsor.bonus:0;
+  const wins=Number(state.record?.w)||0;
+  const base=Number(state.seasonIncome)||90;
+  holCareerTransaction("income",base-12,"리그 중계권·분배금","broadcast");
+  holCareerTransaction("income",12+Math.min(12,wins*.4),"팬 굿즈 수입","merch");
+  holCareerTransaction("income",sponsor.base,sponsor.name+" 계약금","sponsor");
+  holCareerTransaction("income",sponsorBonus,sponsor.name+" 성적 보너스","sponsor");
+  holCareerTransaction("expense",state.roster.reduce((sum,p)=>sum+p.salary,0),"선수단 시즌 연봉","salary");
+  for(const item of HOL_OPERATING_COSTS)holCareerTransaction("expense",item.amount,item.label,"operating");
+  const training=HOL_TRAINING_PLANS[finance.training]||HOL_TRAINING_PLANS[0];
+  holCareerTransaction("expense",training.price,training.name,"training");
+  finance.receipt={name:sponsor.name, guaranteed:sponsor.base, bonus:sponsorBonus};
+  const titleBonus=Math.min(.19,(placements.worlds===1?.12:0)+(placements.msi===1?.07:0)+placements.leagueTitles*.045);
+  const totals=holReportAggregateV519();
+  const active=new Set();
+  const changes=[];
+  state.roster=state.roster.map(player=>{
+    const key=holCareerKey(player), record=totals.get(player.n)||{}, games=record.games||0;
+    if(games)active.add(key);
+    const performance=holCareerPerformance(games,games?record.rating/games:0,record.mvp||0,titleBonus);
+    const next=holGrowPlayer(player,performance,games,training.gain);
+    changes.push({name:player.n,pos:player.pos,previous:player.r,current:next.r,age:next.career.age});
+    return next;
+  });
+  for(const [key,player] of Object.entries(career.players)){
+    if(!state.roster.some(p=>holCareerKey(p)===key))career.players[key]=holGrowPlayer(player,0);
+  }
+  holRecordCareerTeamSeason(active,placements);
+  career.lastPlacements=placements;
+  career.changes=changes;
+  career.settledYear=state.season;
+  holInitCareerRoster();
+  save();
+}
+
+
+/* Historical entries supplement the game's season cards.
+   Leaguepedia tournament rosters: SK Telecom T1, LCK 2021 Summer Playoffs,
+   Invictus Gaming/Tournament Results, Gen.G/Tournament Results,
+   JD Gaming/Tournament Results and G2 Esports/Tournament Results.
+   https://lol.fandom.com/wiki/Invictus_Gaming/Tournament_Results
+   https://lol.fandom.com/wiki/SK_Telecom_T1
+   https://lol.fandom.com/wiki/LCK/2021_Season/Summer_Playoffs/Team_Rosters
+   https://lol.fandom.com/wiki/Gen.G/Tournament_Results
+   https://lol.fandom.com/wiki/JD_Gaming/Tournament_Results
+   https://lol.fandom.com/wiki/G2_Esports/Tournament_Results */
+const HOL_EXTRA_ROSTERS = [
+  [2017,"IG","TheShy Duke Ning Rookie West Baolan"],
+  [2020,"IG","TheShy Ning Rookie Puff Southwind Baolan"],
+  [2021,"IG","TheShy Xun Rookie Wink Lucas Baolan"],
+  [2019,"T1","Khan Clid Faker Teddy Mata Effort"],
+  [2020,"T1","Canna Cuzz Ellim Faker Clozer Teddy Gumayusi Effort"],
+  [2021,"T1","Canna Zeus Cuzz Oner Ellim Faker Clozer Teddy Gumayusi Keria"],
+  [2022,"T1","Zeus Oner Faker Gumayusi Keria"]
+];
+const HOL_DOMESTIC_CHAMPIONS = [
+  [2016,"ROX Tigers","Smeb Peanut Kuro PraY GorillA"],
+  [2019,"T1","Khan Clid Faker Teddy Mata Effort"],
+  [2020,"T1","Canna Cuzz Faker Teddy Effort"],
+  [2022,"T1","Zeus Oner Faker Gumayusi Keria"],
+  [2022,"Gen.G","Doran Peanut Chovy Ruler Lehends"],
+  [2023,"Gen.G","Doran Peanut Chovy Peyz Delight"],
+  [2024,"Gen.G","Kiin Canyon Chovy Peyz Lehends"],
+  [2025,"Gen.G","Kiin Canyon Chovy Ruler Duro"],
+  [2019,"IG","TheShy Ning Rookie JackeyLove Baolan"],
+  [2023,"JDG","369 Kanavi Knight Ruler Missing"],
+  [2024,"BLG","Bin Xun Wei Knight Elk ON"],
+  [2019,"G2","Wunder Jankos Caps Perkz Mikyx"],
+  [2020,"G2","Wunder Jankos Caps Perkz Mikyx"]
+];
+const HOL_MSI_CHAMPIONS = [
+  [2019,"G2","Wunder Jankos Caps Perkz Mikyx"],
+  [2023,"JDG","369 Kanavi Knight Ruler Missing"],
+  [2024,"Gen.G","Kiin Canyon Chovy Peyz Lehends"],
+  [2025,"Gen.G","Kiin Canyon Chovy Ruler Duro"]
+];
+function holCareerFranchise(name) {
+  const key=String(name||"").toLowerCase().replace(/[^a-z0-9가-힣]+/g,"");
+  const alias={
+    sktelecomt1:"t1", sktelecomt1k:"t1", skt:"t1",
+    invictusgaming:"ig", jdgaming:"jdg", bilibiligaming:"blg", g2esports:"g2",
+    damwongaming:"dplus", dwgkia:"dplus", dpluskia:"dplus",
+    geng:"geng", gengesports:"geng", longzhugaming:"drx", kingzonedragonx:"drx", dragonx:"drx",
+    edwardgaming:"edg", funplusphoenix:"fpx", kootigers:"roxtigers", getigers:"roxtigers"
+  };
+  return alias[key]||key;
+}
+let holHistoryCache;
+function holCareerHistory() {
+  if(holHistoryCache)return holHistoryCache;
+  const rosters=new Map(),debut=new Map();
+  function add(year,team,names) {
+    if(!year||year>2025||!team)return;
+    const key=holCareerFranchise(team)+"|"+year;
+    if(!rosters.has(key))rosters.set(key,{year,players:new Set()});
+    for(const name of names){
+      const normalized=String(name||"").toLowerCase();
+      if(!normalized)continue;
+      rosters.get(key).players.add(normalized);
+      debut.set(normalized,Math.min(year,debut.get(normalized)||year));
+    }
+  }
+  for(const pos of POS)for(const player of PLAYERS[pos]||[]){
+    if(player.season&&!player.hiddenTeam)add(holCardYear(player),player.seasonTeam||player.team,[player.n]);
+  }
+  for(const [year,team,names] of [...HOL_EXTRA_ROSTERS,...HOL_DOMESTIC_CHAMPIONS,...HOL_MSI_CHAMPIONS]){
+    add(year,team,names.split(" "));
+  }
+  const pairs=new Map();
+  for(const {year,players} of rosters.values()){
+    const names=[...players];
+    for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
+      const pair=holPairKey(names[i],names[j]);
+      if(!pairs.has(pair))pairs.set(pair,new Set());
+      pairs.get(pair).add(year);
+    }
+  }
+  const fromRows=(rows,type)=>rows.map(([year,team,names])=>
+    ({year,team:holCareerFranchise(team),names:names.toLowerCase().split(" "),type}));
+  const worlds=HISTORIC_WORLD_CHAMPIONS.map(({y,t,p})=>[y,t,p.map(([,name])=>name).join(" ")]);
+  const titles=[...fromRows(worlds,"worlds"),...fromRows(HOL_MSI_CHAMPIONS,"msi"),
+    ...fromRows(HOL_DOMESTIC_CHAMPIONS,"league")];
+  return holHistoryCache={pairs,debut,titles};
+}
+function holPairKey(a,b) {
+  return [a,b].sort().join("|");
+}
+function holHistoricalPairYears(a,b) {
+  const recorded=holCareerHistory().pairs.get(holPairKey(holCareerKey(a),holCareerKey(b)));
+  const availableThrough=Math.min(2025,Math.max(holCardYear(a),holCardYear(b)));
+  return recorded?[...recorded].filter(year=>year<=availableThrough).length:0;
+}
+function holTitleStrength(title, titles, exact) {
+  let streak=1;
+  while(titles.some(other=>other.team===title.team&&other.type===title.type&&other.year===title.year-streak
+    &&other.simulated===title.simulated))streak++;
+  const base=title.type==="worlds"?2:title.type==="msi"?1.5:1;
+  return base+(exact?1:0)+Math.min(3,streak-1)*.35;
+}
+function holCareerSynergy(roster, simulatedTitles=[]) {
+  const titles=[...holCareerHistory().titles,...simulatedTitles], scores={};
+  for(const title of titles){
+    const eligible=roster.filter(player=>title.names.includes(holCareerKey(player))
+      &&(title.simulated|| (holCareerFranchise(player.seasonTeam||player.team)===title.team&&holCardYear(player)>=title.year)));
+    if(eligible.length<2)continue;
+    for(const player of eligible){
+      const name=holCareerKey(player);
+      const score=holTitleStrength(title,titles,title.simulated||holCardYear(player)===title.year);
+      if(score>(scores[name]?.score||0))scores[name]={score,type:title.type,year:title.year};
+    }
+  }
+  return scores;
+}
+function holTeamChemistry(roster=state?.roster||[]) {
+  const career=state?.careerSystems, bonuses=holCareerSynergy(roster,career?.titles||[]);
+  const players=Object.fromEntries(roster.map(p=>[holCareerKey(p),{weight:0,total:0}]));
+  const special={"JUG|MID":1.9,"JUG|SUP":1.65,"ADC|SUP":1.8};
+  const pairs=[];
+  for(let i=0;i<roster.length;i++)for(let j=i+1;j<roster.length;j++){
+    const [a,b]=[roster[i],roster[j]], aKey=holCareerKey(a), bKey=holCareerKey(b);
+    const weight=special[holPairKey(a.pos,b.pos)]||1;
+    const history=holHistoricalPairYears(a,b), recent=career?.pairs?.[holPairKey(aKey,bKey)]||0;
+    const score=holRoundCareer((recent?Math.min(1.7,.55*recent):-.4)+Math.min(1.4,.32*history),2);
+    pairs.push({a:a.n,b:b.n,weight,score,history,recent});
+    for(const key of [aKey,bKey]){players[key].weight+=weight;players[key].total+=score*weight}
+  }
+  const teamWeight=pairs.reduce((sum,p)=>sum+p.weight,0);
+  return {
+    players:Object.fromEntries(Object.entries(players).map(([key,p])=>
+      [key,{chemistry:holRoundCareer(p.weight?p.total/p.weight:0,2),synergy:bonuses[key]?.score||0,title:bonuses[key]}])),
+    pairs, chemistry:holRoundCareer(teamWeight?pairs.reduce((sum,p)=>sum+p.score*p.weight,0)/teamWeight:0,2),
+    synergy:roster.length?holRoundCareer(Object.values(bonuses).reduce((sum,b)=>sum+b.score,0)/roster.length,2):0
+  };
+}
+function holRecordCareerTeamSeason(active, placements) {
+  const career=holCareerState(), names=[...active];
+  for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
+    const key=holPairKey(names[i],names[j]);
+    career.pairs[key]=(career.pairs[key]||0)+1;
+  }
+  const won=[[placements.worlds===1,"worlds"],[placements.msi===1,"msi"],[placements.leagueTitles>0,"league"]];
+  for(const [champion,type] of won){
+    if(champion&&names.length>=2)career.titles.push({year:state.season,team:"career-club",names,type,simulated:true});
+  }
+}
+function holSignedCareer(value) {
+  return (value>0?"+":"")+holRoundCareer(value,2);
+}
+function holTeamChemistryMarkup() {
+  const {players,pairs,chemistry,synergy}=holTeamChemistry();
+  const titleNames={worlds:"월즈",msi:"MSI",league:"리그"};
+  return '<section class="hol-finance-panel"><h3>팀합 '+holSignedCareer(chemistry)+
+    ' · 우승 로스터 시너지 '+holSignedCareer(synergy)+'</h3>'+
+    state.roster.map(p=>{
+      const row=players[holCareerKey(p)], title=row.title;
+      return '<div class="record-row"><span>'+fmSafeText(p.pos+" · "+p.n)+
+        (title?' <small>'+title.year+' '+titleNames[title.type]+' 우승</small>':'')+
+        '</span><span>팀합 '+holSignedCareer(row.chemistry)+' · 시너지 '+holSignedCareer(row.synergy)+'</span></div>';
+    }).join("")+
+    '<details><summary>선수 조합별 팀합</summary>'+pairs.sort((a,b)=>b.weight-a.weight).map(p=>
+      '<div class="record-row"><span>'+fmSafeText(p.a+" · "+p.b)+(p.weight>1?" ★":"")+
+      '</span><span>'+holSignedCareer(p.score)+' · 현실 '+p.history+'시즌 · 커리어 '+p.recent+'시즌</span></div>'
+    ).join("")+'</details></section>';
+}
+function holCareerProfileMarkup(player) {
+  const data=player.career, price=holCareerPrice(player);
+  return '<div class="hol-profile-metric"><small>시즌 나이</small><b>'+data.age+'세'+(data.estimated?' (추정)':'')+
+    '</b></div><div class="hol-profile-metric"><small>잠재력</small><b>'+data.potential+
+    '</b></div><div class="hol-profile-metric"><small>재계약 요구액</small><b>'+price.salary+
+    '억</b></div><div class="hol-profile-metric"><small>시장 이적료</small><b>'+price.fee+'억</b></div>';
+}
+function holRenderCareerFinance(body) {
+  const finance=holCareerFinance(), closed=holCareerState().settledYear===state.season;
+  const sponsorLabel=finance.choice==null?"미계약":finance.offers[finance.choice].name;
+  const header=closed?finance.receipt.name+" · "+(finance.receipt.guaranteed+finance.receipt.bonus)+"억 정산":
+    sponsorLabel+" · 제안 "+finance.offers.length+"건";
+  const offerRows=finance.offers.map((offer,index)=>
+    '<div class="hol-finance-entry"><span><b>'+offer.name+'</b><small>보장 '+offer.base+'억 · '+
+    (offer.international?"월즈 ":"리그 ")+offer.target+'위 이내 +'+offer.bonus+'억</small></span>'+
+    (!closed&&finance.choice==null?'<button type="button" class="subtle" data-sponsor="'+index+'">계약</button>':'')+'</div>'
+  ).join("");
+  const training=HOL_TRAINING_PLANS[finance.training];
+  const trainingOptions=HOL_TRAINING_PLANS.map((plan,index)=>
+    '<option value="'+index+'"'+(index===finance.training?' selected':'')+'>'
+    +plan.name+' · '+plan.price+'억</option>').join("");
+  body.insertAdjacentHTML("afterbegin",
+    '<section class="hol-finance-panel"><h3>시즌 스폰서</h3><p class="tiny">'+header+'</p>'+
+    (closed?'':offerRows)+(finance.choice==null&&!closed?'<p class="tiny">미계약 상태로 시즌을 끝내면 지역 파트너 계약이 적용됩니다.</p>':'')+
+    '</section><section class="hol-finance-panel"><h3>선수 육성</h3>'+
+    (closed?'<p class="tiny">'+training.name+' · '+training.price+'억 정산</p>':
+      '<label for="careerTraining">이번 시즌 훈련</label> <select id="careerTraining">'+trainingOptions+
+      '</select><p class="tiny">어린 선수의 성장폭을 늘립니다. 훈련비는 시즌 종료 시 지불합니다.</p>')+'</section>');
+  body.querySelectorAll("[data-sponsor]").forEach(button=>button.onclick=()=>{
+    if(finance.choice!=null||closed)return;
+    finance.choice=Number(button.dataset.sponsor);save();openDock("finance");
+  });
+  const select=body.querySelector("#careerTraining");
+  if(select)select.onchange=()=>{
+    finance.training=Number(select.value);
+    save();
+  };
+}
+function holShowCareerChanges() {
+  const root=$("reportContent"), career=state?.careerSystems;
+  if(!root||career?.settledYear!==state.season)return;
+  const section='<section class="report-major-results" id="careerDevelopment"><h3>선수 성장 · 에이징</h3>'+
+    career.changes.map(p=>'<div class="record-row"><span>'+fmSafeText(p.pos+" · "+p.name)+
+      '</span><span>'+p.age+'세 · OVR '+p.previous+' → '+p.current+' ('+holSignedCareer(p.current-p.previous)+')</span></div>').join("")+
+    '</section>';
+  root.querySelector("#careerDevelopment")?.remove();
+  root.insertAdjacentHTML("beforeend",section);
+}
+function holAcademyCandidate(pos) {
+  let count=1;
+  while(holCareerState().players["아카데미 "+pos.toLowerCase()+" "+count])count++;
+  return {n:"아카데미 "+pos+" "+count, pos, team:"아카데미", season:state.season,
+    r:70, birthYear:state.season-18, academy:true, prospect:true};
+}
+function holCareerCandidateFee(player) {
+  return holCareerPrice(player).fee;
+}
+function holCanAffordCandidate(player) {
+  const fee=holCareerCandidateFee(player);
+  return fee===0||fee<=Math.min(Number(state.cash),Number(state.transferBudget));
+}
+function holMakeCareerSigning(player) {
+  return {...player,salary:holCareerPrice(player).salary,contractSeasons:0,contractRenewedThrough:0,
+    stats:{games:0,w:0,l:0,k:0,d:0,a:0,mvp:0,rating:0}};
+}
+

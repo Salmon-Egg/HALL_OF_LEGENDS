@@ -1,4 +1,4 @@
-HALL OF LEGENDS 27 · V5.32
+HALL OF LEGENDS 27 · V5.35
 
 최신 게임은 저장소 루트의 index.html입니다. assets/, icons/, sw.js,
 manifest.webmanifest, _headers를 함께 유지하세요.
@@ -16,6 +16,12 @@ Cloudflare Workers 자동 배포
 배포 사전 검사: npx wrangler@4 deploy --dry-run
 .assetsignore로 게임 파일만 공개하고 문서와 Git/배포 설정은 제외합니다.
 팀원은 각자 브랜치에서 수정한 뒤 PR로 main에 병합하세요.
+
+V5.35 통합 사항
+- 실시간 경기 시뮬레이션·밴픽·관전 화면을 통합했습니다.
+- 커리어 성장·에이징·재정·팀합 시스템과 2027 로스터 갱신을 통합했습니다.
+- V5.33 빈자리 보충·히든 영입 보상·이미지 대체 수정을 포함합니다.
+- 검증: node test-match-live.cjs
 
 V5.33 변경 사항
 - 은퇴·방출 빈자리를 차례로 보충하고, 여러 명이 은퇴해도 룰렛이 멈추지 않도록 수정했습니다.

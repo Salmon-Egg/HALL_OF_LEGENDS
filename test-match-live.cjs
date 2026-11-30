@@ -5,6 +5,20 @@ const crypto=require('node:crypto');
 const vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
 for(const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
+// Merged features must remain linked and included in the deployed/offline game.
+const sw=fs.readFileSync('sw.js','utf8'),published=fs.readFileSync('.assetsignore','utf8');
+for(const file of ['career-systems.js','match-live.js','rift-map.js','assets/riot-map11/map-data.js']){
+ assert.ok(html.includes('src="'+(file==='career-systems.js'?'./':'')+file+'"'),file+' script is linked');
+ assert.ok(sw.includes(file),file+' is cached');
+ assert.ok(fs.existsSync(file),file+' exists');
+}
+for(const file of ['career-systems.js','match-live.js','rift-map.js','match-live.css'])assert.ok(published.includes('!'+file),file+' is published');
+assert.ok(html.includes('href="match-live.css"'));
+const careerContext=vm.createContext({});
+vm.runInContext(fs.readFileSync('career-systems.js','utf8'),careerContext);
+const grown=vm.runInContext(`holGrowPlayer({n:'Prospect',r:80,career:{age:18,potential:95,longevity:[28,1],abilities:Object.fromEntries(HOL_CAREER_ATTRIBUTES.map(key=>[key,80]))}},.5,20,.8)`,careerContext);
+assert.equal(grown.career.age,19);
+assert.ok(grown.r>80&&grown.r<=95,'career growth survives integration');
 const fallbackStart=html.indexOf('function fallbackDraftChampion(');
 const fallbackContext=vm.createContext({DRAFT_PATCH:'16.23.1'});
 vm.runInContext(html.slice(fallbackStart,html.indexOf('let DRAFT_CHAMPIONS=',fallbackStart)),fallbackContext);
