@@ -1,0 +1,9 @@
+# _headers is read separately by Wrangler as response metadata.
+*
+!index.html
+!sw.js
+!manifest.webmanifest
+!assets/
+!assets/**
+!icons/
+!icons/**
