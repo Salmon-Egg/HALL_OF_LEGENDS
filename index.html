@@ -6760,6 +6760,22 @@ teamBadgeMarkup=function(team){
  return `<span class="team-crest ${isUserTeam?"user-team-crest":""}" style="--crest-accent:${color}" title="${fmSafeText(name)}">${fmSafeText(code)}<img class="crest-logo" src="${fmSafeText(unique[0])}" data-logo-sources="${fmSafeText(JSON.stringify(unique))}" data-logo-index="0" alt="${fmSafeText(name)} 로고" onload="this.parentNode.classList.add('has-logo')" onerror="holTryTeamLogo(this)" loading="eager" decoding="async"></span>`;
 };
 </script>
+<style id="hol-v5-36-bundle-fixes">
+/* 둥근 화면 뒤로가기(#screenBackButton)가 보이는 화면(데스크톱 마우스 환경 외 전부)에서는 영입 화면의 네모 뒤로가기를 숨겨 중복 표시를 없앤다. */
+@media not all and (min-width:760px) and (min-height:650px) and (hover:hover) and (pointer:fine){
+ html body.has-screen-back #recruit .recruit-back{display:none!important}
+ html body.has-screen-back #recruit .recruit-hero{padding-top:14px!important}
+}
+/* 밴픽 노트: 좁은 화면에서 선호 챔피언 선택칸이 55px 라벨 열에 끼어 글씨가 잘리던 문제 */
+@media(max-width:430px){
+ html body .draft-note-editor{grid-template-columns:minmax(0,1fr)!important}
+ html body .draft-note-editor>strong,html body .draft-note-search,html body .draft-note-selects,html body .draft-note-search-hint{grid-column:1/-1!important}
+ html body .draft-note-select{min-width:0!important;width:100%!important;text-overflow:ellipsis}
+}
+html body #dockOverlay .draft-note-config summary{color:#30353d!important}
+/* 모바일에서 빠른 진행 버튼(z-index 30)이 팝업 창(z-index 20) 위에 떠서 내용을 가리던 문제 */
+body:has(.overlay:not(.hidden)) .quick-action-dock{visibility:hidden!important}
+</style>
 <link rel="stylesheet" href="match-live.css">
 <script src="assets/riot-map11/map-data.js"></script>
 <script src="rift-map.js"></script>
