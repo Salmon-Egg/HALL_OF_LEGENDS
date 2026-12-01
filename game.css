@@ -832,3 +832,6 @@ html body #dockBody .hol-sched-empty{margin:0;font-size:12px;color:#737780}
  html body.fm-home #dashboard:not(.stove-mode)>.match-overview-panel .dashboard-overview-lower{flex:1 1 auto!important;align-items:stretch!important}
  html body.fm-home #dashboard:not(.stove-mode)>.match-overview-panel .dashboard-overview-lower>.panel{height:auto!important;align-self:stretch!important}
 }
+/* 바로보기 버튼 두 개: 가로로 길게, 위아래 한 줄씩 */
+html body #dashboard .dashboard-next-match-panel .quick-row{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;width:100%!important}
+html body #dashboard .dashboard-next-match-panel .quick-row>button{width:100%!important;min-width:0!important;margin:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
