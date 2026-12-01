@@ -26,6 +26,9 @@ class HolLiveWorld{
  constructor(duration=34+Math.floor(Math.random()*7)){this.duration=duration;this.time=0;this.gold=[2500,2500];this.dragons=[0,0];this.minions=[];this.events=[];this.firstBlood=false;this.winner=null;this.buffs=[0,0];this.rift="base";this.dragonCount=0;this.dragonOrder=["infernal","mountain","ocean","cloud","hextech","chemtech"];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this.dragonOrder[i],this.dragonOrder[j]]=[this.dragonOrder[j],this.dragonOrder[i]];}}
  bind(data){
   Object.assign(this,data);this.ourSide=this.draft.side==="red"?1:0;
+  this.ctx=this.ctx||{earlyEdge:0,lateEdge:0,gankEdge:0,gankLane:null,combat:"teamfight",laneEdges:[0,0,0,0,0],tempoShift:0};
+  // 조합 속도와 운영 방향에 따라 경기 길이가 달라진다.
+  this.duration=Math.max(26,Math.min(44,Math.round(this.duration+(this.ctx.tempoShift||0))));
   this.units=[this.myRoster,this.enemyRoster].flatMap((roster,side)=>POS.map((pos,i)=>{
    const p=roster[i]||{n:pos,r:80},champion=(side?this.draft.theirs:this.draft.ours)?.[i];
    const stats=buildInGamePhaseStats(p,pos),base=this.base*(side?-1:1);
@@ -62,9 +65,14 @@ class HolLiveWorld{
    const inhibitor=this.inhibitors.find(t=>t.side===enemyMapSide&&t.lane===1&&t.hp>0);
    return laneTower||inhibitor||this.towers.find(t=>t.side===enemyMapSide&&t.tier===-1&&t.hp>0)||this.nexuses[unit.side^1];
   }
-  const rotate=unit.pos==="JUG"||unit.pos==="SUP"||unit.pos==="MID"||focus?.kind==="dragon"&&unit.pos==="ADC"||phase>=20&&this.time%240<100;
+  const rotate=unit.pos==="JUG"||unit.pos==="SUP"||unit.pos==="MID"||focus?.kind==="dragon"&&unit.pos==="ADC"||phase>=(unit.side!==0?20:this.ctx.combat==="teamfight"?15:this.ctx.combat==="avoid"?24:20)&&this.time%240<100;
   if(focus&&rotate){
    return {x:focus.x+(this.mapSide(unit.side)?4:-4)+(unit.i%2)*2,y:focus.y+(this.mapSide(unit.side)?-4:4)};
+  }
+  if(unit.pos==="JUG"&&unit.side===0&&this.ctx.gankLane&&this.time>=150&&this.time<900&&this.time%150<55){
+   // 전술에서 고른 라인으로 주기적으로 갱을 간다.
+   const lane=this.ctx.gankLane[Math.floor(this.time/150)%this.ctx.gankLane.length];
+   const ally=this.units.find(u=>u.side===0&&u.i===lane&&this.alive(u));if(ally)return ally;
   }
   if(unit.pos==="JUG"){
    const camps=this.camps.filter(c=>(c.side===this.mapSide(unit.side)||c.side===2)&&c.upAt<=this.time+12).sort((a,b)=>holLiveDistance(unit,a)-holLiveDistance(unit,b));
@@ -76,6 +84,16 @@ class HolLiveWorld{
   const front=waves.length?waves.reduce((a,b)=>direction*a.progress>direction*b.progress?a:b).progress:(direction>0?.42:.58);
   const progress=Math.max(.03,Math.min(.97,front-direction*.005));
   return holLanePoint(unit.lane,progress);
+ }
+ // 전술·라인 상성 보정. 우리 팀(side 0) 기준 값이라 상대 유닛은 반대로 적용한다.
+ edgeFactor(u,enemy,time,style){
+  const c=this.ctx,sign=u.side===0?1:-1;let f=1;
+  const phaseEdge=time<840?c.earlyEdge:time>=1500?c.lateEdge:(c.earlyEdge+c.lateEdge)/2;
+  f*=1+sign*(phaseEdge||0)*.025;
+  if(time<840)f*=1+sign*(c.laneEdges?.[u.i]||0)*.04;
+  if(time<900&&c.gankLane&&(c.gankLane.includes(u.i)||u.pos==="JUG"))f*=1+sign*(c.gankEdge||0)*.03;
+  if(u.side===0&&style==="pick"&&!this.units.some(v=>v!==enemy&&v.side===enemy.side&&this.alive(v)&&holLiveDistance(v,enemy)<8))f*=1.12;
+  return Math.max(.75,Math.min(1.3,f));
  }
  kill(victim,killer){
   // 서포터는 실제 경기처럼 막타를 양보한다: 3초 안에 함께 때린 다른 아군이 있으면 40% 확률로 그 선수에게 킬을 준다.
@@ -106,15 +124,17 @@ class HolLiveWorld{
     if(time>=u.deadUntil){Object.assign(u,this.home(u.side));u.hp=u.maxHp;u.hits.clear();this.emit("respawn",u.side,`${u.name} 부활`,{player:u.i});}
     continue;
    }
-   if(u.hp<u.maxHp*.20&&!u.recall)u.recall=time+8;
+   const style=u.side===0?this.ctx.combat:"teamfight";
+   if(u.hp<u.maxHp*(style==="aggressive"?.15:style==="avoid"?.3:.2)&&!u.recall)u.recall=time+8;
    if(u.recall){if(time>=u.recall){Object.assign(u,this.home(u.side));u.hp=u.maxHp;u.recall=0;u.hits.clear();}continue;}
-   const enemy=this.units.filter(v=>v.side!==u.side&&this.alive(v)&&holLiveDistance(u,v)<16).sort((a,b)=>holLiveDistance(u,a)-holLiveDistance(u,b))[0];
+   const reach=style==="aggressive"?19:style==="pick"?17:style==="avoid"?12:16;
+   const enemy=this.units.filter(v=>v.side!==u.side&&this.alive(v)&&holLiveDistance(u,v)<reach).sort((a,b)=>holLiveDistance(u,a)-holLiveDistance(u,b))[0];
    if(enemy){
     if(holLiveDistance(u,enemy)>6){holLiveMove(u,enemy,2.2);continue;}
     if(!holRiftClear(u,enemy,this.rift)){holLiveMove(u,enemy,2.2);continue;}
     u.recall=0;const phase=INGAME_PHASES[Math.min(5,time<300?0:time<600?1:time<840?2:time<1200?3:time<1800?4:5)].key;
     const items=1+this.gold[u.side]/22000;
-    const damage=(12+Math.random()*12)*u.strength*items*(u.stats[phase]||80)/85*(this.buffs[u.side]>time?1.18:1)*(HOL_ROLE_DAMAGE[u.pos]||1);
+    const damage=(12+Math.random()*12)*u.strength*items*(u.stats[phase]||80)/85*(this.buffs[u.side]>time?1.18:1)*(HOL_ROLE_DAMAGE[u.pos]||1)*this.edgeFactor(u,enemy,time,style);
     enemy.hits.set(u.side+":"+u.i,time);enemy.hp-=damage;u.damage+=damage;if(enemy.hp<=0)this.kill(enemy,u);
    }else{
     holLiveMove(u,this.target(u),2.2+(u.pos==="JUG"?.15:0));u.hp=Math.min(u.maxHp,u.hp+2);

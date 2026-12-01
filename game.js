@@ -1746,7 +1746,8 @@ function teamPower(){
  if(t.combat==="pick")fit+=(avg(["mechanics","consistency"])-75)*.02;
  if(t.combat==="avoid")fit+=(avg(["macro","consistency"])-75)*.02;
  const {chemistry,synergy}=holTeamChemistry(roster);
- return holRoundCareer(base+Math.max(-1.5,Math.min(1.5,fit))+chemistry+synergy);
+ // 전술 효과는 경기마다 조합·상대에 따라 holTacticContext에서 계산한다(고정 보너스 제거).
+ return holRoundCareer(base+chemistry+synergy);
 }
 function getOpponents(){return (state.opponentTeams||OPPONENTS[state.league]||OPPONENTS.LCK).filter(n=>n!==state.club)}
 function initLeagueTable(){
@@ -2818,6 +2819,34 @@ function simulateMatch(m){
  while(!next.done)next=steps.next();
  return next.value;
 }
+function holTacticContext(tactics,draft,myRoster,lanes){
+ const t=tactics||{},clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const ours=Array.isArray(draft?.ours)&&draft.ours.length===5?draft.ours:null,theirs=Array.isArray(draft?.theirs)&&draft.theirs.length===5?draft.theirs:null;
+ const A=ours?compositionAnalysis(ours).traits:null,B=theirs?compositionAnalysis(theirs).traits:null;
+ const tempo=(picks,x)=>x?clamp((draftPaceProfile(picks).early||0)+x.dive*.4+x.pick*.2-x.scaling*.6-x.protect*.3,-2,2):0;
+ const myTempo=tempo(ours,A),enemyTempo=tempo(theirs,B);
+ // 운영 방향: 내 조합 속도와 맞으면 해당 구간에 이득, 반대 구간은 손해.
+ let earlyEdge=0,lateEdge=0,pushBias=0,tempoShift=-(myTempo+enemyTempo)*.8;
+ if(t.macro==="early"){earlyEdge=1+1.5*myTempo;lateEdge=-1+.5*myTempo;pushBias=1;tempoShift-=3}
+ else if(t.macro==="late"){earlyEdge=-1-.5*myTempo;lateEdge=1-1.5*myTempo;pushBias=-1;tempoShift+=3}
+ // 정글 동선: 집중한 라인의 상성(챔피언 상성 + 라인전 능력 차)이 좋을수록 갱 효과가 커진다. 지는 라인만 파면 손해.
+ const laneOf={top:[0],mid:[2],bot:[3,4]}[t.jungle];
+ const laneEdge=i=>{const l=(lanes||[]).find(x=>x.i===i);return l?clamp(l.e/2,-2.5,2.5):0};
+ const jg=myRoster?.[1],jgStat=Number(jg?.abilities?.macro??jg?.stats?.macro??jg?.r??80);
+ const gankEdge=laneOf?clamp(.3+.7*laneOf.reduce((v,i)=>v+laneEdge(i),0)/laneOf.length+(jgStat-80)*.05,-1.5,3):.3;
+ // 교전 방식: 조합 특성과 맞아야 이득. 상대 조합이 그 방식을 받아치면 손해.
+ let fit=0,fightRate=1,bigFight=.5;
+ if(A){
+  if(t.combat==="aggressive"){fit=A.dive+A.engage+myTempo-(B?B.counter+B.protect*.5:0);fightRate=1.35;bigFight=.45}
+  else if(t.combat==="pick"){fit=A.pick*1.5+A.cc*.4-(B?B.frontline*.5:0);fightRate=1.15;bigFight=.25}
+  else if(t.combat==="avoid"){fit=A.scaling+A.poke*.5+A.protect*.5+A.counter*.5-(B?B.dive*.5+B.siege*.5:0);fightRate=.7;bigFight=.4}
+  else{fit=A.teamfight+A.frontline*.5+A.follow*.4-(B?B.poke*.5+B.split*.5:0);fightRate=1;bigFight=.7}
+ }else{fightRate={aggressive:1.35,pick:1.15,avoid:.7}[t.combat]||1;bigFight={teamfight:.7,pick:.25,avoid:.4,aggressive:.45}[t.combat]||.5}
+ const combatEdge=A?clamp((fit-2)*.7,-2.5,2.5):0;
+ return {myTempo,enemyTempo,earlyEdge:clamp(earlyEdge,-3,3),lateEdge:clamp(lateEdge,-3,3),pushBias,tempoShift:clamp(tempoShift,-7,7),
+  gankLane:laneOf||null,gankEdge,combat:t.combat||"teamfight",combatEdge,fightRate,bigFight,
+  laneEdges:[0,1,2,3,4].map(i=>i===1?0:laneEdge(i))};
+}
 const HOL_MATCH_FORM_SD=9;
 function* simulateMatchSteps(m,live=null){
  const sg=x=>1/(1+Math.exp(-x)),R=Math.random;
@@ -2837,7 +2866,7 @@ function* simulateMatchSteps(m,live=null){
  // 경기별 컨디션 변수: 전력 차가 몇 점만 나도 승률이 100%에 가까워지던 문제를 막는다.
  // 표준편차 HOL_MATCH_FORM_SD 점의 정규분포. 전력 차 4점이면 약 70%, 8점이면 약 85%, 15점이면 약 97%.
  const form=(()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)*(typeof HOL_MATCH_FORM_SD==="number"?HOL_MATCH_FORM_SD:7)})();
- const base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge)*.4;
+ let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge)*.4;
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
  const LT={B:["Renekton","Olaf","Ambessa","Jayce","Lucian","Draven","Kalista","Akali","Qiyana","Pantheon","Rumble","Camille","Riven","Irelia","Darius","Nautilus","Leona","Blitzcrank","Pyke"],S:["Kassadin","Kayle","Jinx","Aphelios","KogMaw","Zeri","Azir","Viktor","Ryze","Cassiopeia","Vayne","Smolder","Senna"],P:["Gnar","Ezreal","Varus","Xerath","Ziggs","Corki","Syndra","Orianna","Ahri","Vex","Hwei","Caitlyn","Jhin","Karma","Lux","Zyra"],T:["Ornn","KSante","Malphite","Poppy","Sion","Maokai","Galio","Gragas","Shen","Alistar","Rell","Braum","Taric","Thresh"],E:["Nautilus","Leona","Alistar","Rell","Rakan","Blitzcrank","Pyke","Thresh","Braum"],C:["Lulu","Renata","Nami","Janna","Karma","Milio","Yuumi","Soraka","Sona","Seraphine"]};
  const MX={B:{S:1.6,P:.6,T:-.6},P:{T:.8,S:.4,B:-.6},T:{B:.6,P:-.8,S:.4},S:{B:-1.6,P:-.4,T:-.4},E:{C:.9},C:{E:-.9}};
@@ -2847,6 +2876,13 @@ function* simulateMatchSteps(m,live=null){
  // 라인 상성: 상대보다 라인전 능력이 높은 선수는 상성 불리 효과가 줄어들고(능력차 10당 100% 상쇄), 능력차가 크면 상성을 뒤집음
  const lanes=[0,2,3,4].map(i=>{const my=draft.ours?.[i],en=draft.theirs?.[i],mu=my&&en?lm(normalizeChampionId(my.id),normalizeChampionId(en.id)):0,sk=(buildInGamePhaseStats(myRoster[i],POS[i]).earlyLane||80)-(buildInGamePhaseStats(enemyRoster[i],POS[i]).earlyLane||80);return {i,my,en,mu,sk,eff:mu*2*(sk*mu<0?Math.max(0,1-Math.abs(sk)*.1):1),w:INGAME_PHASES[0].roles[POS[i]]||.2,e:mu*2+sk*.35}});
  const laneEdge=lanes.reduce((v,l)=>v+l.eff*l.w,0)/lanes.reduce((v,l)=>v+l.w,0);
+ // 전술(운영 방향·정글 동선·교전 방식)을 조합과 라인 상성에 따라 상황별 효과로 바꾼다.
+ const ctx=holTacticContext(state.tactics,draft,myRoster,lanes);
+ base+=ctx.combatEdge*.4;
+ for(const key of ["earlyLane","firstObjective","objectiveTrade"])mod[key]+=ctx.earlyEdge*.4;
+ for(const key of ["objectiveControl","lateGame"])mod[key]+=ctx.lateEdge*.4;
+ mod.midLane+=(ctx.earlyEdge+ctx.lateEdge)*.2;
+ mod.earlyLane+=ctx.gankEdge*.4;mod.firstObjective+=ctx.gankEdge*.3;
  const keyAt=t=>t<6?"earlyLane":t<10?"firstObjective":t<15?"objectiveTrade":t<21?"midLane":t<28?"objectiveControl":"lateGame";
  const WK=[.9,.7,1.3,1.5,.25],WD=[.8,.9,1.1,1.1,1.2],WA=[.5,1.2,.9,.6,1.8];
  const wp=(w,...ex)=>{const ww=w.map((x,i)=>ex.includes(i)?0:x);let r=R()*ww.reduce((a,b)=>a+b,0);for(let i=0;i<ww.length;i++){r-=ww[i];if(r<=0)return i}return ww.length-1};
@@ -2855,7 +2891,7 @@ function* simulateMatchSteps(m,live=null){
  const ev=[],add=(mi,x)=>ev.push({minute:Math.floor(mi),text:x}),nm=i=>i===0?myLabel:oppLabel;
  let G=0,t=0,fb=0,ended=-1,nextDrg=5,nextBaron=20,herald=0,soul=-1,soulT=0,elder=0,firstTower=0;
  const drg=[0,0],tw=[0,0],buff=[0,0];
- if(live)live.bind({myRoster,enemyRoster,draft,mine,theirs,base,K,D,A,k,events:ev,teams:[myLabel,oppLabel]});
+ if(live)live.bind({ctx,myRoster,enemyRoster,draft,mine,theirs,base,K,D,A,k,events:ev,teams:[myLabel,oppLabel]});
  for(t=1;(live||t<=52)&&ended<0;t++){
   if(live){
    for(let second=0;second<60;second++){
@@ -2872,7 +2908,7 @@ function* simulateMatchSteps(m,live=null){
   const a=base+((mine[key]||80)-(theirs[key]||80))*.22+(mod[key]||0)+laneEdge*.9*(t<6?1:t<15?.6:t<21?.3:0)+snow*(t<20?.3:.15),pw=sg(a/6);
   G+=a*30+(R()-.5)*260;
   let fought=-1;
-  if(R()<(t<4?.12:t<12?.4:.55)){const w=R()<pw?0:1,big=t>=14&&R()<.5,n=big?2+Math.floor(R()*4):1+(R()<.3?1:0);fight(w,n);G+=(w?-1:1)*n*320;fought=w;
+  if(R()<Math.min(.85,(t<4?.12:t<12?.4:.55)*ctx.fightRate)){const w=R()<pw?0:1,big=t>=14&&R()<ctx.bigFight,n=big?2+Math.floor(R()*4):1+(R()<.3?1:0);fight(w,n);G+=(w?-1:1)*n*320;fought=w;
    if(!fb){fb=1;add(t,`${nm(w)}이(가) 퍼스트 블러드를 기록했습니다.`)}else if(big)add(t,`${nm(w)}이(가) 한타에서 ${n}킬을 올리며 승리했습니다.`)}
   if([5,10,15,22,30].includes(t)){const ph=(INGAME_PHASES.find(p=>p.key===key)||{}).label||"";add(t,Math.abs(G)<700?`${ph}: 양 팀 골드 격차가 거의 없습니다.`:`${ph}: ${nm(G>0?0:1)}이(가) 골드 ${(Math.abs(G)/1000).toFixed(1)}k 앞서 있습니다.`)}
   if(t>=nextDrg&&drg[0]<4&&drg[1]<4&&soul<0){const s=R()<sg((a+((mine.objectiveTrade||80)-(theirs.objectiveTrade||80))*.3+pd("objective")*1.5)/5)?0:1;
@@ -2883,9 +2919,9 @@ function* simulateMatchSteps(m,live=null){
   if(t>=nextBaron&&buff[0]<t&&buff[1]<t&&R()<.5){const s=R()<sg((a+pd("objective")+((mine.objectiveControl||80)-(theirs.objectiveControl||80))*.3)/5)?0:1;
    if(R()<.88){buff[s]=t+3;G+=(s?-1:1)*900;add(t,`${nm(s)}이(가) 내셔 남작을 처치하고 바론 버프를 획득했습니다.`);add(t+1,`${nm(s)}이(가) 바론 버프로 억제기 라인을 압박합니다.`)}
    else{fight(1-s,2);G+=(s?1:-1)*600;add(t,`${nm(s)}의 바론 시도가 막히며 ${nm(1-s)}이(가) 교전에서 이득을 챙겼습니다.`)}nextBaron=t+6}
-  if(t>=8)for(const s of[0,1]){const adv=s?-a:a,p=Math.max(.02,Math.min(.6,.12+(t>14?.1:0)+adv*.05+(buff[s]>=t?.25:0)));
+  if(t>=8)for(const s of[0,1]){const adv=s?-a:a,p=Math.max(.02,Math.min(.6,.12+(t>14?.1:0)+adv*.05+(buff[s]>=t?.25:0)+ctx.pushBias*.035));
    if(tw[s]<11&&R()<p){tw[s]++;G+=(s?-1:1)*250;if(!firstTower){firstTower=1;add(t,`${nm(s)}이(가) 첫 포탑을 파괴했습니다.`)}}}
-  for(const s of[0,1])if(ended<0&&t>=20&&(tw[s]>=11||(fought===s&&tw[s]>=6&&((s?-G:G)>2500||buff[s]>=t)&&R()<.75)))ended=s;
+  for(const s of[0,1])if(ended<0&&t>=Math.max(17,20+Math.round(ctx.tempoShift/2))&&(tw[s]>=11||(fought===s&&tw[s]>=6&&((s?-G:G)>2500||buff[s]>=t)&&R()<.75)))ended=s;
   if(ended<0&&t>=48)ended=G>=0?0:1;
  }
  const duration=live?Math.ceil(live.time/60):t-1,win=ended===0;
