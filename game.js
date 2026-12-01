@@ -2151,7 +2151,7 @@ function draftNoteMarkup(d){
   const vals=state.draftNotes[role]||[];
   return `<div class="draft-note-editor"><strong>${labels[role]}</strong><input class="draft-note-search" data-note-search="${role}" type="search" placeholder="챔피언 검색 (한글·영문)" autocomplete="off"><div class="draft-note-selects">${[0,1,2,3].map(i=>`<select class="draft-note-select" data-note-role="${role}" data-note-slot="${i}"><option value="">선호 챔피언 ${i+1}</option>${champOptions}</select>`).join("")}</div><small class="draft-note-search-hint">이름을 입력하면 챔피언 목록이 필터링됩니다.</small></div>`;
  }).join("");
- return `<section class="draft-note-panel"><div class="draft-note-head"><div><b>밴픽 노트</b><small>라인별 선호 챔피언 최대 4개 · 자동 밴픽에 반영</small></div><span class="draft-note-tag">MY POOL</span></div><div class="draft-note-summary">${chips}</div><details class="draft-note-config"><summary>선호 챔피언 설정 / 수정</summary>${editors}<div class="draft-note-foot">설정한 챔피언은 밴픽 후보 우선순위에 반영돼. 상대 팀은 상대 선수의 실제 챔피언 풀과 대회 메타를 기준으로 대응해.</div></details></section>`;
+ return `<section class="draft-note-panel"><div class="draft-note-head"><div><b>밴픽 노트</b><small>라인별 선호 챔피언 최대 4개 · 자동 밴픽에 반영</small></div><span class="draft-note-tag">MY POOL</span></div><div class="draft-note-summary">${chips}</div><details class="draft-note-config"><summary>선호 챔피언 설정 / 수정</summary><div class="draft-note-editors">${editors}</div><div class="draft-note-foot">설정한 챔피언은 밴픽 후보 우선순위에 반영돼. 상대 팀은 상대 선수의 실제 챔피언 풀과 대회 메타를 기준으로 대응해.</div></details></section>`;
 }
 function bindDraftNotes(d){
  document.querySelectorAll(".draft-note-search").forEach(input=>{
@@ -3572,21 +3572,27 @@ function openDock(tab){applyTeamTheme();const overlay=$("dockOverlay"),title=$("
   const tactics=state.tactics||{macro:"balanced",jungle:"balanced",combat:"teamfight"};
   const championSource=(Array.isArray(DRAFT_CHAMPIONS)&&DRAFT_CHAMPIONS.length)?DRAFT_CHAMPIONS:[];
   const prepDraft={champions:championSource};
-  body.innerHTML=`<section class="panel" style="padding:16px;margin:0 0 14px">
-   <div class="subhead">GAME PLAN · 기본 전술</div>
-   <label class="field-label" for="prepTacticMacro">운영 방향성</label>
-   <select id="prepTacticMacro" class="field"><option value="balanced">균형 운영</option><option value="early">초반 주도권 · 스노우볼</option><option value="late">후반 성장 · 스케일링</option></select>
-   <label class="field-label" for="prepTacticJungle">정글 동선</label>
-   <select id="prepTacticJungle" class="field"><option value="balanced">균형 동선</option><option value="top">탑 집중</option><option value="mid">미드 집중</option><option value="bot">바텀 집중</option></select>
-   <label class="field-label" for="prepTacticCombat">교전 방식</label>
-   <select id="prepTacticCombat" class="field"><option value="teamfight">한타 중심</option><option value="aggressive">적극적 교전</option><option value="pick">끊어먹기 · 픽</option><option value="avoid">교전 회피</option></select>
-   <p class="tiny">여기서 설정한 기본 전술은 매 경기 자동 적용됩니다. 경기마다 다시 선택할 필요가 없습니다.</p>
-   <button type="button" id="savePrepTactics" class="primary" style="width:100%">기본 전술 저장</button>
-  </section>${championSource.length?draftNoteMarkup(prepDraft):'<section class="draft-note-panel"><b>밴픽 노트</b><p class="tiny">챔피언 데이터를 불러오는 중입니다. 잠시 후 다시 열어주세요.</p></section>'}`;
-  $("prepTacticMacro").value=tactics.macro||"balanced";
-  $("prepTacticJungle").value=tactics.jungle||"balanced";
-  $("prepTacticCombat").value=tactics.combat||"teamfight";
-  $("savePrepTactics").onclick=()=>{state.tactics={macro:$("prepTacticMacro").value,jungle:$("prepTacticJungle").value,combat:$("prepTacticCombat").value};save();toast("기본 전술을 저장했습니다.")};
+  const TAC=[
+   {key:"macro",label:"운영 방향성",opts:[["balanced","균형 운영","상황에 맞춰 무난하게"],["early","초반 주도권","빠른 조합일수록 초반 이득"],["late","후반 성장","후반 조합일수록 후반 이득"]]},
+   {key:"jungle",label:"정글 동선",opts:[["balanced","균형 동선","고르게 관리"],["top","탑 집중","라인 우세 시 갱 이득"],["mid","미드 집중","라인 우세 시 갱 이득"],["bot","바텀 집중","라인 우세 시 갱 이득"]]},
+   {key:"combat",label:"교전 방식",opts:[["teamfight","한타 중심","대규모 한타 · 앞라인 조합"],["aggressive","적극적 교전","교전 빈도 ↑ · 돌진 조합"],["pick","끊어먹기","소규모 교전 · 픽 조합"],["avoid","교전 회피","교전 빈도 ↓ · 포킹 조합"]]}
+  ];
+  const cur={macro:tactics.macro||"balanced",jungle:tactics.jungle||"balanced",combat:tactics.combat||"teamfight"};
+  body.innerHTML=`<div class="hol-prep">
+   <header class="hol-prep-top"><div><div class="hol-prep-kicker">PRE-MATCH</div><h3>기본 전술 · 밴픽 노트</h3><p>설정한 전술은 매 경기 자동 적용되고, 밴픽 노트는 자동 밴픽에 반영됩니다.</p></div></header>
+   <div class="hol-prep-grid">
+    <section class="hol-prep-box hol-prep-tactics"><div class="hol-prep-box-head"><b>기본 전술</b><small id="prepTacticSaved">선택 즉시 저장</small></div>
+     ${TAC.map(g=>`<div class="hol-prep-group" role="radiogroup" aria-label="${g.label}"><div class="hol-prep-label">${g.label}</div><div class="hol-prep-opts n${g.opts.length}">${g.opts.map(o=>`<button type="button" role="radio" data-tac-key="${g.key}" data-tac-val="${o[0]}" aria-checked="${cur[g.key]===o[0]}"><b>${o[1]}</b><small>${o[2]}</small></button>`).join("")}</div></div>`).join("")}
+    </section>
+    <section class="hol-prep-box hol-prep-notes">${championSource.length?draftNoteMarkup(prepDraft):'<section class="draft-note-panel"><div class="draft-note-head"><div><b>밴픽 노트</b><small>챔피언 데이터를 불러오는 중입니다. 잠시 후 다시 열어주세요.</small></div></div></section>'}</section>
+   </div>
+  </div>`;
+  body.querySelectorAll("[data-tac-key]").forEach(btn=>btn.onclick=()=>{
+   const k=btn.dataset.tacKey,v=btn.dataset.tacVal;if(cur[k]===v)return;cur[k]=v;
+   body.querySelectorAll(`[data-tac-key="${k}"]`).forEach(x=>x.setAttribute("aria-checked",String(x===btn)));
+   state.tactics={macro:cur.macro,jungle:cur.jungle,combat:cur.combat};save();
+   const sv=$("prepTacticSaved");if(sv){sv.textContent="저장됨 ✓";sv.classList.add("on");clearTimeout(sv._t);sv._t=setTimeout(()=>{sv.textContent="선택 즉시 저장";sv.classList.remove("on")},1600)}
+  });
   if(championSource.length)bindDraftNotes(prepDraft);
  }
  else if(tab==="achievements"){renderAchievements()}

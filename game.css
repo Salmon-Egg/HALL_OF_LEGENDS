@@ -835,3 +835,78 @@ html body #dockBody .hol-sched-empty{margin:0;font-size:12px;color:#737780}
 /* 바로보기 버튼 두 개: 가로로 길게, 위아래 한 줄씩 */
 html body #dashboard .dashboard-next-match-panel .quick-row{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;width:100%!important}
 html body #dashboard .dashboard-next-match-panel .quick-row>button{width:100%!important;min-width:0!important;margin:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+
+/* hol-v544-match-prep: 경기 준비 화면 재디자인 (홈 화면 톤: 흰 카드·회색 테두리·빨강 포인트) */
+html body #dockBody .hol-prep{display:flex;flex-direction:column;gap:14px;color:#20232A}
+html body #dockBody .hol-prep-top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
+html body #dockBody .hol-prep-kicker{font-size:11px;font-weight:800;letter-spacing:.08em;color:#c30010}
+html body #dockBody .hol-prep-top h3{margin:2px 0 4px!important;font-size:20px!important;color:#20232A!important}
+html body #dockBody .hol-prep-top p{margin:0!important;font-size:13px!important;color:#737780!important;line-height:1.45}
+html body #dockBody .hol-prep-summary{display:flex;gap:8px;flex-wrap:wrap}
+html body #dockBody .hol-prep-summary span{display:flex;flex-direction:column;padding:6px 12px;border:1px solid #E0E2E6;border-radius:8px;background:#fff;min-width:92px}
+html body #dockBody .hol-prep-summary small{font-size:11px;color:#737780}
+html body #dockBody .hol-prep-summary b{font-size:14px;color:#20232A;white-space:nowrap}
+html body #dockBody .hol-prep-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+html body #dockBody .hol-prep-box{background:#fff;border:1px solid #E0E2E6;border-radius:10px;padding:14px;box-shadow:none!important;margin:0!important}
+html body #dockBody .hol-prep-box-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid #EDEEF1}
+html body #dockBody .hol-prep-box-head b{font-size:15px;color:#20232A}
+html body #dockBody .hol-prep-box-head small{font-size:12px;color:#737780;transition:color .2s}
+html body #dockBody .hol-prep-box-head small.on{color:#1B9A59;font-weight:700}
+html body #dockBody .hol-prep-group{padding:10px 0 2px}
+html body #dockBody .hol-prep-label{font-size:12px;font-weight:800;color:#515965;margin-bottom:6px}
+html body #dockBody .hol-prep-opts{display:grid;gap:6px}
+html body #dockBody .hol-prep-opts.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+html body #dockBody .hol-prep-opts.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+html body #dockBody .hol-prep-opts button{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;gap:3px;width:100%!important;min-width:0!important;min-height:58px!important;height:auto!important;padding:8px 10px!important;margin:0!important;border:1px solid #E0E2E6!important;border-radius:8px!important;background:#fff!important;color:#20232A!important;box-shadow:none!important;text-align:left!important;transform:none!important;cursor:pointer}
+html body #dockBody .hol-prep-opts button:hover{border-color:#C9CCD2!important;background:#F7F8FA!important}
+html body #dockBody .hol-prep-opts button b{font-size:13px!important;font-weight:800!important;color:inherit!important;line-height:1.25}
+html body #dockBody .hol-prep-opts button small{font-size:11px!important;font-weight:500!important;color:#737780!important;line-height:1.35;white-space:normal}
+html body #dockBody .hol-prep-opts button[aria-checked="true"]{border-color:#c30010!important;background:#fbeff0!important;color:#c30010!important;box-shadow:inset 0 0 0 1px #c30010!important}
+html body #dockBody .hol-prep-opts button[aria-checked="true"] small{color:#8a3a40!important}
+/* 밴픽 노트: 남색 박스 → 흰 카드 목록 */
+html body #dockBody .hol-prep-notes .draft-note-panel{background:transparent!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;color:#20232A!important;box-shadow:none!important}
+html body #dockBody .hol-prep-notes .draft-note-head{padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid #EDEEF1}
+html body #dockBody .hol-prep-notes .draft-note-head b{font-size:15px!important;color:#20232A!important}
+html body #dockBody .hol-prep-notes .draft-note-head small{font-size:12px!important;color:#737780!important}
+html body #dockBody .hol-prep-notes .draft-note-tag{display:none!important}
+html body #dockBody .hol-prep-notes .draft-note-summary{display:flex!important;flex-direction:column!important;gap:0!important}
+html body #dockBody .hol-prep-notes .draft-note-lane{flex-direction:row!important;align-items:center!important;gap:10px!important;background:transparent!important;border-radius:0!important;padding:9px 0!important;border-bottom:1px solid #F0F1F3}
+html body #dockBody .hol-prep-notes .draft-note-lane>b{flex:0 0 66px;font-size:11px!important;font-weight:800;letter-spacing:.04em;color:#515965!important}
+html body #dockBody .hol-prep-notes .draft-note-lane span{flex:1;min-height:0!important;gap:4px!important}
+html body #dockBody .hol-prep-notes .draft-note-lane i{font-size:12px!important;font-weight:700;background:#F2F3F5!important;color:#20232A!important;border:1px solid #E0E2E6;border-radius:6px!important;padding:3px 8px!important}
+html body #dockBody .hol-prep-notes .draft-note-lane em{font-size:12px!important;color:#A0A4AB!important}
+html body #dockBody .hol-prep-notes .draft-note-config{margin-top:10px!important;border-top:0!important;padding-top:0!important;background:transparent!important}
+html body #dockBody .hol-prep-notes .draft-note-config summary{display:flex;align-items:center;justify-content:center;min-height:38px;border:1px solid #E0E2E6;border-radius:8px;background:#fff;font-size:13px!important;font-weight:800!important;color:#20232A!important;list-style:none}
+html body #dockBody .hol-prep-notes .draft-note-config summary::-webkit-details-marker{display:none}
+html body #dockBody .hol-prep-notes .draft-note-config summary::after{content:"▾";margin-left:6px;color:#737780}
+html body #dockBody .hol-prep-notes .draft-note-config[open] summary::after{content:"▴"}
+html body #dockBody .hol-prep-notes .draft-note-config summary:hover{background:#F7F8FA}
+html body #dockBody .hol-prep-notes .draft-note-editor{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;margin-top:10px!important;padding:10px!important;border:1px solid #EDEEF1;border-radius:8px;background:#FAFAFB!important}
+html body #dockBody .hol-prep-notes .draft-note-editor>strong{font-size:11px!important;font-weight:800;color:#515965!important}
+html body #dockBody .hol-prep-notes .draft-note-search,html body #dockBody .hol-prep-notes .draft-note-select{min-height:34px!important;height:34px!important;padding:5px 9px!important;font-size:13px!important;border:1px solid #E0E2E6!important;border-radius:6px!important;background:#fff!important;color:#20232A!important;margin:0!important}
+html body #dockBody .hol-prep-notes .draft-note-selects{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+html body #dockBody .hol-prep-notes .draft-note-search-hint{display:none!important}
+html body #dockBody .hol-prep-notes .draft-note-foot{font-size:11px!important;color:#737780!important;margin-top:10px!important}
+@media(min-width:601px){
+ html body #dockBody .hol-prep-group{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0 0}
+ html body #dockBody .hol-prep-label{margin:0}
+ html body #dockBody .hol-prep-notes .draft-note-summary{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:8px!important;padding-top:10px}
+ html body #dockBody .hol-prep-notes .draft-note-lane{flex-direction:column!important;align-items:flex-start!important;gap:6px!important;padding:9px 10px!important;border:1px solid #EDEEF1!important;border-radius:8px!important;background:#FAFAFB!important;min-height:64px}
+ html body #dockBody .hol-prep-notes .draft-note-lane>b{flex:0 0 auto}
+ html body #dockBody .hol-prep-notes .draft-note-lane span{flex:0 0 auto!important;display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:flex-start!important}
+ html body #dockBody .hol-prep-notes .draft-note-editors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@media(max-width:600px){
+ html body #dockBody .hol-prep{gap:10px}
+ html body #dockBody .hol-prep-top h3{font-size:18px!important}
+ html body #dockBody .hol-prep-summary{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ html body #dockBody .hol-prep-summary span{min-width:0;padding:5px 8px}
+ html body #dockBody .hol-prep-summary b{font-size:13px;white-space:normal}
+ html body #dockBody .hol-prep-box{padding:12px}
+ html body #dockBody .hol-prep-opts.n3,html body #dockBody .hol-prep-opts.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html body #dockBody .hol-prep-opts.n3 button:first-child{grid-column:1/-1}
+ html body #dockBody .hol-prep-opts button{min-height:52px!important;padding:7px 9px!important}
+ html body #dockBody .hol-prep-notes .draft-note-lane>b{flex-basis:58px}
+}
+html body #dockBody .hol-prep-notes .draft-note-editor>*{grid-column:1/-1!important;min-width:0!important;width:100%!important;box-sizing:border-box!important}
+html body #dockBody .hol-prep-notes .draft-note-select{width:100%!important;min-width:0!important;text-overflow:ellipsis}
