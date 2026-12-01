@@ -4772,3 +4772,64 @@ holRefreshLandingContinue();
 /* V5.45: 다전제 피어리스 밴픽 도우미. 패한 팀이 다음 세트 진영을 고르며 보통 블루를 택한다. */
 function holDraftChampionIds(draft){return [...(draft?.ours||[]),...(draft?.theirs||[])].filter(Boolean).map(c=>c.id)}
 function holSeriesNextSide(prevResult){return prevResult?.win?"red":"blue"}
+
+/* V5.45: 대표픽 ↔ 숙련도 연결 정리 (2026-12-01)
+   1) 챔피언 이름 표기 차이(레나타·누누·오공 등) 때문에 대표픽이 매칭 안 되던 문제 수정.
+   2) 대표픽은 실제 대회에서 쓴 라인이므로 챔피언 기본 라인과 달라도 인정(예: 탑 라이즈, 원딜 코르키).
+   3) 해당 연도 카드가 없으면 가장 가까운 연도의 대표픽을 사용(이전 연도 우선, 없으면 이후 연도).
+   4) 대표픽 숙련도 하한: 86 + 비중×1.5 (최대 98). 작은 표본 기록 때문에 대표픽 숙련도가 낮게 나오던 문제 수정.
+   5) 대표픽 기록이 없던 주요 과거 선수 대표픽 추가(대회 기록 기반 추정, 경기 수는 비중 표시용). */
+{
+ const HOL_PICK_ALIASES={renata:"renataglasc",nunu:"nunuwillump",wukong:"monkeyking",jarvan:"jarvaniv",tahm:"tahmkench",twisted:"twistedfate"};
+ const holSigKey=v=>{const k=fmPickKey(v);return HOL_PICK_ALIASES[k]||k};
+ fmSignatureCard=function(name,season=2026){
+  const cards=FM_SIGNATURE_CATALOG[String(name||"").toLowerCase()];
+  if(!cards)return null;
+  const year=Number(season)||2026;
+  if(cards[year])return cards[year];
+  const ys=Object.keys(cards).map(Number).filter(Number.isFinite);
+  const before=ys.filter(y=>y<=year).sort((a,b)=>b-a)[0];
+  const after=ys.filter(y=>y>year).sort((a,b)=>a-b)[0];
+  return cards[before??after]||null;
+ };
+ fmSignatureInfo=function(name,champion,role,season=2026){
+  const card=fmSignatureCard(name,season);
+  const key=holSigKey(champion?.id||champion), key2=holSigKey(champion?.name||"");
+  const idx=card?.rows?.findIndex(x=>{const k=holSigKey(x[0]);return k===key||(key2&&k===key2)});
+  if(idx==null||idx<0)return null;
+  const row=card.rows[idx];
+  return {games:Number(row[1])||0,wins:Number(row[2])||0,winRate:Number.isFinite(Number(row[3]))?Number(row[3]):null,
+   skinYear:Number(row[4])||0,flex:!!row[6],rank:idx,bonus:Math.min(6,Math.max(1,Math.round((Number(row[1])||0)*.55))),source:row[7]||card?.src||""};
+ };
+ const holMasteryBeforeSig=getChampionMastery;
+ getChampionMastery=function(name,champ,role,playerOvr=82){
+  const base=holMasteryBeforeSig(name,champ,role,playerOvr);
+  const card=state?.roster?.find(p=>p.n===name)||PLAYERS[role]?.find(p=>p.n===name);
+  const sig=fmSignatureInfo(name,champ,role,card?.season||state?.season||2026);
+  if(!sig)return base;
+  const floor=Math.min(98,Math.round(86+sig.bonus*1.5+(sig.rank===0?2:sig.rank===1?1:0)));
+  return Math.max(base,floor);
+ };
+ const add=(key,year,list)=>{
+  const cards=FM_SIGNATURE_CATALOG[key]=FM_SIGNATURE_CATALOG[key]||{};
+  if(cards[String(year)])return;
+  cards[String(year)]={y:year,scope:"시즌",src:"대회 기록 기반 추정",rows:list.map((c,i)=>[c,[7,6,6,5,5][i]||4,0,null,0,0,0,"대회 기록 기반 추정"])};
+ };
+ add("khan",2017,["Jayce","Gnar","Rumble","Kennen","Shen"]);
+ add("khan",2021,["Jayce","Gragas","Camille","Gwen","Renekton"]);
+ add("smeb",2016,["Kennen","Ekko","Rumble","Poppy","Gnar"]);
+ add("smeb",2017,["Kennen","Jayce","Gnar","Rumble","Shen"]);
+ add("zoom",2023,["KSante","Jax","Gnar","Renekton","Aatrox"]);
+ add("sword",2018,["Ornn","Sion","Gangplank","Aatrox"]);
+ add("godlike",2013,["Renekton","Kennen","Shen","Jax"]);
+ add("insec",2014,["LeeSin","Elise","JarvanIV","Evelynn"]);
+ add("score",2017,["Elise","RekSai","Gragas","Kindred","Graves"]);
+ add("kuro",2016,["Viktor","Ryze","Azir","Lissandra"]);
+ add("pray",2016,["Ezreal","Ashe","Jhin","Lucian","Sivir"]);
+ add("pray",2017,["Varus","Xayah","Kalista","Ashe","Jhin"]);
+ add("uzi",2014,["Vayne","Twitch","Ezreal","Caitlyn","Tristana"]);
+ add("aiming",2025,["Ezreal","Varus","Kalista","Xayah","Jhin"]);
+ add("gorilla",2016,["TahmKench","Braum","Karma","Zyra"]);
+ add("gorilla",2017,["Thresh","Rakan","Braum","Taric","Karma"]);
+ add("life",2023,["Nautilus","Rakan","Rell","Alistar"]);
+}
