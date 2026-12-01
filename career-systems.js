@@ -1,21 +1,33 @@
 /* Career development, finances and roster history. */
 const HOL_CAREER_ATTRIBUTES = ["laning", "mechanics", "teamfight", "macro", "consistency", "championPool"];
-// Birth years from Liquipedia player profiles. Unlisted ages are shown as estimates.
+// 실제 출생연도(Leaguepedia·Liquipedia, 2026-12-01 조회). 여기 없는 선수는 데뷔연도로 추정한 나이로 표시된다.
 const HOL_BIRTH_YEARS = {
-  faker:1996, peanut:1998, deft:1996, theshy:1999, ning:1998, rookie:1997, jackeylove:2000, baolan:1999,
-  zeus:2004, oner:2002, gumayusi:2002, keria:2002, doran:2000, chovy:2001, ruler:1998, canyon:2001,
-  kiin:1999, peyz:2005, showmaker:2000, beryl:1997, impact:1995, caps:1999, rekkles:1996, diable:2007, viper:2000, kanavi:2000, siwoo:2007,
-  // Liquipedia 확인(2026-12-01): kingen brokenblade rascal yagao bdd perkz ming mata delight mikyx vulcan 및 아래 신규분.
-  clozer:2003, loki:2005, leave:2002, hena:1999, crisp:1998, kael:2004, labrov:2002, poohmandu:1991, life:2000,
-  namgung:2003, parus:2003, jun:2000, targamas:2000,
-  // 2026-12-01 추가분 중 나머지는 기억 기반(Liquipedia 대조 진행 중). 여기 없는 선수는 추정 나이로 표시된다.
-  uzi:1997, jankos:1995, perkz:1998, mata:1994, khan:1995, knight:2000, bin:2003, smeb:1995, wunder:1998, score:1992,
-  bdd:1999, mikyx:1998, marin:1994, scout:1998, zeka:2002, doinb:1996, pray:1994, delight:2002, bengi:1993, dandy:1993,
-  insec:1995, pawn:1997, imp:1996, bang:1996, lehends:1998, meiko:1998, corejj:1994, wolf:1996, gorilla:1994, swordart:1994,
-  kingen:2000, duke:1994, xpeke:1990, toyz:1993, crown:1995, piglet:1995, ghost:1998, looper:1994, pyosik:2000, kuro:1995,
-  xiaohu:1998, ming:1998, yagao:1998, rascal:1997, clid:2000, teddy:1998, brokenblade:2000, blaber:2000, zven:1997, aiming:2000,
-  cuzz:1999, ambition:1992, flandre:1998, cuvee:1995, sofm:1998, morgan:2000, canna:2000, "hans sama":1999, razork:2000,
-  elyoya:2000, inspired:2002, vulcan:1999
+  "369":2001, adam:2001, bin:2003, breathe:2001, brokenblade:2000, burdol:2003, canna:2000, casting:2003, clear:2002, cube:2002, cuvee:1996, doran:2000,
+  dudu:2001, duke:1994, flandre:1998, frog:2005, gakgos:2008, gimgoon:1995, haetae:2006, hoya:2000, impact:1995, keshi:2006, kiin:1999, kingen:2000,
+  kryze:1999, looper:1993, marin:1991, morgan:2001, myrwn:2003, nuguri:1999, perfect:2004, pun:2002, rooster:2005, sheer:2005, shushei:1989, siwoo:2007,
+  smeb:1995, soboro:2004, stanley:1991, thanatos:2004, theshy:1999, tracyn:2005, xiaoxu:2003, zamudo:2004, zdz:2001, zest:2003, zeus:2004, zoom:1997,
+  zuian:2005, ale:2001, alley:2004, oscar:2000, wizer:1998, khan:1995, rascal:1997, godlike:1993, cola:1994, wunder:1998,
+  oner:2002, canyon:2001, peanut:1998, xun:2002, kanavi:2000, jiejie:2001, pyosik:2000, tarzan:1999, skewmond:2004, josedeodo:2000, hizto:2007, cyanide:1994,
+  lilballz:1988, bengi:1993, dandy:1994, ambition:1992, ning:1998, tian:2000, clid:1999, lucid:2005, leyan:2002, y1han:1999, alex:2000, sharvel:2007,
+  raptor:2004, vincenzo:2004, gideon:2003, cuzz:1999, yike:2000, lyncas:2003, thayger:2002, elyoya:2000, rhilech:2005, zicssi:2002, daglas:2005, razork:2000,
+  sheo:2001, blaber:2000, kryra:2005, yukino:2006, inspired:2002, gryffinn:2006, wei:2002, junjia:2002, heng:2001, guwon:2003, tyrion:2006, junhao:2004,
+  h4cker:1999, re0:2007, climber:2004, croco:2000, mightybear:1995, umti:1999, chieftain:2000, insec:1993, score:1992, jankos:1995, sofm:1998,
+  faker:1996, chovy:2001, knight:2000, scout:1998, zeka:2002, showmaker:2000, xiaohu:1998, shanks:2001, caps:1999, quid:2004, dire:2006, xpeke:1992,
+  toyz:1992, pawn:1997, crown:1995, rookie:1997, doinb:1996, yagao:1998, kuro:1994, forge:2000, cool:1994, bing:1994, rather:1996, bdd:1999,
+  vicla:2003, calix:2007, roamer:2003, clozer:2003, vladi:2005, feisty:2003, kyeahoo:2005, jojopyun:2004, karis:2003, slowq:2004, kamiloo:2005, jackies:2004,
+  guti:2004, loki:2005, hwichan:2006, saint:2005, darkwings:2000, quad:2002, bulldog:2005, hongq:2007, tangyuan:2004, nia:2006, care:2004, heru:2006,
+  creme:2003, linfeng:2005, saber:2005, firerain:1998, justice:1998, lava:1999, yaharong:2000, wh1t3zz:1993, corn:1997, angel:2000,
+  gumayusi:2002, ruler:1998, viper:2000, elk:2001, deft:1996, peyz:2005, jackeylove:2000, hope:2000, "hans sama":1999, yeon:2001, eddie:2003, bebe:1991,
+  piglet:1994, imp:1995, bang:1996, lwx:1998, ghost:1999, pray:1994, nuclear:1997, aiming:2000, west:1997, taeyoon:2002, smash:2006, noah:2001,
+  teddy:1998, deokdam:2000, doggo:2003, harpoon:2005, caliste:2006, carzzy:2002, supa:2000, "3xa":2003, samd:2001, hype:2003, jopa:2003, toasty:2006,
+  zven:1997, berserker:2003, rahel:2004, massu:2004, fbi:1999, diable:2007, leave:2002, assum:2003, gala:2001, shaoye:2001, "1xn":2004, photic:2002,
+  about:2005, ahn:2001, lp:2002, hena:1999, uzi:1997, perkz:1998, huanfeng:2001,
+  keria:2002, lehends:1998, missing:2001, meiko:1998, beryl:1997, crisp:1998, ming:1998, kael:2004, on:2003, labrov:2002, corejj:1994, bie:1999,
+  mellisan:1989, mistake:1989, poohmandu:1991, mata:1994, wolf:1996, baolan:1999, delight:2002, duro:2002, gorilla:1994, life:2000, career:2004, cloud:2007,
+  kellin:2001, quantum:2004, andil:2002, namgung:2003, bluffing:2008, mikyx:1998, piero:2002, busio:2003, alvaro:2003, parus:2003, lospa:2002, fleshy:2000,
+  jun:2000, targamas:2000, cryogen:2007, isles:2001, huhi:1995, vulcan:1999, ackerman:2002, parukia:2006, vampire:2005, ycx:2000, fengyue:2005, erha:2003,
+  feather:2003, zhuo:2001, ke:1998, xiaoxia:2004, minit:1998, zzus:1998, tabe:1991, zero:1994, swordart:1996, puff:1999,
+  rekkles:1996
 };
 // 이 연도보다 앞선 카드는 "그 시즌의 기량을 담은 과거 카드"로 보고 더 성장하지 않는다(나이에 따른 하락만 적용).
 const HOL_CURRENT_CARD_YEAR = 2026;
