@@ -1912,14 +1912,21 @@ const DRAFT_ACTIONS=[
 ];
 let activeDraft=null;
 function beginDraft(){
- if(matchBusy)return;setModalMode("draft");
- const m=makeMatch();
- activeDraft={match:m,actions:DRAFT_ACTIONS.map(x=>({...x})),index:0,bans:{blue:[],red:[]},picks:{blue:[],red:[]},used:[],champions:DRAFT_CHAMPIONS.slice(),side:Math.random()<.5?"blue":"red"};
+ if(matchBusy)return;
+ holOpenDraft(makeMatch());
+}
+// 다전제(BO3·BO5)는 피어리스: 앞 세트에서 양 팀이 고른 챔피언은 이후 세트에서 아무도 못 고른다.
+// opts.locked = 잠긴 챔피언 id, opts.side = 이번 세트 진영, opts.game = 세트 번호.
+function holIsSeries(m){return !!(m&&(m.playoff||(m.bo||1)>1))}
+function holOpenDraft(m,opts={}){
+ setModalMode("draft");
+ const locked=[...new Set(opts.locked||[])];
+ activeDraft={match:m,actions:DRAFT_ACTIONS.map(x=>({...x})),index:0,bans:{blue:[],red:[]},picks:{blue:[],red:[]},used:locked.slice(),fearless:locked,seriesGame:holIsSeries(m)?(opts.game||1):0,champions:DRAFT_CHAMPIONS.slice(),side:opts.side||(Math.random()<.5?"blue":"red")};
  const d=activeDraft;
  loadDraftChampions().then(list=>{DRAFT_CHAMPIONS=list;if(activeDraft===d&&d.index===0){d.champions=list;renderDraft();}}).catch(()=>{});
  $("matchModalTitle").textContent="CHAMPION SELECT";
  $("matchBody").innerHTML=`<div class="draft-wrap"><div id="draftMain"></div><details class="hol-draft-source"><summary>밴픽 판단 데이터</summary><p>프로 경기 밴픽 DB: ${PRO_DRAFT_DATA.snapshot}. 기존 선수별 챔피언 선호도·포지션·대회 메타를 반영합니다. 표본이 없는 선수는 포지션·메타 추정치를 사용합니다.</p></details></div>`;
- $("matchOverlay").classList.remove("hidden");$("closeMatch").classList.remove("hidden");
+ $("matchOverlay").classList.remove("hidden");$("closeMatch").classList.toggle("hidden",(opts.game||1)>1);
  renderDraft();
 }
 function draftSideName(side){return side===activeDraft.side?state.club:activeDraft.match.opponent}
@@ -1936,7 +1943,7 @@ function renderDraft0(){
  const bans=side=>`<div class="hol-draft-bans"><b>금지 챔피언 <span>${d.bans[side].length}/5</span></b><div>${Array.from({length:5},(_,i)=>d.bans[side][i]?`<span class="has-ban"><img src="${safe(d.bans[side][i].img)}" alt="${safe(d.bans[side][i].name)} 밴" title="${safe(d.bans[side][i].name)}" onerror="ddImgFix(this)"></span>`:'<span aria-label="밴 대기">◇</span>').join("")}</div></div>`;
  const team=side=>`<aside class="hol-draft-team ${side} ${act.side===side?"is-active":""}"><header>${teamBadgeMarkup(draftSideName(side))}<div><strong>${safe(draftSideName(side))}</strong><small>${side==="blue"?"블루 팀":"레드 팀"} · ${side===d.side?"우리 팀":"상대 팀"}</small></div></header><div class="hol-draft-slots">${slots(side)}</div>${bans(side)}</aside>`;
  const selected=d.champions.find(c=>c.id===d.pending);
- $("draftMain").innerHTML=`<section class="hol-draft"><header class="hol-draft-top ${act.side}"><div><span>${phase} · ${d.index+1} / ${d.actions.length}</span><strong>${ours?"우리 팀":"상대 팀"} ${act.kind==="ban"?"챔피언 밴":"챔피언 픽"}</strong></div><div class="hol-draft-state"><b>${ours?"선택 대기":"AI 선택 중"}</b><small>${ours?"시간 제한 없음 · 선택 후 직접 확정":"상대 조합을 분석하고 있습니다"}</small></div></header><div class="hol-draft-layout">${team("blue")}<main class="hol-draft-center"><div class="hol-draft-tools"><div class="hol-draft-roles" aria-label="포지션 필터">${["ALL",...POS].map(role=>`<button type="button" data-draft-role="${role}" aria-pressed="${(d.role||"ALL")===role}">${role==="ALL"?"전체":role}</button>`).join("")}</div><label class="hol-draft-search"><span class="sr-only">챔피언 검색</span><input type="search" id="draftSearch" placeholder="챔피언 검색" autocomplete="off" value="${safe(d.search||"")}"></label></div><div id="champGrid" class="champ-grid" aria-label="챔피언 선택 목록"></div><div id="draftFeedback" class="hol-draft-feedback" role="status">${ours?(selected?safe(selected.name)+" 선택 · 아래 버튼으로 확정하세요":"챔피언을 선택하세요"):"상대 팀이 선택하고 있습니다…"}</div><div class="hol-draft-actions"><button type="button" id="draftConfirm" ${!ours||!selected?"disabled":""}>${act.kind==="ban"?"밴 확정":"픽 확정"}</button><button type="button" id="draftAuto">남은 밴픽 자동 진행</button></div><p class="hol-draft-hint">픽 순서로 표시됩니다. 밴픽 완료 후 선수별 라인을 배정합니다.</p></main>${team("red")}</div><details class="hol-draft-notes"><summary>선호 챔피언 · 밴픽 노트</summary>${draftNoteMarkup(d)}</details></section>`;
+ $("draftMain").innerHTML=`<section class="hol-draft"><header class="hol-draft-top ${act.side}"><div><span>${d.seriesGame?`${d.seriesGame}세트 · 피어리스${d.fearless?.length?` 잠금 ${d.fearless.length}`:""} · `:""}${phase} · ${d.index+1} / ${d.actions.length}</span><strong>${ours?"우리 팀":"상대 팀"} ${act.kind==="ban"?"챔피언 밴":"챔피언 픽"}</strong></div><div class="hol-draft-state"><b>${ours?"선택 대기":"AI 선택 중"}</b><small>${ours?"시간 제한 없음 · 선택 후 직접 확정":"상대 조합을 분석하고 있습니다"}</small></div></header><div class="hol-draft-layout">${team("blue")}<main class="hol-draft-center"><div class="hol-draft-tools"><div class="hol-draft-roles" aria-label="포지션 필터">${["ALL",...POS].map(role=>`<button type="button" data-draft-role="${role}" aria-pressed="${(d.role||"ALL")===role}">${role==="ALL"?"전체":role}</button>`).join("")}</div><label class="hol-draft-search"><span class="sr-only">챔피언 검색</span><input type="search" id="draftSearch" placeholder="챔피언 검색" autocomplete="off" value="${safe(d.search||"")}"></label></div><div id="champGrid" class="champ-grid" aria-label="챔피언 선택 목록"></div><div id="draftFeedback" class="hol-draft-feedback" role="status">${ours?(selected?safe(selected.name)+" 선택 · 아래 버튼으로 확정하세요":"챔피언을 선택하세요"):"상대 팀이 선택하고 있습니다…"}</div><div class="hol-draft-actions"><button type="button" id="draftConfirm" ${!ours||!selected?"disabled":""}>${act.kind==="ban"?"밴 확정":"픽 확정"}</button><button type="button" id="draftAuto">남은 밴픽 자동 진행</button></div><p class="hol-draft-hint">픽 순서로 표시됩니다. 밴픽 완료 후 선수별 라인을 배정합니다.</p></main>${team("red")}</div><details class="hol-draft-notes"><summary>선호 챔피언 · 밴픽 노트</summary>${draftNoteMarkup(d)}</details></section>`;
  bindDraftNotes(d);
  const drawGrid=()=>{
   const query=(d.search||"").trim().toLocaleLowerCase();
@@ -1949,7 +1956,7 @@ function renderDraft0(){
  $("draftAuto").onclick=()=>autoFinishDraft();
  if(!ours){const turn=d.index;setTimeout(()=>{if(activeDraft===d&&d.index===turn&&!$("matchOverlay").classList.contains("hidden"))aiDraftTurn()},650);}
 }
-function draftCard(c,waiting=false){const d=activeDraft,safe=fmSafeText,used=d.used.includes(c.id);return `<button type="button" class="champ-card ${d.pending===c.id?"selected":""} ${used?"is-unavailable":""}" data-champ="${safe(c.id)}" ${used||waiting?"disabled":""} aria-pressed="${d.pending===c.id}" title="${safe(c.name)}${used?" · 이미 선택됨":""}"><img loading="lazy" decoding="async" src="${safe(c.img)}" alt="" onerror="ddImgFix(this)"><b>${safe(c.name)}</b>${used?'<span class="hol-champ-lock" aria-hidden="true">×</span>':""}</button>`}
+function draftCard(c,waiting=false){const d=activeDraft,safe=fmSafeText,used=d.used.includes(c.id),fl=!!d.fearless?.includes(c.id);return `<button type="button" class="champ-card ${d.pending===c.id?"selected":""} ${used?"is-unavailable":""} ${fl?"is-fearless":""}" data-champ="${safe(c.id)}" ${used||waiting?"disabled":""} aria-pressed="${d.pending===c.id}" title="${safe(c.name)}${fl?" · 피어리스: 이전 세트에서 사용됨":used?" · 이미 선택됨":""}"><img loading="lazy" decoding="async" src="${safe(c.img)}" alt="" onerror="ddImgFix(this)"><b>${safe(c.name)}</b>${used?'<span class="hol-champ-lock" aria-hidden="true">×</span>':""}</button>`}
 function bindDraftCards(){document.querySelectorAll("#champGrid [data-champ]").forEach(button=>button.onclick=()=>{
  if(button.disabled)return;const d=activeDraft,act=d?.actions[d.index];if(!act||act.side!==d.side)return;
  d.pending=button.dataset.champ;d.search=$("draftSearch").value;d.gridScroll=$("champGrid").scrollTop;renderDraft();document.querySelector(`#champGrid [data-champ="${CSS.escape(d.pending)}"]`)?.focus();
@@ -2447,10 +2454,10 @@ function championRoleHints(id){
 }
 function autoFinishDraft(){while(activeDraft&&activeDraft.index<activeDraft.actions.length){const d=activeDraft,act=d.actions[d.index],c=chooseDraftCandidate(d,act.side,act.kind);if(!c)break;(act.kind==="ban"?d.bans[act.side]:d.picks[act.side]).push(c);d.used.push(c.id);d.index++}if(activeDraft)activeDraft.autoAssign=true;finishDraft()}
 // 경기결과 바로보기: 밴픽 화면 없이 양 팀 밴픽을 자동으로 끝내서 결과 화면에 챔피언이 "?"로 뜨지 않게 한다.
-function holQuickAutoDraft(m){
+function holQuickAutoDraft(m,opts={}){
  if(!Array.isArray(DRAFT_CHAMPIONS)||DRAFT_CHAMPIONS.length<20)return null;
- const prev=activeDraft;
- const d={match:m,actions:DRAFT_ACTIONS.map(x=>({...x})),index:0,bans:{blue:[],red:[]},picks:{blue:[],red:[]},used:[],champions:DRAFT_CHAMPIONS.slice(),side:Math.random()<.5?"blue":"red",autoAssign:true};
+ const prev=activeDraft,locked=[...new Set(opts.locked||[])];
+ const d={match:m,actions:DRAFT_ACTIONS.map(x=>({...x})),index:0,bans:{blue:[],red:[]},picks:{blue:[],red:[]},used:locked.slice(),fearless:locked,champions:DRAFT_CHAMPIONS.slice(),side:opts.side||(Math.random()<.5?"blue":"red"),autoAssign:true};
  let temp=null;
  try{
   activeDraft=d;
@@ -2976,9 +2983,10 @@ function* simulateMatchSteps(m,live=null){
  const mkRow=(p,pos,i,side,TA,champ,ovr,off)=>{const ps=buildInGamePhaseStats(p,pos),pa=INGAME_PHASES.reduce((s,ph)=>s+(ps[ph.key]||80),0)/INGAME_PHASES.length,pb=Math.max(-.38,Math.min(.38,(pa-TA)/18)),kk=K[side][i],dd=D[side][i],aa=A[side][i],won=(side===0)===win;
   return {p,k:kk,d:dd,a:aa,rating:Math.max(5.2,Math.min(10,6.6+(kk+aa*.5-dd)*.11+(ovr-88)*.05+(won?.5:-.3)+pb+(R()-.5)*.8)),champion:champ||"—",phaseAvg:Math.round(pa)}};
  const playerRows=myRoster.map((p,i)=>mkRow(p,p.pos||POS[i],i,0,myTA,draft.ours?.[i]?.name,Number(p?.r)||85));
- const mvp=playerRows.slice().sort((x,y)=>y.rating-x.rating)[0];
  const enemyNames=opponentRosterForDraft({...draft,match:{...(draft.match||{}),opponent:m?.opponent}})||[];
  const opponentRows=POS.map((pos,i)=>{const name=enemyNames[i]||`${m.opponent} ${pos}`,enemy=enemyRoster[i]||{n:name,pos,r:oppRating},base0=Number(playerOvr(name)||enemy.r||85),row=mkRow(enemy,pos,i,1,enTA,draft.theirs?.[i]?.name,base0);row.p={n:name,pos,r:base0};return row});
+ // MVP는 이긴 팀 선수에게만 준다(지고도 우리 선수가 MVP 받던 문제).
+ const mvp=(win?playerRows:opponentRows).slice().sort((x,y)=>y.rating-x.rating)[0];
  // 결과 화면용 경기 기록. 빠른 경기는 딜량을 포지션 비중·킬 관여로 추정한다.
  const dmgEst=side=>[1.09,.82,1.3,1.41,.38].map((w,i)=>Math.round(w*duration*(560+R()*160)*(1+K[side][i]*.07+A[side][i]*.025)));
  const stats=live?live.summary():{towers:tw.slice(),dragons:drg.map(n=>Array(n).fill(null)),grubs:null,heralds:hd,barons:bar,elders:eld,damage:[dmgEst(0),dmgEst(1)],goldHistory:gh,gold:null};
@@ -3728,9 +3736,17 @@ makeMatch=function(){
  return __v69_makeMatch();
 };
 simulateMatch=function(m){
- if(m?.playoff){let wins=0,losses=0,rows={},lines=[],last=null;while(wins<3&&losses<3){last=__v69_simulateMatch({...m,bo:3});if(last.win)wins++;else losses++;for(const x of (last.playerRows||[])){const k=x.p?.n||x.p?.name||'player';if(!rows[k])rows[k]={...x,k:0,d:0,a:0,rating:0,games:0,w:0,l:0,mvpAwards:0};const z=rows[k];z.k+=x.k||0;z.d+=x.d||0;z.a+=x.a||0;z.rating+=x.rating||0;z.games++;if(last.win)z.w++;else z.l++;if(last.mvp?.p?.n===k)z.mvpAwards++;}lines.push(...(last.lines||[]));}
-  const playerRows=Object.values(rows).map(x=>({...x,rating:x.rating/Math.max(1,x.games)}));const mvp=playerRows.slice().sort((a,b)=>b.rating-a.rating)[0]||last?.mvp;
-  return {...last,win:wins===3,score:`${wins}-${losses}`,duration:`BO5 · ${wins}-${losses}`,playerRows,mvp,lines:lines.slice(0,14),series:true};}
+ if(m?.playoff){
+  // 세트마다 따로 시뮬레이션하고 결과 화면에 세트별 기록을 모두 남긴다. 밴픽이 있으면 세트마다 피어리스 자동 밴픽.
+  const hadDraft=!!state.currentDraft,results=[],locked=[];let wins=0,losses=0;
+  while(wins<3&&losses<3){
+   const prev=results.at(-1);
+   if(prev&&hadDraft){try{state.currentDraft=holQuickAutoDraft(m,{locked,side:holSeriesNextSide(prev)})||state.currentDraft}catch(e){console.warn("피어리스 자동 밴픽 실패",e)}}
+   const r=__v69_simulateMatch({...m,bo:1,playoff:false});r.draft=state.currentDraft||null;
+   locked.push(...holDraftChampionIds(r.draft));results.push(r);if(r.win)wins++;else losses++;
+  }
+  return holLiveSeriesResult(results,m);
+ }
  return __v69_simulateMatch(m);
 };
 applyMatchResult=function(r){
@@ -4663,3 +4679,6 @@ function holRefreshLandingContinue(){try{
 }catch(e){}}
 holRefreshLandingContinue();
 {const holShowBaseV544=show;show=function(id,...rest){const r=holShowBaseV544.call(this,id,...rest);if(id==="landing")holRefreshLandingContinue();return r};}
+/* V5.45: 다전제 피어리스 밴픽 도우미. 패한 팀이 다음 세트 진영을 고르며 보통 블루를 택한다. */
+function holDraftChampionIds(draft){return [...(draft?.ours||[]),...(draft?.theirs||[])].filter(Boolean).map(c=>c.id)}
+function holSeriesNextSide(prevResult){return prevResult?.win?"red":"blue"}

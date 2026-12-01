@@ -87,6 +87,19 @@ class HolLiveWorld{
   const taken=kind=>[0,1].map(side=>this.events.filter(e=>e.kind==="objective"&&e.objective===kind&&e.side===side));
   return {towers:[0,1].map(side=>this.towers.filter(t=>t.side!==this.mapSide(side)&&t.hp<=0).length),dragons:taken("dragon").map(list=>list.map(e=>e.element)),grubs:taken("grubs").map(list=>list.length),heralds:taken("herald").map(list=>list.length),barons:taken("baron").map(list=>list.length),elders:taken("elder").map(list=>list.length),damage:[0,1].map(side=>this.units.filter(u=>u.side===side).map(u=>Math.round(u.damage))),goldHistory:[...this.goldHistory,this.gold[0]-this.gold[1]],gold:[...this.gold]};
  }
+ // 실제 경기처럼 초반 포탑은 단단하다: 1차 포탑은 5분 전엔 거의 안 깎이고 14분까지 방패(골드 5개)를 두른다.
+ // 2분에 포탑이 밀리던 문제를 막고, 첫 포탑이 보통 10~15분에 나오게 한다.
+ towerArmor(tower,time){
+  if(tower.tier===2)return time<300?.03:time<840?.32:1;
+  if(tower.tier===1)return time<840?.5:time<1200?.8:1;
+  return 1;
+ }
+ towerPlates(tower,side,time){
+  if(tower.tier!==2||time>=840||tower.plates===0)return;
+  if(tower.plates===undefined)tower.plates=5;
+  const lost=Math.min(5,Math.floor((tower.maxHp-Math.max(0,tower.hp))/(tower.maxHp/5)));
+  while(5-tower.plates<lost){tower.plates--;this.gold[side]+=125;}
+ }
  // 결정 시간 이후에는 건물이 점점 빨리 무너져 접전도 늘어지지 않게 한다.
  lateSiege(time){const over=time-this.duration*60;return over<=0?1:Math.min(3,1+over/300);}
  siegeTarget(side){
@@ -179,7 +192,7 @@ class HolLiveWorld{
    if(enemy)enemy.hp-=12*(this.buffs[minion.side]>time?1.7:1);
    else if(enemyTower){
     const blocked=this.towerProtected(enemyTower);
-    if(!blocked)enemyTower.hp-=7*(this.buffs[minion.side]>time?1.5:1);
+    if(!blocked)enemyTower.hp-=7*(this.buffs[minion.side]>time?1.5:1)*this.towerArmor(enemyTower,time);
    }
    else{minion.progress+=(this.mapSide(minion.side)?-1:1)*2.2/HOL_LANE_LENGTHS[minion.lane];Object.assign(minion,holLanePoint(minion.lane,minion.progress));}
    const champions=this.units.filter(u=>u.side!==minion.side&&this.alive(u)&&!u.recall&&holLiveDistance(u,minion)<6);
@@ -194,7 +207,8 @@ class HolLiveWorld{
    const blocked=this.towerProtected(tower);
    if(wave)wave.hp-=55;
    else if(enemies.length){enemies[0].hp-=95;if(enemies[0].hp<=0){const victim=enemies[0],last=this.units.filter(u=>u.side!==victim.side&&time-(victim.hits.get(u.side+":"+u.i)??-Infinity)<=10).sort((a,b)=>victim.hits.get(b.side+":"+b.i)-victim.hits.get(a.side+":"+a.i))[0];if(last)this.kill(victim,last);else{victim.hp=0;victim.deadUntil=time+30;this.D[victim.side][victim.i]++;this.emit("towerkill",enemySide^1,`${victim.name} 포탑에 처형`,{player:victim.i});}}}
-   if(!blocked)tower.hp-=enemies.reduce((sum,u)=>sum+45*u.strength*(1+this.gold[u.side]/22000)*(wave?1:.4),0)*this.lateSiege(time);
+   if(!blocked)tower.hp-=enemies.reduce((sum,u)=>sum+45*u.strength*(1+this.gold[u.side]/22000)*(wave?1:.4),0)*this.lateSiege(time)*this.towerArmor(tower,time);
+   this.towerPlates(tower,enemySide,time);
    if(blocked)tower.hp=Math.max(1,tower.hp);
    if(tower.hp<=0){tower.destroyed=true;this.gold[enemySide]+=550;this.emit("tower",enemySide,"포탑 파괴",{x:tower.x,y:tower.y});}
   }
@@ -252,14 +266,14 @@ function holLiveSeriesResult(results,m){
   const rows=results.map(r=>r[key][i]),first=rows[0];
   return {...first,k:rows.reduce((v,x)=>v+x.k,0),d:rows.reduce((v,x)=>v+x.d,0),a:rows.reduce((v,x)=>v+x.a,0),rating:rows.reduce((v,x)=>v+x.rating,0)/rows.length,games:results.length,w:key==="playerRows"?wins:losses,l:key==="playerRows"?losses:wins,mvpAwards:results.filter(r=>r.mvp?.p.n===first.p.n&&key==="playerRows").length};
  });
- const playerRows=aggregate("playerRows"),opponentRows=aggregate("opponentRows"),mvp=playerRows.reduce((a,b)=>a.rating>=b.rating?a:b);
+ const playerRows=aggregate("playerRows"),opponentRows=aggregate("opponentRows"),mvp=(wins>losses?playerRows:opponentRows).reduce((a,b)=>a.rating>=b.rating?a:b);
  return {...last,win:wins>losses,score:m.playoff?`${wins}-${losses}`:`${wins} : ${losses}`,duration:results.reduce((sum,r)=>sum+r.duration,0),playerRows,opponentRows,mvp,series:results.length>1,sets:results.map((r,i)=>({set:i+1,win:r.win,duration:r.duration,kills:r.kills,deaths:r.deaths,assists:r.assists,stats:r.stats,gold:r.gold,enemyGold:r.enemyGold,draft:r.draft})),kills:results.reduce((v,r)=>v+r.kills,0),deaths:results.reduce((v,r)=>v+r.deaths,0),gold:results.reduce((v,r)=>v+r.gold,0),enemyGold:results.every(r=>Number.isFinite(r.enemyGold))?results.reduce((v,r)=>v+r.enemyGold,0):null,events:results.flatMap((r,i)=>(r.events||[]).map(e=>({...e,set:i+1}))),lines:results.flatMap((r,i)=>r.lines.map(line=>`${i+1}세트 · ${line}`)),opponent:m.opponent};
 }
 
 function holMatchResultMarkup(m,r){
  const safe=fmSafeText,rows=r.playerRows||[],enemyRows=r.opponentRows||[],mvp=r.mvp||rows.slice().sort((a,b)=>b.rating-a.rating)[0];
  const teamTable=(list,name,ours)=>`<section class="hol-result-team ${ours?"ours":"theirs"}" data-color="${((ours?0:1)^(r.draft?.side==="red"?1:0))?"red":"blue"}"><header>${teamBadgeMarkup(name)}<strong>${safe(name)}</strong><span>${ours?"우리 팀":"상대 팀"}</span></header><table><thead><tr><th scope="col">포지션</th><th scope="col">선수 · 챔피언</th><th scope="col">킬 / 데스 / 어시스트</th><th scope="col">평점</th></tr></thead><tbody>${list.map((row,i)=>{
-  const champion=(ours?r.draft?.ours:r.draft?.theirs)?.[i],isMvp=ours&&row.p?.n===mvp?.p?.n;
+  const champion=(ours?r.draft?.ours:r.draft?.theirs)?.[i],isMvp=ours===!!r.win&&row.p?.n===mvp?.p?.n;
   return `<tr ${isMvp?'class="is-mvp"':""}><td>${safe(row.p?.pos||POS[i])}</td><td><div class="hol-result-player"><img src="${safe(champion?.img||DD_PLACEHOLDER)}" alt="" onerror="ddImgFix(this)"><span><strong>${safe(row.p?.n||"선수")}${isMvp?'<em>MVP</em>':""}</strong><small>${safe(row.champion||champion?.name||"미기록")}</small></span></div></td><td class="hol-result-kda"><b>${row.k||0}</b><span>/</span><b>${row.d||0}</b><span>/</span><b>${row.a||0}</b></td><td class="hol-result-rating">${Number(row.rating||0).toFixed(1)}</td></tr>`;
  }).join("")}</tbody></table></section>`;
  const units=[rows,enemyRows].flatMap((list,side)=>list.map((row,i)=>({name:row.p?.n,pos:row.p?.pos,i,side,champion:(side?r.draft?.theirs:r.draft?.ours)?.[i]})));
@@ -312,17 +326,19 @@ if(typeof document!=="undefined")document.addEventListener("click",event=>{
  root.querySelectorAll("[data-result-set]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
  root.querySelectorAll("[data-result-panel]").forEach(panel=>{panel.hidden=panel.dataset.resultPanel!==index;});
 });
-let holLiveSession=null;
+let holLiveSession=null,holSeriesPending=null;
 function showLiveMatch(m){
  if(holLiveSession)return;
+ // 다전제 다음 세트 밴픽을 마치고 돌아오면 앞 세트 결과를 이어받는다.
+ const resume=holSeriesPending&&holSeriesPending.m===m?holSeriesPending:null;holSeriesPending=null;
  const body=$("matchBody"),modal=$("matchModal");
  if(!body||!modal)return;
  matchBusy=true;setModalMode("live");$("matchOverlay").classList.remove("hidden");$("closeMatch").classList.add("hidden");
  $("matchModalTitle").textContent=m.label||"경기 진행";
  const target=Math.floor((m.playoff?5:m.bo||1)/2)+1;
- const session=holLiveSession={m,target,results:[],speed:1,paused:false,elapsed:0,last:0,shown:0,frame:0,world:null,iterator:null,done:false};
+ const session=holLiveSession={m,target,results:resume?resume.results:[],speed:1,paused:false,elapsed:0,last:0,shown:0,frame:0,world:null,iterator:null,done:false};
  const safe=fmSafeText;
- body.innerHTML=`<section class="hol-live" aria-label="경기 생중계"><header class="hol-live-scoreboard"><div class="hol-live-team" id="liveOurTeam"><div class="hol-team-identity">${teamBadgeMarkup(state.club)}<div><span>우리 팀</span><strong>${safe(state.club)}</strong><em class="hol-live-series" id="liveOurSeries" hidden></em></div></div><small id="liveOurStats"></small><b id="liveOurKills" aria-label="우리 팀 킬">0</b></div><div class="hol-live-center"><span id="liveSetScore">1세트 · 0 : 0</span><strong id="liveClock">00:00</strong><small id="liveStage">협곡 진입</small></div><div class="hol-live-team" id="liveTheirTeam"><div class="hol-team-identity">${teamBadgeMarkup(m.opponent)}<div><span>상대 팀</span><strong>${safe(m.opponent)}</strong><em class="hol-live-series" id="liveTheirSeries" hidden></em></div></div><small id="liveTheirStats"></small><b id="liveTheirKills" aria-label="상대 팀 킬">0</b></div></header><div class="hol-gold-lead"><strong id="liveGoldDiff">골드 차이 0</strong><div class="hol-gold-track" aria-label="양 팀 골드 비율"><i id="liveGoldBlue"></i><i id="liveGoldRed"></i><span></span></div></div><div class="hol-live-controls"><span id="liveRemaining">세트 진행 0:00 · 기본 약 2분</span><div class="hol-live-playback" aria-label="경기 진행 제어"><button type="button" id="livePause" aria-pressed="false">일시정지</button><div class="hol-live-speeds" aria-label="경기 배속">${[1,1.5,2].map(speed=>`<button type="button" data-live-speed="${speed}" aria-pressed="${speed===1}">${speed}배속</button>`).join("")}</div></div></div><div class="hol-live-progress" aria-hidden="true"><i id="liveProgress"></i></div><div class="hol-live-lineups"><div id="liveOurLineup"></div><div id="liveTheirLineup"></div></div><div class="hol-live-grid"><div class="hol-live-map-panel"><div class="hol-live-section-head"><h3>소환사의 협곡</h3><span id="liveMapStatus">양 팀 전체 시야</span></div><canvas id="liveMap" width="960" height="960" role="img" aria-label="챔피언, 미니언, 정글 몬스터와 포탑의 실시간 위치"></canvas><div class="hol-live-map-key"><span><i class="blue"></i>블루 팀</span><span><i class="red"></i>레드 팀</span><span><i class="camp"></i>정글 캠프</span><span>◆ 주요 오브젝트</span></div></div><aside class="hol-live-feed-panel"><div class="hol-live-section-head"><h3>경기 타임라인</h3><span id="liveEventCount">0개 이벤트</span></div><div class="hol-live-filters" aria-label="이벤트 필터">${[["all","전체"],["kill","킬"],["objective","오브젝트"],["tower","포탑"]].map(([key,label])=>`<button type="button" data-live-filter="${key}" aria-pressed="${key==="all"}">${label}</button>`).join("")}</div><div id="liveFeed" class="hol-live-feed" role="log" aria-label="경기 이벤트" aria-live="polite" aria-relevant="additions"></div><button type="button" id="liveFollow" hidden>최신 이벤트 보기</button></aside></div><p class="hol-live-announcement" id="liveAnnouncement" role="status" aria-live="polite"></p></section>`;
+ body.innerHTML=`<section class="hol-live" aria-label="경기 생중계"><header class="hol-live-scoreboard"><div class="hol-live-team" id="liveOurTeam"><div class="hol-team-identity">${teamBadgeMarkup(state.club)}<div><span>우리 팀</span><strong>${safe(state.club)}</strong><em class="hol-live-series" id="liveOurSeries" hidden></em></div></div><small id="liveOurStats"></small><b id="liveOurKills" aria-label="우리 팀 킬">0</b></div><div class="hol-live-center"><span id="liveSetScore">1세트 · 0 : 0</span><strong id="liveClock">00:00</strong><small id="liveStage">협곡 진입</small></div><div class="hol-live-team" id="liveTheirTeam"><div class="hol-team-identity">${teamBadgeMarkup(m.opponent)}<div><span>상대 팀</span><strong>${safe(m.opponent)}</strong><em class="hol-live-series" id="liveTheirSeries" hidden></em></div></div><small id="liveTheirStats"></small><b id="liveTheirKills" aria-label="상대 팀 킬">0</b></div></header><div class="hol-gold-lead"><strong id="liveGoldDiff">골드 차이 0</strong><div class="hol-gold-track" aria-label="양 팀 골드 비율"><i id="liveGoldBlue"></i><i id="liveGoldRed"></i><span></span></div></div><div class="hol-live-controls"><span id="liveRemaining">세트 진행 0:00 · 기본 약 2분</span><div class="hol-live-playback" aria-label="경기 진행 제어"><button type="button" id="livePause" aria-pressed="false">일시정지</button><div class="hol-live-speeds" aria-label="경기 배속">${[1,2,4].map(speed=>`<button type="button" data-live-speed="${speed}" aria-pressed="${speed===1}">${speed}배속</button>`).join("")}</div></div></div><div class="hol-live-progress" aria-hidden="true"><i id="liveProgress"></i></div><div class="hol-live-lineups"><div id="liveOurLineup"></div><div id="liveTheirLineup"></div></div><div class="hol-live-grid"><div class="hol-live-map-panel"><div class="hol-live-section-head"><h3>소환사의 협곡</h3><span id="liveMapStatus">양 팀 전체 시야</span></div><canvas id="liveMap" width="960" height="960" role="img" aria-label="챔피언, 미니언, 정글 몬스터와 포탑의 실시간 위치"></canvas><div class="hol-live-map-key"><span><i class="blue"></i>블루 팀</span><span><i class="red"></i>레드 팀</span><span><i class="camp"></i>정글 캠프</span><span>◆ 주요 오브젝트</span></div></div><aside class="hol-live-feed-panel"><div class="hol-live-section-head"><h3>경기 타임라인</h3><span id="liveEventCount">0개 이벤트</span></div><div class="hol-live-filters" aria-label="이벤트 필터">${[["all","전체"],["kill","킬"],["objective","오브젝트"],["tower","포탑"]].map(([key,label])=>`<button type="button" data-live-filter="${key}" aria-pressed="${key==="all"}">${label}</button>`).join("")}</div><div id="liveFeed" class="hol-live-feed" role="log" aria-label="경기 이벤트" aria-live="polite" aria-relevant="additions"></div><button type="button" id="liveFollow" hidden>최신 이벤트 보기</button></aside></div><p class="hol-live-announcement" id="liveAnnouncement" role="status" aria-live="polite"></p></section>`;
  modal.querySelector(".modal-head").append(body.querySelector(".hol-live-playback"));
  const colors=state.currentDraft?.side==="red"?["red","blue"]:["blue","red"];
  body.querySelector(".hol-live").dataset.our=colors[0];$("liveOurTeam").dataset.color=colors[0];$("liveTheirTeam").dataset.color=colors[1];
@@ -357,8 +373,14 @@ function showLiveMatch(m){
   session.results.push(result);holRenderLiveFeed(session);
   const wins=session.results.filter(r=>r.win).length,losses=session.results.length-wins;
   if(wins<target&&losses<target){
-   $("liveAnnouncement").textContent=`${result.win?state.club:m.opponent} ${session.results.length}세트 승리. 다음 세트를 시작합니다.`;
-   session.between=2;session.nextSet=startSet;return;
+   $("liveAnnouncement").textContent=`${result.win?state.club:m.opponent} ${session.results.length}세트 승리. 피어리스 밴픽으로 다음 세트를 준비합니다.`;
+   // 피어리스: 다음 세트는 새로 밴픽하고, 지금까지 양 팀이 쓴 챔피언은 잠긴다.
+   session.between=2.5;session.nextSet=()=>{
+    session.done=true;cancelAnimationFrame(session.frame);holLiveSession=null;
+    holSeriesPending={m,results:session.results};
+    const locked=session.results.flatMap(r=>holDraftChampionIds(r.draft));
+    holOpenDraft(m,{locked,side:holSeriesNextSide(result),game:session.results.length+1});
+   };return;
   }
   session.done=true;cancelAnimationFrame(session.frame);holLiveSession=null;
   try{showMatchResult(m,holLiveSeriesResult(session.results,m));}
@@ -370,7 +392,7 @@ function showLiveMatch(m){
   // Do not simulate a hidden tab in one burst on return; its game clock rests with the viewer.
   const dt=session.last?Math.min(.1,(now-session.last)/1000):0;session.last=now;
   if(!session.paused&&!document.hidden){
-   if(session.between>0){session.between-=dt*session.speed;if(session.between<=0){try{session.nextSet();}catch(error){fail(error);}}}
+   if(session.between>0){session.between-=dt;if(session.between<=0){try{session.nextSet();}catch(error){fail(error);}}}
    else{
     session.elapsed+=dt*session.speed;
     const gameTime=session.elapsed/120*session.world.duration*60;
