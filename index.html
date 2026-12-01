@@ -4077,8 +4077,13 @@ function renderPlayerStatHint(name){
 
 function opponentRosterForDraft(d){
  const opponent=d?.match?.opponent||d?.opponent||d?.matchOpponent||"";
+ if(!opponent)return [];
  const db=(state?.season>=2027?ROSTERS_BY_LEAGUE_2027[state.league]:null)||ROSTERS_BY_LEAGUE[state?.league]||{};
- return opponent?(db[opponent]||[]):[];
+ if(db[opponent])return db[opponent];
+ // MSI·월즈처럼 다른 리그 팀을 만나면 그 팀이 속한 리그 로스터에서 찾는다 ("LYON TOP" 같은 임시 이름 방지).
+ const sources=state?.season>=2027?[ROSTERS_BY_LEAGUE_2027,ROSTERS_BY_LEAGUE]:[ROSTERS_BY_LEAGUE,ROSTERS_BY_LEAGUE_2027];
+ for(const src of sources)for(const lg of Object.keys(src||{}))if(src[lg]?.[opponent])return src[lg][opponent];
+ return [];
 }
 function proChampionPreference(name,champ,role){
  if(!name)return 0;
@@ -4227,6 +4232,24 @@ function championRoleHints(id){
  return key?CHAMPION_ROLE_MAP[key]:[];
 }
 function autoFinishDraft(){while(activeDraft&&activeDraft.index<activeDraft.actions.length){const d=activeDraft,act=d.actions[d.index],c=chooseDraftCandidate(d,act.side,act.kind);if(!c)break;(act.kind==="ban"?d.bans[act.side]:d.picks[act.side]).push(c);d.used.push(c.id);d.index++}if(activeDraft)activeDraft.autoAssign=true;finishDraft()}
+// 경기결과 바로보기: 밴픽 화면 없이 양 팀 밴픽을 자동으로 끝내서 결과 화면에 챔피언이 "?"로 뜨지 않게 한다.
+function holQuickAutoDraft(m){
+ if(!Array.isArray(DRAFT_CHAMPIONS)||DRAFT_CHAMPIONS.length<20)return null;
+ const prev=activeDraft;
+ const d={match:m,actions:DRAFT_ACTIONS.map(x=>({...x})),index:0,bans:{blue:[],red:[]},picks:{blue:[],red:[]},used:[],champions:DRAFT_CHAMPIONS.slice(),side:Math.random()<.5?"blue":"red",autoAssign:true};
+ let temp=null;
+ try{
+  activeDraft=d;
+  while(d.index<d.actions.length){const act=d.actions[d.index],c=chooseDraftCandidate(d,act.side,act.kind);if(!c)return null;(act.kind==="ban"?d.bans[act.side]:d.picks[act.side]).push(c);d.used.push(c.id);d.index++}
+  const enemySide=d.side==="blue"?"red":"blue";
+  const ours=bestRoleAssignment(d.picks[d.side],state.roster,d.side),theirs=bestRoleAssignment(d.picks[enemySide],opponentRosterForDraft(d).map(n=>({n,r:88})),enemySide);
+  const o=ours.length===5?ours:d.picks[d.side].slice(0,5),t=theirs.length===5?theirs:d.picks[enemySide].slice(0,5);
+  // finalizeDraft는 #draftMain에 요약을 그리므로 화면에 안 보이는 임시 칸을 붙였다가 뗀다.
+  if(!document.getElementById("draftMain")){temp=document.createElement("div");temp.id="draftMain";temp.hidden=true;document.body.appendChild(temp)}
+  finalizeDraft(d,o,t);
+  return d.result||null;
+ }finally{activeDraft=prev;temp?.remove()}
+}
 function bestRoleAssignment(picks,roster,side){
  const roles=POS,used=new Set();let best=null,bestScore=-1e9;
  function walk(i,order,score){
@@ -4718,9 +4741,25 @@ function applyMatchResult(r){matchBusy=false;state.currentDraft=null;const leagu
 let quickMode=false;
 const rateOf=n=>teamRating(n);
 const simWin=(a,b)=>Math.random()<1/(1+Math.exp(-(rateOf(a)-rateOf(b))/9));
-const iact=(I,t)=>I.rec[t].w<3&&I.rec[t].l<3;
+const holKoRoundName=I=>{const names=(I.koSize||8)>=8?["8강","4강","결승"]:["4강","결승"];return names[I.koR]||"결승"};
+const iact=(I,t)=>I.rec[t].w<(I.winTarget||3)&&I.rec[t].l<(I.lossTarget||3);
 function ensureIntl(){if(!state.intl||state.intl.ph!==state.phase)initIntl();return state.intl}
-function initIntl(){const pool=GLOBAL_OPPONENTS.filter(n=>n!==state.club).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,15).map(x=>x[0]);const I=state.intl={ph:state.phase,teams:[state.club,...pool],rec:{},sw:0,stage:"swiss",koR:0,koL:[],done:false};I.teams.forEach(t=>I.rec[t]={w:0,l:0});setPairs(I)}
+// MSI: 리그별 스프링 플레이오프 상위 2팀(5개 리그, 10팀)이 스위스(2승 진출·2패 탈락) 후 4강 토너먼트.
+function holMsiField(){
+ const teams=[state.club];
+ const ownLeague=Object.keys(OPPONENTS).find(lg=>lg===state.league)||Object.keys(OPPONENTS).find(lg=>OPPONENTS[lg].includes(state.club));
+ const po=(state.summaries||[]).find(x=>x.ph===10&&x.kind==="playoff");
+ const ownOrder=(po?.order?.length?po.order:(()=>{try{return leagueFinal(0).order}catch(e){return []}})()).filter(n=>n&&n!==state.club);
+ if(ownOrder[0])teams.push(ownOrder[0]);
+ Object.keys(OPPONENTS).forEach(lg=>{
+  if(lg===ownLeague)return;
+  // 다른 리그의 스프링 플레이오프는 따로 시뮬레이션하지 않으므로 전력 + 변수로 상위 2팀을 정한다.
+  OPPONENTS[lg].filter(n=>n!==state.club&&!teams.includes(n)).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,2).forEach(x=>teams.push(x[0]));
+ });
+ if(teams.length<10)GLOBAL_OPPONENTS.filter(n=>!teams.includes(n)).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,10-teams.length).forEach(x=>teams.push(x[0]));
+ return teams;
+}
+function initIntl(){const msi=state.phase===1;const pool=msi?holMsiField().slice(1):GLOBAL_OPPONENTS.filter(n=>n!==state.club).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,15).map(x=>x[0]);const I=state.intl={ph:state.phase,teams:[state.club,...pool],rec:{},sw:0,stage:"swiss",koR:0,koL:[],done:false,winTarget:msi?2:3,lossTarget:msi?2:3,koSize:msi?4:8};I.teams.forEach(t=>I.rec[t]={w:0,l:0});setPairs(I)}
 function mkPairs(I){
  const groups={};I.bye=null;
  I.teams.filter(t=>iact(I,t)).forEach(t=>(groups[I.rec[t].w+"-"+I.rec[t].l]=groups[I.rec[t].w+"-"+I.rec[t].l]||[]).push(t));
@@ -4741,7 +4780,7 @@ function advanceIntl(win){const I=ensureIntl();if(I.done)return;
  if(I.stage==="swiss"){playPairs(I,I.pairs,win);I.sw++;if(iact(I,state.club)){setPairs(I);return}
   let guard=0;while(I.teams.some(t=>iact(I,t))&&guard++<12){const pairs=mkPairs(I);if(!pairs.length&&!I.bye)break;playPairs(I,pairs,null);}startKO(I);return}
  koRound(I,win)}
-function startKO(I){const seeds=I.teams.filter(t=>I.rec[t].w>=3).sort((a,b)=>I.rec[a].l-I.rec[b].l||rateOf(b)-rateOf(a));I.out=I.teams.filter(t=>I.rec[t].w<3).sort((a,b)=>I.rec[b].w-I.rec[a].w||rateOf(b)-rateOf(a));const bracketSeeds=seeds.slice(0,8);while(bracketSeeds.length<8){const fill=I.teams.find(t=>!bracketSeeds.includes(t)&&!I.out.includes(t));if(!fill)break;bracketSeeds.push(fill);}I.ko=bracketSeeds.length===8?[0,7,3,4,1,6,2,5].map(i=>bracketSeeds[i]):bracketSeeds;I.stage="ko";I.koR=0;
+function startKO(I){const W=I.winTarget||3,N=I.koSize||8;const rank=(a,b)=>I.rec[b].w-I.rec[a].w||I.rec[a].l-I.rec[b].l||rateOf(b)-rateOf(a);const seeds=I.teams.filter(t=>I.rec[t].w>=W).sort(rank);const bracketSeeds=seeds.slice(0,N);if(bracketSeeds.length<N)I.teams.filter(t=>!bracketSeeds.includes(t)).sort(rank).forEach(t=>{if(bracketSeeds.length<N)bracketSeeds.push(t)});I.out=I.teams.filter(t=>!bracketSeeds.includes(t)).sort(rank);I.ko=bracketSeeds.length===8?[0,7,3,4,1,6,2,5].map(i=>bracketSeeds[i]):bracketSeeds.length===4?[0,3,1,2].map(i=>bracketSeeds[i]):bracketSeeds;I.stage="ko";I.koR=0;
  if(I.ko.length<2){I.done=true;I.fin=[...I.ko,...I.out];return}if(I.ko.includes(state.club))I.opp=I.ko[I.ko.indexOf(state.club)^1];else while(I.ko.length>1)koRound(I,null)}
 function koRound(I,me){const nx=[],lo=[];for(let i=0;i<I.ko.length;i+=2){const a=I.ko[i],b=I.ko[i+1];const aw=me!=null&&a===state.club?me:me!=null&&b===state.club?!me:simWin(a,b);nx.push(aw?a:b);lo.push(aw?b:a)}
  I.koL.push(lo.sort((x,y)=>rateOf(y)-rateOf(x)));I.ko=nx;I.koR++;
@@ -4752,7 +4791,7 @@ function leagueFinal(ph){const t=[...state.leagueTable].sort(compareLeagueTeams)
  o.splice(place-1,0,state.club);return {order:o,place}}
 function ensureSummary(ph){state.summaries=state.summaries||[];if(state.summaries.some(x=>x.ph===ph)||state.phase<=ph)return null;const info={};let order;
  if(ph===0||ph===2){order=leagueFinal(ph).order;state.leagueTable.forEach(x=>info[x.n]=`${x.w}승 ${x.l}패`)}
- else{const I=state.intl;if(!I||I.ph!==ph||!I.done)return null;order=I.fin;I.teams.forEach(t=>{const place=order.indexOf(t)+1;if(place===1)info[t]="🏆 우승";else if(place===2)info[t]="준우승";else if(place<=4)info[t]="4강";else if(place<=8)info[t]="8강";else info[t]=`스위스 ${I.rec[t].w}승 ${I.rec[t].l}패 · 탈락`;});}
+ else{const I=state.intl;if(!I||I.ph!==ph||!I.done)return null;order=I.fin;I.teams.forEach(t=>{const place=order.indexOf(t)+1;if(place===1)info[t]="🏆 우승";else if(place===2)info[t]="준우승";else if(place<=4)info[t]="4강";else if(place<=8&&(I.koSize||8)>=8)info[t]="8강";else info[t]=`스위스 ${I.rec[t].w}승 ${I.rec[t].l}패 · 탈락`;});}
  const x={ph,name:PHASES[ph].name,kind:(ph===0||ph===2)?"regular":"playoff",order,info,place:order.indexOf(state.club)+1};state.summaries.push(x);holTournamentPrize(x);save();return x}
 const placeTxt=x=>x.kind==="regular"?`정규 ${x.place}위${x.place===1?" · 상위 브라켓 시드":""}`:(x.place===1?"🏆 우승":x.place+"위");
 function sumRows(x){const isRegular=x.kind==="regular";return `<div class="sum-hero">${!isRegular&&x.place===1?trophyImgMarkup(x.ph):""}${teamBadgeMarkup(state.club)}<b>${state.club}</b><span>${x.name} ${placeTxt(x)}</span></div>`+x.order.map((n,i)=>`<div class="record-row ${n===state.club?"me":""}"><span>${i+1}. ${teamBadgeMarkup(n)} ${n}</span><span>${x.info[n]||""}</span></div>`).join("")}
@@ -4763,7 +4802,7 @@ function popup(x){const i=state.summaries.indexOf(x),el=document.createElement("
  el.innerHTML=`<div class="box">${ch?trophyImgMarkup(x.ph,"winner-trophy"):'<div class="flag">🏁</div>'}<div class="eyebrow">${state.club} · ${x.name}</div><h2>${ch?x.name+" 우승!":x.name+" 종료"}</h2><p>${ch?"정상에 오른 것을 축하합니다!":"최종 "+x.place+"위로 대회를 마쳤습니다."}</p><button id="ppSum">요약 보기</button><button class="ghost" id="ppClose" style="margin-top:8px">닫기</button></div>`;
  document.body.appendChild(el);if(ch){launchConfetti();for(let k=0;k<46;k++){const c=document.createElement("i");c.className="fx";c.style.cssText=`left:${Math.random()*100}%;animation-delay:${Math.random()*2}s;background:${["#e3c47d","#83b0ff","#c30010","#66d5a5","#fff"][k%5]}`;el.appendChild(c)}}
  el.querySelector("#ppSum").onclick=()=>showSummary(i);el.querySelector("#ppClose").onclick=()=>el.remove()}
-const _mk=makeMatch;makeMatch=function(){const m=_mk();if(state.phase===1||state.phase===3){const I=ensureIntl(),nm=PHASES[state.phase].name,r=I.rec[state.club];if(I.opp){m.opponent=I.opp}m.bo=1;m.label=I.stage==="swiss"?`${nm} 스위스 ${I.sw+1}라운드 (${r.w}승 ${r.l}패)`:`${nm} ${["8강","4강","결승"][I.koR]} 단판`}return m};
+const _mk=makeMatch;makeMatch=function(){const m=_mk();if(state.phase===1||state.phase===3){const I=ensureIntl(),nm=PHASES[state.phase].name,r=I.rec[state.club];if(I.opp){m.opponent=I.opp}m.bo=1;m.label=I.stage==="swiss"?`${nm} 스위스 ${I.sw+1}라운드 (${r.w}승 ${r.l}패)`:`${nm} ${holKoRoundName(I)} 단판`}return m};
 const _apply=applyMatchResult;applyMatchResult=function(r){
  const ph=state.phase;
  if(ph===1||ph===3)advanceIntl(r.win);
@@ -4820,7 +4859,7 @@ const _fs=finishSeason;finishSeason=function(){
 };
 function syncQuick(){if(!state)return;if(state.phase===0&&state.round===0&&!(state.results||[]).length){state.summaries=[];state.lgS={};state.intl=null;state.seasonQualification={}}
  const q=document.querySelector(".quick-row");if(q)q.classList.toggle("hidden",state.phase>=4);const v=$("viewSum");if(v)v.classList.toggle("hidden",!(state.summaries||[]).length);
- const I=state.intl;if(state.phase<4&&(state.phase===1||state.phase===3)&&I&&I.ph===state.phase&&$("phaseProgress"))$("phaseProgress").textContent=I.stage==="swiss"?`스위스 ${I.sw+1}R · ${I.rec[state.club].w}승 ${I.rec[state.club].l}패`:["8강","4강","결승"][I.koR]}
+ const I=state.intl;if(state.phase<4&&(state.phase===1||state.phase===3)&&I&&I.ph===state.phase&&$("phaseProgress"))$("phaseProgress").textContent=I.stage==="swiss"?`스위스 ${I.sw+1}R · ${I.rec[state.club].w}승 ${I.rec[state.club].l}패`:holKoRoundName(I)}
 
 
 const SEASON_CARD_TEMPLATE_IMAGE="assets/img-c0f32b6806acf475.webp";
@@ -5269,7 +5308,7 @@ $("newCareer").onclick=beginSetup;$("chooseExistingTeam").onclick=beginArchiveSe
 };
 $("rulesBtn").onclick=()=>holAlert("1. 구단 이름과 지역 리그, 상징 컬러를 선택합니다.\n2. 각 포지션은 기본 1회 추첨하며, 팀 전체에 추가 재추첨 기회 2회가 주어집니다.\n3. OVR 95 이상은 매우 희귀하며 특별한 전설 연출이 표시됩니다.\n4. 스프링 → MSI → 서머 → 월즈 → 시즌 결산 순서로 진행합니다.\n5. 선수의 소속팀은 해당 선수 버전의 시즌 기준이며, 다음 시즌 이적 정보와 분리됩니다.\n6. 하단 리그 탭에서 각 지역 팀의 로스터를 확인하고, 기록실에서 리그 전체 팀 성적을 볼 수 있습니다.\n7. 경기는 팀 전력, 컨디션, 밴픽과 경기 흐름을 포함해 자동 시뮬레이션됩니다.\n8. 인게임은 극초반 설계, 첫 귀환 전 라인전, 유충·첫 드래곤, 14분 전 라인전, 14분 이후 사이드 운영, 오브젝트 운영의 6단계로 나뉘며 선수별 단계 능력치가 경기 결과와 흐름에 반영됩니다.");$("backLanding").onclick=()=>show("landing");$("createClub").onclick=createClub;$("spinBtn").onclick=spin;$("confirmPlayer").onclick=confirmPlayer;$("playMatch").onclick=()=>{if(state.phase>=4){finishSeason();return}beginDraft()};
 $("viewSum").onclick=showSummaryList;
-$("quickMatch").onclick=()=>{if(matchBusy||state.phase>=4)return;try{const m=makeMatch();state.currentDraft=null;const r=simulateMatch(m);$("matchOverlay").classList.remove("hidden");$("matchModalTitle").textContent=m.label;showMatchResult(m,r)}catch(e){console.error(e);toast("경기 계산 중 오류가 발생했습니다.")}};
+$("quickMatch").onclick=()=>{if(matchBusy||state.phase>=4)return;const btn=$("quickMatch"),label=btn.textContent;matchBusy=true;btn.disabled=true;btn.textContent="⏳ 밴픽·경기 계산 중...";setTimeout(()=>{let m=null,r=null;try{m=makeMatch();state.currentDraft=null;try{state.currentDraft=holQuickAutoDraft(m)}catch(e){console.warn("빠른 경기 자동 밴픽 실패",e);state.currentDraft=null}r=simulateMatch(m)}catch(e){console.error(e);toast("경기 계산 중 오류가 발생했습니다.")}finally{matchBusy=false;btn.disabled=false;btn.textContent=label}if(!r)return;try{$("matchOverlay").classList.remove("hidden");$("matchModalTitle").textContent=m.label;showMatchResult(m,r)}catch(e){console.error(e);toast("경기 계산 중 오류가 발생했습니다.")}},30)};
 $("quickSeason").onclick=async()=>{if(matchBusy||state.phase>=4)return;if(!await holConfirm("남은 경기를 모두 자동 진행하고 시즌 결과를 볼까요?"))return;quickMode=true;try{let g=0;while(state.phase<4&&g++<80){const m=makeMatch();state.currentDraft=null;applyMatchResult(simulateMatch(m))}}catch(e){console.error("Quick season simulation error",e);if(state&&(state.phase>=4||state.finished)){state.phase=4;state.finished=true;finishSeason()}else toast(`자동 시즌 진행 오류: ${String(e?.message||e).slice(0,100)}`)}finally{quickMode=false}};$("closeMatch").onclick=()=>{if(!matchBusy)$("matchOverlay").classList.add("hidden")};$("closeDock").onclick=()=>$("dockOverlay").classList.add("hidden");document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));if(b.dataset.tab==="home"){document.getElementById("dockOverlay")?.classList.add("hidden");renderDashboard();show("dashboard");return}openDock(b.dataset.tab)});$("newSeason").onclick=renderStove;$("newTeamCareer").onclick=resetAll;$("stoveSpin").onclick=spinStove;$("stoveConfirm").onclick=()=>stoveCurrentVacancy?confirmVacancy():confirmStovePlayer();$("finishStove").onclick=completeStove;$("cancelStove").onclick=()=>show("report");
 // V2.0 update notice: shown on each fresh page visit; closing it reveals the landing screen.
 const updateNotice=$("updateNotice");
