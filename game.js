@@ -2378,7 +2378,8 @@ function chooseDraftCandidate(d,side,kind){
     playerThreat=Math.max(playerThreat,pref*2.2+(mastery>84?4:0));
     metaThreat=Math.max(metaThreat,championMetaScore(c,role)*.42);
    });
-   const directThreat=enemyPicks.reduce((v,e)=>v+counterPickScore(c,e,"MID")*1.6,0);
+   // 이미 고른 우리 쪽 챔피언을 라인전에서 카운터하는 챔피언일수록 밴 가치가 높다(예전엔 상대 픽 기준·전부 미드로 계산하던 버그).
+   const directThreat=ownPicks.reduce((v,e)=>v+Math.max(0,...championRoleHints(e.id).map(r=>counterPickScore(c,e,r))),0)*1.6;
    const roleTarget=POS.some((r,i)=>championRoleHints(c.id).includes(r)&&proChampionPreference(enemyByRole[r],c,r)>8)?5:0;
    const signal=proDraftSignal(c,championRoleHints(c.id)[0]||"MID");
    const contestedThreat=signal.presence*.12+signal.region*.07;
@@ -2427,8 +2428,8 @@ function chooseDraftCandidate(d,side,kind){
  return viable[0].c;
 }
 function counterPickScore(c,e,role){
- const counters={TOP:{Aatrox:["Fiora","Gwen"],Jax:["Gragas","Poppy"],Camille:["Jax","Poppy"],Ornn:["Fiora","Gwen"]},JUG:{LeeSin:["Poppy","Sejuani"],Viego:["Poppy","Vi"],JarvanIV:["Poppy","Graves"]},MID:{Ahri:["Lissandra","Galio"],Yone:["Poppy","Renekton"],Akali:["Galio","Lissandra"]},ADC:{Jinx:["Caitlyn","Draven"],Aphelios:["Caitlyn","Varus"],Ezreal:["Draven","Lucian"]},SUP:{Nautilus:["Morgana","Braum"],Rell:["Janna","Braum"],Leona:["Morgana","Alistar"]}};
- return (counters[role]?.[e.id]||[]).includes(c.id)?2.5:0;
+ // 라인 상성 표(HOL_LANE_COUNTERS) 기준: c가 e를 카운터하면 +2.5, c가 e에게 카운터당하면 -2.5.
+ return holLaneCounterEdge(c,e,role)*2.5;
 }
 function aiDraftTurn(){
  const d=activeDraft;if(!d)return;const act=d.actions[d.index];if(!act||act.side===d.side)return;
@@ -2446,6 +2447,84 @@ const CHAMPION_ROLE_MAP={
  Aatrox:["TOP","JUG"],Ahri:["MID"],Akali:["TOP","MID"],Akshan:["MID","TOP"],Alistar:["SUP"],Ambessa:["TOP","JUG"],Amumu:["JUG","SUP"],Anivia:["TOP","MID"],Annie:["MID","SUP"],Aphelios:["ADC"],Ashe:["ADC","SUP"],Azir:["MID"],Bard:["SUP"],Belveth:["JUG"],Blitzcrank:["SUP"],Braum:["SUP"],Caitlyn:["ADC"],Camille:["TOP"],Cassiopeia:["MID"],ChoGath:["TOP","JUG"],Darius:["TOP"],Diana:["JUG","MID"],Draven:["ADC"],Ekko:["MID","JUG"],Elise:["JUG"],Ezreal:["ADC"],Fiora:["TOP"],Fizz:["MID","JUG"],Galio:["TOP","MID","SUP"],Gangplank:["TOP"],Garen:["TOP","MID"],Gnar:["TOP"],Gragas:["TOP","JUG"],Graves:["JUG"],Gwen:["TOP","JUG"],Hecarim:["JUG"],Heimerdinger:["TOP","MID","SUP"],Hwei:["MID","SUP"],Illaoi:["TOP"],Irelia:["TOP","MID"],Janna:["SUP"],JarvanIV:["JUG"],Jax:["TOP","JUG"],Jayce:["TOP","MID","JUG"],Jhin:["ADC"],Jinx:["ADC"],KaiSa:["ADC"],Kalista:["ADC","TOP"],Karma:["MID","SUP"],Karthus:["JUG","MID","ADC"],KSante:["TOP"],Kassadin:["MID"],Katarina:["MID"],Kayle:["TOP"],Kayn:["JUG"],Kennen:["TOP"],Khazix:["JUG"],Kindred:["JUG"],Kled:["TOP"],KogMaw:["ADC"],LeBlanc:["MID"],LeeSin:["JUG"],Leona:["SUP"],Lillia:["JUG"],Lissandra:["MID"],Lucian:["ADC"],Lulu:["SUP"],Lux:["MID","SUP"],Malphite:["TOP"],Malzahar:["MID"],Maokai:["TOP","JUG","SUP"],MasterYi:["JUG"],Mel:["MID","SUP","ADC"],MissFortune:["ADC"],Mordekaiser:["TOP"],Morgana:["SUP"],Nami:["SUP"],Nasus:["TOP"],Nautilus:["SUP"],Neeko:["MID","SUP"],Nidalee:["JUG"],Nocturne:["JUG"],Olaf:["TOP","JUG"],Orianna:["MID"],Ornn:["TOP"],Pantheon:["TOP","JUG","MID","SUP"],Poppy:["TOP","JUG","SUP"],Pyke:["SUP"],Qiyana:["MID","JUG"],Quinn:["TOP"],Rakan:["SUP"],Rell:["SUP","JUG"],RenataGlasc:["SUP"],Renekton:["TOP"],Rengar:["JUG","TOP"],Riven:["TOP"],Rumble:["TOP","JUG"],Ryze:["MID"],Samira:["ADC"],Sejuani:["JUG","TOP"],Senna:["ADC","SUP"],Seraphine:["MID","SUP","ADC"],Sett:["TOP","SUP"],Shen:["TOP","SUP"],Shyvana:["JUG"],Singed:["TOP"],Sion:["TOP","JUG"],Sivir:["ADC"],Skarner:["JUG","TOP"],Smolder:["ADC","MID"],Sona:["SUP"],Soraka:["SUP"],Swain:["MID","SUP","ADC"],Sylas:["MID"],Syndra:["MID"],TahmKench:["SUP","TOP"],Taliyah:["MID","JUG"],Talon:["MID","JUG"],Taric:["SUP"],Teemo:["TOP"],Thresh:["SUP"],Tristana:["ADC","MID"],Trundle:["TOP","JUG"],Tryndamere:["TOP"],TwistedFate:["MID"],Twitch:["ADC"],Udyr:["JUG","TOP"],Urgot:["TOP"],Varus:["ADC","TOP"],Vayne:["ADC","TOP"],Veigar:["MID","ADC"],Velkoz:["SUP","MID","ADC"],Vex:["MID"],Vi:["JUG"],Viego:["JUG"],Viktor:["MID"],Vladimir:["TOP","MID"],Volibear:["TOP","JUG"],Warwick:["JUG","TOP"],MonkeyKing:["TOP","JUG"],Xayah:["ADC"],Xerath:["MID","SUP"],XinZhao:["JUG"],Yasuo:["MID","TOP"],Yone:["MID","TOP"],Yorick:["TOP"],Yuumi:["SUP"],Zac:["JUG","TOP"],Zed:["MID","TOP"],Zeri:["ADC"],Ziggs:["ADC","MID"],Zilean:["SUP","MID"],Zoe:["MID"],Zyra:["SUP","JUG"],
  AurelionSol:["MID","ADC"],DrMundo:["TOP","JUG"],Milio:["SUP"],Nilah:["ADC"],NunuWillump:["JUG"],RekSai:["JUG"],Shaco:["JUG","SUP"],Rammus:["JUG"],Naafiri:["MID","JUG"],Yunara:["ADC"],Zaahen:["TOP","JUG"],Aurora:["TOP","MID"],Briar:["JUG"],Locke:["MID"]
 };
+/* V5.46: 라인 상성(카운터픽) 표. HOL_LANE_COUNTERS[라인][상대 챔피언] = 그 챔피언을 라인전에서 잘 받아치는 챔피언들.
+   솔로랭크·프로 라인전 통념 기준의 근사치이며, 선수 라인전 능력 차가 크면 뒤집힐 수 있다. */
+const HOL_LANE_COUNTERS={
+ TOP:{
+  Aatrox:["Fiora","Gwen","Irelia","Vayne","Riven","Kayle"],Ambessa:["Poppy","Malphite","Jax","Renekton"],Camille:["Jax","Poppy","Renekton","Darius","Kled"],
+  Darius:["Vayne","Quinn","Gnar","Kayle","Teemo","Urgot"],Fiora:["Poppy","Malphite","Quinn","Kennen","Teemo"],Gangplank:["Irelia","Riven","Renekton","Darius","Kled"],
+  Garen:["Vayne","Quinn","Teemo","Darius","Kayle"],Gnar:["Irelia","Riven","Jax","Renekton","Camille"],Gragas:["Renekton","Darius","Fiora","Olaf"],
+  Gwen:["Renekton","Olaf","Darius","Rumble","Kennen"],Illaoi:["Vayne","Quinn","Gangplank","Fiora","Yone"],Irelia:["Poppy","Malphite","Renekton","Jax","Volibear"],
+  Jax:["Gnar","Malphite","Teemo","Vayne","Quinn"],Jayce:["Malphite","Irelia","Renekton","Olaf","Kled"],KSante:["Vayne","Fiora","Gwen","Olaf","Darius"],
+  Kayle:["Renekton","Darius","Jayce","Pantheon","Olaf","Riven"],Kennen:["Irelia","Jayce","Malphite","Akali"],Kled:["Gnar","Vayne","Quinn","Teemo"],
+  Malphite:["Mordekaiser","Sylas","Kayle","Gwen","Vladimir","Olaf"],Mordekaiser:["Vayne","Fiora","Gwen","Olaf","Quinn"],Nasus:["Vayne","Quinn","Teemo","Darius","Kennen","Gnar"],
+  Olaf:["Gnar","Kennen","Quinn","Vayne","Teemo"],Ornn:["Fiora","Gwen","Vayne","Mordekaiser","Kayle"],Pantheon:["Malphite","Ornn","Poppy","Sion"],
+  Poppy:["Gwen","Mordekaiser","Vladimir","Kayle"],Renekton:["Vayne","Quinn","Teemo","Kennen","Gnar","Poppy"],Riven:["Renekton","Poppy","Malphite","Jax","Pantheon"],
+  Rumble:["Irelia","Riven","Jax","Renekton"],Sett:["Vayne","Quinn","Teemo","Gnar"],Shen:["Gwen","Mordekaiser","Vayne","Darius","Riven"],
+  Sion:["Fiora","Gwen","Vayne","Mordekaiser","Olaf","Kayle"],Teemo:["Pantheon","Jayce","Malphite","Kennen"],Tryndamere:["Malphite","Poppy","Teemo","Quinn","Renekton"],
+  Urgot:["Fiora","Gwen","Vayne","Quinn"],Vayne:["Malphite","Poppy","Jayce","Pantheon","Renekton"],Vladimir:["Irelia","Jayce","Riven","Darius","Kled"],
+  Volibear:["Vayne","Quinn","Gwen","Fiora","Kennen"],Yasuo:["Malphite","Poppy","Renekton","Pantheon","Jax"],Yone:["Malphite","Poppy","Renekton","Pantheon"],
+  Yorick:["Kled","Pantheon","Jayce","Olaf"],Zac:["Fiora","Gwen","Vayne","Mordekaiser"],DrMundo:["Vayne","Fiora","Gwen","Kayle","Olaf"],
+  Akali:["Malphite","Poppy","Renekton","Galio"],Aurora:["Irelia","Yone","Pantheon","Renekton"],Rengar:["Malphite","Poppy","Renekton","Jax"],
+  Trundle:["Vayne","Quinn","Gnar","Kennen"],Skarner:["Fiora","Gwen","Vayne","Mordekaiser"],TahmKench:["Vayne","Fiora","Gwen","Mordekaiser"],Zaahen:["Poppy","Malphite","Fiora","Jax"]
+ },
+ JUG:{
+  LeeSin:["Poppy","Sejuani","Rammus","Udyr","Zac"],Viego:["Poppy","Vi","Rammus","Sejuani"],JarvanIV:["Poppy","Graves","Kindred","Viego"],
+  Graves:["Rammus","Poppy","Kayn","Nocturne","Elise"],Kindred:["Nocturne","Kayn","Rammus","Xin Zhao".replace(" ",""),"Elise"],Nidalee:["Rammus","Sejuani","Vi","Warwick"],
+  Elise:["Sejuani","Rammus","Kayn","Zac"],Khazix:["Rammus","Warwick","Vi","Poppy","XinZhao"],Kayn:["Vi","Poppy","Rammus","XinZhao"],
+  Sejuani:["Kindred","Karthus","Lillia","Graves"],Maokai:["Kindred","Karthus","Lillia","Graves"],Vi:["Poppy","Elise","Lillia","Sejuani"],
+  XinZhao:["Poppy","Rammus","Sejuani","Elise"],MonkeyKing:["Poppy","Rammus","Elise"],Nocturne:["Poppy","Sejuani","Rammus","Vi"],
+  Lillia:["Elise","LeeSin","Vi","Rengar"],Hecarim:["Poppy","Rammus","Sejuani","Vi"],Belveth:["Poppy","Rammus","Elise","Vi"],MasterYi:["Rammus","Poppy","Vi","Sejuani","Elise"],
+  Ekko:["Rammus","Vi","Poppy","Warwick"],Diana:["Rammus","Vi","Poppy","Kayn"],Taliyah:["Vi","Elise","Nocturne","Kayn"],Karthus:["Elise","Nidalee","Rengar","Khazix"],
+  Shyvana:["Kindred","Graves","Elise","Nidalee"],Udyr:["Graves","Kindred","Elise","Nidalee"],Zac:["Kindred","Graves","Elise","Nidalee"],Rammus:["Karthus","Lillia","Nidalee","Taliyah"],
+  Volibear:["Kindred","Graves","Lillia","Karthus"],Warwick:["Kindred","Graves","Lillia","Elise"],RekSai:["Poppy","Rammus","Sejuani"],Briar:["Rammus","Poppy","Vi","Sejuani"],
+  Skarner:["Kindred","Graves","Lillia","Karthus"],Poppy:["Karthus","Lillia","Graves","Kindred"],Pantheon:["Sejuani","Poppy","Rammus","Elise"],Naafiri:["Rammus","Poppy","Vi"],Zyra:["Vi","Elise","Nocturne","Kayn"]
+ },
+ MID:{
+  Ahri:["Lissandra","Galio","Kassadin","Annie"],Yone:["Poppy","Renekton","Annie","Lissandra","Malzahar"],Akali:["Galio","Lissandra","Malzahar","Annie"],
+  Azir:["LeBlanc","Zed","Fizz","Akali","Syndra"],Viktor:["LeBlanc","Zed","Fizz","Kassadin","Akali"],Orianna:["LeBlanc","Zed","Fizz","Akali","Syndra"],
+  Syndra:["Kassadin","Fizz","Yone","Galio"],Sylas:["Cassiopeia","Orianna","Viktor","Lissandra"],Zed:["Lissandra","Galio","Malzahar","Annie","Vex"],
+  LeBlanc:["Lissandra","Galio","Malzahar","Annie","Vex"],Yasuo:["Annie","Lissandra","Malzahar","Vex","Renekton"],Katarina:["Lissandra","Galio","Annie","Cassiopeia","Diana"],
+  Fizz:["Lissandra","Galio","Annie","Malzahar","Vex"],Kassadin:["Pantheon","Talon","Zed","Cassiopeia","Akali"],
+  Hwei:["Zed","LeBlanc","Fizz","Akali","Yone"],Taliyah:["Zed","LeBlanc","Fizz","Akali"],TwistedFate:["Zed","Talon","Akali","Fizz","Pantheon"],
+  Ryze:["Cassiopeia","Syndra","Zed","Akali"],Cassiopeia:["Xerath","Ziggs","Vex","Syndra"],Galio:["Cassiopeia","Swain","Vladimir","Ryze"],
+  Lissandra:["Cassiopeia","Ryze","Viktor","Xerath"],Vex:["Viktor","Azir","Orianna","Xerath"],Xerath:["Zed","Fizz","LeBlanc","Akali","Kassadin"],
+  Ziggs:["Zed","Fizz","LeBlanc","Akali"],Vladimir:["Zed","Talon","Kassadin","Pantheon","Akali"],Annie:["Xerath","Ziggs","Syndra","Viktor"],
+  Malzahar:["Xerath","Ziggs","Cassiopeia","Syndra"],Smolder:["Zed","LeBlanc","Fizz","Pantheon"],AurelionSol:["Zed","LeBlanc","Fizz","Kassadin","Pantheon"],
+  Aurora:["Galio","Lissandra","Malzahar","Annie"],Naafiri:["Lissandra","Galio","Malzahar","Annie"],Neeko:["Syndra","Xerath","Viktor"],Mel:["Zed","LeBlanc","Fizz","Akali"],
+  Qiyana:["Lissandra","Galio","Malzahar","Annie"],Talon:["Lissandra","Galio","Malzahar","Vex"],Swain:["Xerath","Ziggs","Cassiopeia","Viktor"],
+  Tristana:["Zed","LeBlanc","Pantheon","Akali"],Veigar:["Zed","Fizz","LeBlanc","Talon"],Zoe:["Zed","Fizz","LeBlanc","Yasuo","Kassadin"],
+  Ekko:["Lissandra","Galio","Malzahar","Annie"],Diana:["Lissandra","Galio","Malzahar","Annie"],Irelia:["Lissandra","Annie","Galio","Malzahar"],Jayce:["Zed","Fizz","LeBlanc","Akali"],Locke:["Lissandra","Galio","Malzahar"]
+ },
+ ADC:{
+  Jinx:["Caitlyn","Draven","Lucian","Kalista"],Aphelios:["Caitlyn","Varus","Draven","Lucian"],Ezreal:["Draven","Lucian","Caitlyn","Samira"],
+  KaiSa:["Caitlyn","Draven","Varus","Jhin"],Zeri:["Caitlyn","Draven","Lucian","Varus"],KogMaw:["Caitlyn","Draven","Lucian","Kalista","Tristana"],
+  Smolder:["Caitlyn","Draven","Lucian","Kalista"],Varus:["Samira","Nilah","Draven","Kalista"],Jhin:["Samira","Nilah","Draven","Lucian"],
+  Caitlyn:["Samira","Nilah","KaiSa","Sivir"],Draven:["Ashe","Caitlyn","Varus","MissFortune"],Lucian:["Caitlyn","Ashe","Varus","Jhin"],
+  Kalista:["Caitlyn","Varus","Ashe","Draven"],Ashe:["Draven","Lucian","Samira","Nilah"],Xayah:["Caitlyn","Draven","Lucian","Varus"],
+  Sivir:["Draven","Lucian","Caitlyn","Tristana"],Samira:["Ashe","Caitlyn","Varus","Jhin"],Nilah:["Ashe","Caitlyn","Varus","Ziggs"],
+  MissFortune:["Samira","Nilah","Draven","KaiSa"],Tristana:["Caitlyn","Draven","Varus","Ashe"],Twitch:["Caitlyn","Draven","Lucian","Ashe"],
+  Vayne:["Caitlyn","Draven","Lucian","Ashe"],Senna:["Draven","Lucian","Samira","Nilah"],Ziggs:["Draven","Lucian","Samira","KaiSa"],Yunara:["Caitlyn","Draven","Varus","Lucian"]
+ },
+ SUP:{
+  Nautilus:["Morgana","Braum","Janna","Lulu"],Rell:["Janna","Braum","Morgana","Lulu"],Leona:["Morgana","Alistar","Braum","Janna"],
+  Alistar:["Janna","Morgana","Lulu","Zyra"],Rakan:["Braum","Alistar","Leona","Nautilus"],Thresh:["Morgana","Braum","Zyra","Lulu"],
+  Blitzcrank:["Morgana","Braum","Janna","Lulu","Alistar"],Pyke:["Braum","Alistar","Leona","Morgana"],Lulu:["Nautilus","Leona","Pyke","Blitzcrank","Zyra"],
+  Nami:["Nautilus","Leona","Pyke","Blitzcrank"],Janna:["Zyra","Xerath","Lux","Velkoz"],Karma:["Nautilus","Leona","Pyke","Alistar"],
+  Braum:["Zyra","Xerath","Lux","Velkoz"],Milio:["Nautilus","Leona","Pyke","Blitzcrank"],RenataGlasc:["Nautilus","Leona","Pyke","Zyra"],
+  Soraka:["Nautilus","Leona","Pyke","Blitzcrank"],Yuumi:["Nautilus","Leona","Pyke","Blitzcrank","Zyra"],Sona:["Nautilus","Leona","Pyke","Blitzcrank"],
+  Seraphine:["Nautilus","Leona","Pyke","Blitzcrank"],Zyra:["Nautilus","Leona","Pyke","Blitzcrank"],Xerath:["Nautilus","Leona","Pyke","Blitzcrank","Rakan"],
+  Lux:["Nautilus","Leona","Pyke","Blitzcrank"],Velkoz:["Nautilus","Leona","Pyke","Blitzcrank"],Bard:["Nautilus","Leona","Braum"],Taric:["Zyra","Xerath","Lux","Velkoz"],
+  Poppy:["Zyra","Lulu","Janna","Xerath"],Senna:["Nautilus","Leona","Pyke","Blitzcrank"],Morgana:["Zyra","Xerath","Lux","Velkoz","Sona"],Neeko:["Nautilus","Leona","Pyke","Braum"],
+  Hwei:["Nautilus","Leona","Pyke","Blitzcrank"],Mel:["Nautilus","Leona","Pyke"],TahmKench:["Zyra","Xerath","Lux"],Shen:["Zyra","Xerath","Lux"],Galio:["Zyra","Xerath","Lux"]
+ }
+};
+// a가 같은 라인의 b를 상대로: +1(카운터), -1(카운터당함), 0(통념상 무난).
+function holLaneCounterEdge(a,b,role){
+ const T=HOL_LANE_COUNTERS[role];if(!T||!a||!b)return 0;
+ const A=normalizeChampionId(a.id||a),B=normalizeChampionId(b.id||b);
+ return ((T[B]||[]).includes(A)?1:0)-((T[A]||[]).includes(B)?1:0);
+}
 function championRoleHints(id){
  const raw=String(id||"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const aliases={chogath:"ChoGath",renata:"RenataGlasc",drmundo:"DrMundo",nunuandwillump:"NunuWillump",belveth:"Belveth",monkeyking:"MonkeyKing",wukong:"MonkeyKing",velkoz:"Velkoz",reksai:"RekSai",kaisa:"KaiSa",yunara:"Yunara"};
@@ -2518,17 +2597,24 @@ function finishDraft(){
  const selects=[...document.querySelectorAll(".role-assign")];
  const firstFive=suggestedOurs;
  const paint=(sel,i)=>{const slot=sel.closest(".hol-pc-slot"),card=slot?.querySelector(".hol-pc-card");if(card)card.outerHTML=holPickCard(d.picks[d.side].find(c=>c.id===sel.value),POS[i],playerName(i));};
- selects.forEach((sel,i)=>{sel.value=firstFive[i]?.id||"";paint(sel,i);sel.onchange=()=>{paint(sel,i);const vals=selects.map(x=>x.value).filter(Boolean);selects.forEach(x=>[...x.options].forEach(o=>{if(o.value)o.disabled=vals.includes(o.value)&&o.value!==x.value}));}});
+ // 라인을 바꿀 때 이미 다른 라인에 있는 챔피언을 고르면 두 라인을 서로 맞바꾼다(같은 챔피언이 두 번 들어가 시작이 막히던 문제).
+ selects.forEach((sel,i)=>{sel.value=firstFive[i]?.id||"";sel.dataset.prev=sel.value;paint(sel,i);sel.onchange=()=>{
+  const other=selects.find((x,j)=>j!==i&&x.value&&x.value===sel.value);
+  if(other){other.value=sel.dataset.prev||"";other.dataset.prev=other.value;paint(other,selects.indexOf(other));}
+  sel.dataset.prev=sel.value;paint(sel,i);const fb=$("assignFeedback");if(fb)fb.textContent="";
+ }});
  const confirmButton=$("confirmRoleAssignment");
  const confirmLineup=()=>{
   const feedback=$("assignFeedback");
   try{
    const currentSelects=[...document.querySelectorAll("#draftMain .role-assign")];
    const vals=currentSelects.map(x=>x.value);
-   if(currentSelects.length!==5){if(feedback)feedback.textContent="라인 선택 항목을 불러오지 못했습니다. 밴픽을 다시 열어주세요.";return;}
-   if(vals.some(x=>!x)||new Set(vals).size!==5){if(feedback)feedback.textContent="다섯 라인에 서로 다른 챔피언을 모두 배정해야 합니다.";return;}
+   // 검증에 걸리면 확정 버튼을 다시 누를 수 있게 풀어 준다(예전엔 한 번 걸리면 버튼이 영영 안 눌렸음).
+   const retry=msg=>{if(feedback)feedback.textContent=msg;if(confirmButton){confirmButton.disabled=false;confirmButton.dataset.confirming="0";}};
+   if(currentSelects.length!==5){retry("라인 선택 항목을 불러오지 못했습니다. 밴픽을 다시 열어주세요.");return;}
+   if(vals.some(x=>!x)||new Set(vals).size!==5){retry("다섯 라인에 서로 다른 챔피언을 모두 배정해야 합니다.");return;}
    const assigned=vals.map(id=>d.picks[d.side].find(c=>c.id===id));
-   if(assigned.some(x=>!x)){if(feedback)feedback.textContent="선택한 챔피언을 찾을 수 없습니다. 다시 선택해 주세요.";return;}
+   if(assigned.some(x=>!x)){retry("선택한 챔피언을 찾을 수 없습니다. 다시 선택해 주세요.");return;}
    if(feedback)feedback.textContent="라인업 분석 중...";
    confirmButton.disabled=true;
    finalizeDraft(d,assigned,d.aiAssigned);
@@ -2885,7 +2971,7 @@ function holTacticContext(tactics,draft,myRoster,lanes){
  const combatEdge=A?clamp((fit-2)*.7,-2.5,2.5):0;
  return {myTempo,enemyTempo,earlyEdge:clamp(earlyEdge,-3,3),lateEdge:clamp(lateEdge,-3,3),pushBias,tempoShift:clamp(tempoShift,-7,7),
   gankLane:laneOf||null,gankEdge,combat:t.combat||"teamfight",combatEdge,fightRate,bigFight,
-  laneEdges:[0,1,2,3,4].map(i=>i===1?0:laneEdge(i))};
+  laneEdges:[0,1,2,3,4].map(i=>laneEdge(i))};
 }
 const HOL_MATCH_FORM_SD=9;
 function* simulateMatchSteps(m,live=null){
@@ -2912,13 +2998,17 @@ function* simulateMatchSteps(m,live=null){
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
  // 조합 속도(초반·오브젝트·후반) 차이의 영향. 1.0이면 최상 드래프트가 같은 전력 상대로 80%를 넘겨 0.6으로 낮췄다.
  for(const key in mod)mod[key]*=.6;
- const LT={B:["Renekton","Olaf","Ambessa","Jayce","Lucian","Draven","Kalista","Akali","Qiyana","Pantheon","Rumble","Camille","Riven","Irelia","Darius","Nautilus","Leona","Blitzcrank","Pyke"],S:["Kassadin","Kayle","Jinx","Aphelios","KogMaw","Zeri","Azir","Viktor","Ryze","Cassiopeia","Vayne","Smolder","Senna"],P:["Gnar","Ezreal","Varus","Xerath","Ziggs","Corki","Syndra","Orianna","Ahri","Vex","Hwei","Caitlyn","Jhin","Karma","Lux","Zyra"],T:["Ornn","KSante","Malphite","Poppy","Sion","Maokai","Galio","Gragas","Shen","Alistar","Rell","Braum","Taric","Thresh"],E:["Nautilus","Leona","Alistar","Rell","Rakan","Blitzcrank","Pyke","Thresh","Braum"],C:["Lulu","Renata","Nami","Janna","Karma","Milio","Yuumi","Soraka","Sona","Seraphine"]};
+ const LT={B:["Renekton","Olaf","Ambessa","Jayce","Lucian","Draven","Kalista","Akali","Qiyana","Pantheon","Rumble","Camille","Riven","Irelia","Darius","Nautilus","Leona","Blitzcrank","Pyke","Aatrox","Fiora","Jax","Gwen","Kled","Sett","Urgot","Mordekaiser","Yasuo","Yone","Zed","Talon","LeBlanc","Fizz","Katarina","Diana","Ekko","Sylas","Naafiri","Akshan","Garen","Illaoi","Tryndamere","Volibear","Trundle","Rengar","Annie","Samira","Nilah","Tristana","MissFortune","Zaahen","Aurora","Locke"],S:["Kassadin","Kayle","Jinx","Aphelios","KogMaw","Zeri","Azir","Viktor","Ryze","Cassiopeia","Vayne","Smolder","Senna","Gangplank","Nasus","Vladimir","Veigar","AurelionSol","Twitch","KaiSa","Xayah","Sivir","Yunara","Anivia","Malzahar","Karthus","Yorick"],P:["Gnar","Ezreal","Varus","Xerath","Ziggs","Corki","Syndra","Orianna","Ahri","Vex","Hwei","Caitlyn","Jhin","Karma","Lux","Zyra","TwistedFate","Velkoz","Zoe","Kennen","Teemo","Quinn","Ashe","Neeko","Taliyah","Mel","Heimerdinger","Zilean"],T:["Ornn","KSante","Malphite","Poppy","Sion","Maokai","Galio","Gragas","Shen","Alistar","Rell","Braum","Taric","Thresh","ChoGath","DrMundo","TahmKench","Skarner","Sejuani","Zac","Singed","Lissandra","Swain","Morgana"],E:["Nautilus","Leona","Alistar","Rell","Rakan","Blitzcrank","Pyke","Thresh","Braum"],C:["Lulu","Renata","RenataGlasc","Nami","Janna","Karma","Milio","Yuumi","Soraka","Sona","Seraphine","Bard"]};
  const MX={B:{S:1.6,P:.6,T:-.6},P:{T:.8,S:.4,B:-.6},T:{B:.6,P:-.8,S:.4},S:{B:-1.6,P:-.4,T:-.4},E:{C:.9},C:{E:-.9}};
  const tg=id=>Object.keys(LT).filter(x=>LT[x].includes(id));
  const lm=(a,b)=>{const ta=tg(a),tb=tg(b);if(!ta.length||!tb.length)return 0;let v=0;for(const x of ta)for(const y of tb)v+=(MX[x]?.[y]||0)-(MX[y]?.[x]||0);return Math.max(-2,Math.min(2,v/(2*ta.length*tb.length)))};
- const KOR={TOP:"탑",MID:"미드",ADC:"원딜",SUP:"서포터"};
+ const KOR={TOP:"탑",JUG:"정글",MID:"미드",ADC:"원딜",SUP:"서포터"};
  // 라인 상성: 상대보다 라인전 능력이 높은 선수는 상성 불리 효과가 줄어들고(능력차 10당 100% 상쇄), 능력차가 크면 상성을 뒤집음
- const lanes=[0,2,3,4].map(i=>{const my=draft.ours?.[i],en=draft.theirs?.[i],mu=my&&en?lm(normalizeChampionId(my.id),normalizeChampionId(en.id)):0,sk=(buildInGamePhaseStats(myRoster[i],POS[i]).earlyLane||80)-(buildInGamePhaseStats(enemyRoster[i],POS[i]).earlyLane||80);return {i,my,en,mu,sk,eff:mu*2*(sk*mu<0?Math.max(0,1-Math.abs(sk)*.1):1),w:INGAME_PHASES[0].roles[POS[i]]||.2,e:mu*2+sk*.35}});
+ // 라인 상성: 탑·미드는 1:1, 바텀은 원딜+서폿 2:2(두 상성을 합쳐 두 선수에게 같은 값), 정글은 초반 교전·인베이드 정도라 절반만.
+ const rawMu=i=>{const my=draft.ours?.[i],en=draft.theirs?.[i];return my&&en?lm(normalizeChampionId(my.id),normalizeChampionId(en.id))+(typeof holLaneCounterEdge==="function"?holLaneCounterEdge(my,en,POS[i]):0):0};
+ const botMu=Math.max(-2,Math.min(2,(rawMu(3)+rawMu(4))*.6));
+ const muOf=i=>i===3||i===4?botMu:i===1?Math.max(-1,Math.min(1,rawMu(1)*.5)):Math.max(-2,Math.min(2,rawMu(i)));
+ const lanes=[0,1,2,3,4].map(i=>{const my=draft.ours?.[i],en=draft.theirs?.[i],mu=my&&en?muOf(i):0,sk=(buildInGamePhaseStats(myRoster[i],POS[i]).earlyLane||80)-(buildInGamePhaseStats(enemyRoster[i],POS[i]).earlyLane||80);return {i,my,en,mu,sk,eff:mu*2*(sk*mu<0?Math.max(0,1-Math.abs(sk)*.1):1),w:INGAME_PHASES[0].roles[POS[i]]||.2,e:mu*2+sk*.35}});
  const laneEdge=lanes.reduce((v,l)=>v+l.eff*l.w,0)/lanes.reduce((v,l)=>v+l.w,0);
  // 전술(운영 방향·정글 동선·교전 방식)을 조합과 라인 상성에 따라 상황별 효과로 바꾼다.
  const ctx=holTacticContext(state.tactics,draft,myRoster,lanes);

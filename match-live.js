@@ -162,7 +162,7 @@ class HolLiveWorld{
    const style=u.side===0?this.ctx.combat:"teamfight";
    // 결정 시간이 지나면 후퇴 없이 끝까지 싸워 경기가 늘어지지 않게 한다.
    const allIn=time>=this.duration*60-180;
-   if(!allIn&&u.hp<u.maxHp*(style==="aggressive"?.15:style==="avoid"?.3:.2)&&!u.recall)u.recall=time+8;
+   if(u.hp<u.maxHp*(allIn?.1:style==="aggressive"?.21:style==="avoid"?.36:.26)&&!u.recall)u.recall=time+8;
    if(u.recall){
     // 체력이 낮으면 먼저 빠진 뒤 귀환한다. 적이 가까이 있으면 귀환을 끊고 계속 후퇴한다.
     if(this.units.some(v=>v.side!==u.side&&this.alive(v)&&holLiveDistance(u,v)<12)){u.recall=time+8;holLiveMove(u,this.home(u.side),2.4);continue;}
@@ -175,7 +175,7 @@ class HolLiveWorld{
     if(!holRiftClear(u,enemy,this.rift)){holLiveMove(u,enemy,2.2);continue;}
     u.recall=0;const phase=INGAME_PHASES[Math.min(5,time<300?0:time<600?1:time<840?2:time<1200?3:time<1800?4:5)].key;
     const items=1+this.gold[u.side]/22000+Math.min(.3,Math.max(0,this.gold[u.side]-this.gold[u.side^1])/1000*.025);
-    const damage=(12+Math.random()*12)*u.strength*items*(u.stats[phase]||80)/85*(this.buffs[u.side]>time?1.18:1)*(HOL_ROLE_DAMAGE[u.pos]||1)*this.edgeFactor(u,enemy,time,style);
+    const damage=(11+Math.random()*11)*u.strength*items*(u.stats[phase]||80)/85*(this.buffs[u.side]>time?1.18:1)*(HOL_ROLE_DAMAGE[u.pos]||1)*this.edgeFactor(u,enemy,time,style);
     enemy.hits.set(u.side+":"+u.i,time);enemy.hp-=damage;u.damage+=damage;if(enemy.hp<=0)this.kill(enemy,u);
    }else{
     holLiveMove(u,this.target(u),2.2+(u.pos==="JUG"?.15:0));u.hp=Math.min(u.maxHp,u.hp+2);
