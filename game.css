@@ -923,3 +923,12 @@ html body #landing .landing-title-actions #continueCareer .continue-copy{display
 html body #landing .landing-title-actions #continueCareer .continue-copy small{font-size:12px;font-weight:600;color:rgba(255,255,255,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html body #landing .landing-title-actions.has-save #newCareer{min-height:50px!important;height:auto!important;padding:13px 18px!important;background:#F4F5F7!important;background-image:none!important;color:#20232A!important;border:1px solid #CBD1D8!important;box-shadow:none!important;font-size:15px!important}
 html body #landing .landing-title-actions.has-save #newCareer b{color:#737780!important}
+
+/* hol-v548-update-notice: 이전 업데이트 접기 */
+html body #updateNotice .update-prev{margin-top:12px;border:1px solid #dce0e5;border-radius:12px;background:#fafbfc}
+html body #updateNotice .update-prev>summary{cursor:pointer;list-style:none;padding:11px 14px;font-size:12px;font-weight:800;color:#626b77;display:flex;justify-content:space-between;align-items:center}
+html body #updateNotice .update-prev>summary::-webkit-details-marker{display:none}
+html body #updateNotice .update-prev>summary::after{content:"▾";transition:transform .2s}
+html body #updateNotice .update-prev[open]>summary::after{transform:rotate(180deg)}
+html body #updateNotice .update-prev .update-list{padding:0 10px 10px}
+html body #updateNotice .update-prev .update-list li{background:#fff!important}
