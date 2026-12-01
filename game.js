@@ -4404,3 +4404,36 @@ function holTeamDraftStyle(team){
  const base=fixed[team]||styles[[...String(team||"")].reduce((v,ch)=>v+ch.charCodeAt(0),0)%styles.length];
  return Math.random()<.7?base:styles[Math.floor(Math.random()*styles.length)];
 }
+
+/* ===== V5.40 커리어는 어떤 팀을 고르든 2027 시즌으로 시작 (사용자 확정 2026-12-01) =====
+   - 고른 팀의 선수 카드는 그 해 카드 그대로, 리그·상대 로스터는 무조건 2027.
+   - 같은 이름의 2027 AI 팀이 있는데 고른 팀이 다른 해 로스터면(예: 2026 T1) 내 팀 이름을 "T1 (2026)"으로 바꾸고 2027 T1은 상대로 남긴다.
+   - 리그는 10팀 유지: 내 팀이 들어가면서 넘치는 자리는 2027 전력이 가장 낮은 AI 팀을 뺀다. */
+const HOL_CAREER_START_SEASON=2027;
+{const holStartSelectedTeamBase=startSelectedTeam;
+ startSelectedTeam=function(...args){
+  const year=archiveYear,team=archiveTeam;
+  const out=holStartSelectedTeamBase.apply(this,args);
+  if(state&&state.careerMode==="existingTeam"&&state.club===team){
+   state.rosterYear=year;state.archiveTeamName=team;state.season=HOL_CAREER_START_SEASON;
+   // 옛 팀(역사적 구단)·해외 리그 표시는 LCK로. 2027 해외 팀을 고른 경우만 그 리그 유지.
+   const known=Object.keys(OPPONENTS||{});if(!known.includes(state.league))state.league="LCK";
+   holNormalizeCareerLeague();initLeagueTable();try{save();renderDashboard()}catch(e){}
+  }
+  return out;
+ };}
+function holNormalizeCareerLeague(){
+ if(!state||state.careerMode!=="existingTeam")return;
+ const all=(OPPONENTS[state.league]||OPPONENTS.LCK||[]).slice();
+ const year=Number(state.rosterYear)||HOL_CAREER_START_SEASON;
+ // 다른 해 로스터인데 이름이 2027 팀과 같으면 내 팀 이름에 연도를 붙인다.
+ if(all.includes(state.club)&&year!==HOL_CAREER_START_SEASON)state.club=`${state.club} (${year})`;
+ let opps=all.filter(n=>n!==state.club);
+ while(opps.length>9){
+  let worst=opps[0],wr=Infinity;for(const n of opps){const r=Number(teamRating(n))||0;if(r<wr){wr=r;worst=n}}
+  opps=opps.filter(n=>n!==worst);
+ }
+ state.opponentTeams=opps;
+}
+{const holInitLeagueTableBase=initLeagueTable;
+ initLeagueTable=function(...args){try{if(state?.careerMode==="existingTeam"&&state.rosterYear!=null)holNormalizeCareerLeague()}catch(e){}return holInitLeagueTableBase.apply(this,args)};}
