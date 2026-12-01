@@ -4437,3 +4437,20 @@ function holNormalizeCareerLeague(){
 }
 {const holInitLeagueTableBase=initLeagueTable;
  initLeagueTable=function(...args){try{if(state?.careerMode==="existingTeam"&&state.rosterYear!=null)holNormalizeCareerLeague()}catch(e){}return holInitLeagueTableBase.apply(this,args)};}
+
+/* V5.41: 시즌·스플릿마다 리그 일정 섞기 (스프링/서머 따로). 시드 고정이라 새로고침해도 같은 일정 유지. */
+(function(){
+ const baseRR=buildRoundRobin;
+ function seedOf(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+ function rng(seed){let a=seed||1;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^(a>>>15),1|a);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296}}
+ buildRoundRobin=function(names){
+  const split=(state&&state.phase>=2)?"summer":"spring";
+  const key=`${state?.season||0}|${split}|${state?.league||""}|${names.slice().sort().join(",")}`;
+  const r=rng(seedOf(key));
+  const arr=names.slice();
+  for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}
+  const rounds=baseRR(arr);
+  for(let i=rounds.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[rounds[i],rounds[j]]=[rounds[j],rounds[i]]}
+  return rounds;
+ };
+})();
