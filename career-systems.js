@@ -72,6 +72,9 @@ function holProspect(player, age) {
   return !!player.prospect||!!player.academy||(!player.historyCard&&holCardYear(player)>=2026&&
     (age<=21||/rookie|유망주/i.test(id+" "+(player.ach||""))));
 }
+function holLegacyGrowth(player) {
+  return 3+holCareerHash(holCareerKey(player)+"|"+holCardYear(player))%2;
+}
 function holCareerOverall(abilities) {
   return holRoundCareer((abilities.laning+abilities.teamfight+abilities.macro)/3);
 }
@@ -106,12 +109,14 @@ function holInitCareerRoster() {
       for(const key of ["laning","teamfight","macro"])abilities[key]+=offset;
       const prospectRoll=82+Math.round((hash%16+(hash>>>8)%16+(hash>>>16)%16)/3);
       const historic=!prospect&&holCardYear(player)<HOL_CURRENT_CARD_YEAR;
-      const potential=Math.min(HOL_CAREER_MAX_OVERALL,Math.max(original,historic?original:prospect?Math.max(original,prospectRoll):original+3+hash%13));
+      // 과거 카드라도 그 시절 25살 미만이면 +3~4 성장 여지를 준다.
+      const legacyYoung=historic&&age<25;
+      const potential=Math.min(HOL_CAREER_MAX_OVERALL,Math.max(original,historic?original+(legacyYoung?holLegacyGrowth(player):0):prospect?Math.max(original,prospectRoll):original+3+hash%13));
       const longevity=HOL_AGING_PROFILES[holCareerKey(player)]||
         [28+((longevityHash>>>20)%5===0?1:0),.87+(longevityHash>>>24)%27/100];
       const pastSeasons=legacy?Math.max(0,(Number(player.contractSeasons)||0)-
         (state.finished&&player._tenureAdvancedSeason===state.season?1:0)):0;
-      player.career={age:age+pastSeasons,estimated,prospect,potential,longevity,abilities};
+      player.career={age:age+pastSeasons,estimated,prospect,potential,longevity,abilities,legacyGrowth:true};
       player.abilities={...abilities};
       delete player.phaseStats;
     }
@@ -134,7 +139,11 @@ function holGrowPlayer(player, performance, games=0, training=0) {
   const [declineAge,resilience]=data.longevity;
   // 기존 세이브의 과거 카드도 여기서 성장을 막고, 모든 카드는 상한 99를 넘지 않게 한다.
   const historic=!data.prospect&&holCardYear(player)<HOL_CURRENT_CARD_YEAR;
-  const ceiling=Math.min(HOL_CAREER_MAX_OVERALL,historic?Math.min(data.potential,Math.max(player.r,Number(data.peak)||player.r)):data.potential);
+  // 과거 카드 중 그 시절 25살 미만은 +3~4까지 성장 가능(기존 세이브도 한 번 보정).
+  const cardAge=holCardAge({...player,career:undefined}).age;
+  const legacyYoung=historic&&cardAge<25;
+  if(legacyYoung&&!data.legacyGrowth){data.potential=Math.min(HOL_CAREER_MAX_OVERALL,Math.max(data.potential,(Number(data.peak)||player.r))+holLegacyGrowth(player));data.legacyGrowth=true;}
+  const ceiling=legacyYoung?Math.min(HOL_CAREER_MAX_OVERALL,data.potential):Math.min(HOL_CAREER_MAX_OVERALL,historic?Math.min(data.potential,Math.max(player.r,Number(data.peak)||player.r)):data.potential);
   const gap=Math.max(0,ceiling-player.r);
   const youth=age<=20?2.7:age<=23?1.9:age<=25?1.2:age<=27?.65:.35;
   const development=age<declineAge&&games?
