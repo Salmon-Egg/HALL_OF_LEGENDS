@@ -4454,3 +4454,107 @@ function holNormalizeCareerLeague(){
   return rounds;
  };
 })();
+
+/* V5.42: 일정 탭 — 달력으로 시즌 일정(경기일·상대·결과) 보기. 날짜는 게임 내 시즌 캘린더 기준. */
+(function(){
+ const REG={0:[0,17],2:[5,13]},PO={0:[2,28],2:[7,22]},INTL={1:[4,10],3:[9,3]};
+ const PO_NAMES=["1라운드","2라운드","3라운드","패자조 결승","결승"];
+ const WD=["일","월","화","수","목","금","토"];
+ const esc=v=>typeof fmSafeText==="function"?fmSafeText(v):String(v??"");
+ const Y=()=>Number(state?.season)||2027;
+ const dt=(base,add)=>new Date(Y(),base[0],base[1]+add);
+ // 정규시즌은 주마다 수~일 중 하루(시즌마다 다르게), 플레이오프는 토요일.
+ const WEEK_DAYS=[2,4,3,5,6,2,5,4,3,6,2,4];
+ const monday=base=>{const d=new Date(Y(),base[0],base[1]);return (d.getDay()+6)%7};
+ const regDate=(ph,r)=>{const b=REG[ph];return new Date(Y(),b[0],b[1]-monday(b)+7*r+WEEK_DAYS[(r+ph*3+Y())%WEEK_DAYS.length])};
+ const poDate=(ph,s)=>{const b=PO[ph];return new Date(Y(),b[0],b[1]-monday(b)+5+7*s)};
+ const k=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+ const short=t=>(typeof TEAM_BADGE_CODES!=="undefined"&&TEAM_BADGE_CODES[t])||String(t||"").replace(/[^A-Za-z0-9]/g,"").slice(0,4).toUpperCase()||String(t||"").slice(0,3);
+ const phaseName=p=>(PHASES[p]&&PHASES[p].name)||"";
+ function roundsFor(ph){const keep=state.phase;try{state.phase=ph;return buildRoundRobin([state.club,...getOpponents()])}finally{state.phase=keep}}
+ function holScheduleEvents(){
+  const ev=[],res=Array.isArray(state.results)?state.results:[],cur=state.phase,sq=state.seasonQualification||{};
+  let next=null;
+  if(cur<4){try{const keepR=state.round;next=makeMatch();state.round=keepR}catch(e){next=null}}
+  for(const ph of [0,2]){
+   const rounds=roundsFor(ph),regRes=res.filter(r=>r&&r.phase===ph&&!r.playoff);
+   for(let r=0;r<9;r++){
+    const games=rounds[r%rounds.length]||[],mine=games.find(g=>g.includes(state.club));if(!mine)continue;
+    const opp=mine.find(n=>n!==state.club),done=ph<cur||(ph===cur&&r<state.round)||cur>=4,isNext=ph===cur&&r===state.round&&!done;
+    const rr=done?regRes[r]:null;
+    ev.push({date:regDate(ph,r),ph,label:`${phaseName(ph)} 정규시즌 ${r+1}주차`,opp:rr?.opponent||opp,bo:1,status:done?"done":isNext?"next":"upcoming",win:rr?rr.win:null,score:rr?.score||"",others:games.filter(g=>g!==mine)});
+   }
+   const po=state.playoffs?.[ph];
+   for(let s=0;s<5;s++){
+    const date=poDate(ph,s),list=(po&&(po.history?.[s]||(s===po.stage?po.matches:null)))||null;
+    const m=list?.find(x=>x.a===state.club||x.b===state.club);
+    if(m){const opp=m.a===state.club?m.b:m.a;ev.push({date,ph,label:`${phaseName(ph)} 플레이오프 ${PO_NAMES[s]}`,opp,bo:5,status:m.winner?"done":(ph===cur?"next":"upcoming"),win:m.winner?m.winner===state.club:null,score:m.winner?m.score:"",others:(list||[]).filter(x=>x!==m).map(x=>[x.a,x.b])});continue}
+    const knocked=po&&(po.history||[]).some((h,hs)=>(h||[]).some((x,xi)=>x.loser===state.club&&(hs!==1&&!(hs===2&&xi===0))));
+    const over=po?.champion||knocked||(po&&s<=po.stage)||(ph<cur)||cur>=4;
+    if(!over)ev.push({date,ph,label:`${phaseName(ph)} 플레이오프 ${PO_NAMES[s]}`,opp:null,bo:5,status:"tbd",note:po?"대진 확정 전 · 진출 시 경기":"정규시즌 6위 안 진출 시"});
+   }
+  }
+  for(const ph of [1,3]){
+   const done=res.filter(r=>r&&r.phase===ph);
+   done.forEach((r,i)=>ev.push({date:dt(INTL[ph],2*i),ph,label:r.label||phaseName(ph),opp:r.opponent,bo:r.bo||1,status:"done",win:!!r.win,score:r.score||""}));
+   if(cur===ph&&next?.opponent)ev.push({date:dt(INTL[ph],2*done.length),ph,label:next.label||phaseName(ph),opp:next.opponent,bo:next.bo||1,status:"next"});
+   else if(cur<ph&&!done.length&&!(ph===1&&sq.msi===false)&&!(ph===3&&sq.worlds===false))ev.push({date:dt(INTL[ph],0),ph,label:`${phaseName(ph)} 개막`,opp:null,bo:1,status:"tbd",note:ph===1?"스프링 플레이오프 2위 안 진출 시":"서머 성적으로 월즈 진출 시"});
+  }
+  if(next&&(cur===0||cur===2)){const n=ev.find(e=>e.status==="next"&&e.ph===cur);if(n&&next.opponent&&n.opp!==next.opponent&&next.playoff){n.opp=next.opponent}}
+  return ev.sort((a,b)=>a.date-b.date);
+ }
+ window.holScheduleEvents=holScheduleEvents;
+ function chip(e){
+  const cls=e.status==="done"?(e.win?"win":"loss"):e.status;
+  const tail=e.status==="done"?(e.win?"승":"패"):e.status==="next"?"NEXT":"";
+  return `<span class="hol-cal-chip ${cls}">${e.opp?`<b>${esc(short(e.opp))}</b>`:`<b>${esc(e.ph===1||e.ph===3?phaseName(e.ph):"PO")}</b>`}${tail?`<i>${tail}</i>`:""}</span>`;
+ }
+ function row(e){
+  const d=e.date,res=e.status==="done"?`<span class="hol-sched-res ${e.win?"win":"loss"}">${e.win?"WIN":"LOSS"}${e.score?` · ${esc(e.score)}`:""}</span>`:e.status==="next"?'<span class="hol-sched-res next">다음 경기</span>':e.status==="tbd"?'<span class="hol-sched-res tbd">미정</span>':'<span class="hol-sched-res up">예정</span>';
+  const vs=e.opp?`<span class="hol-sched-vs">${typeof teamBadgeMarkup==="function"?teamBadgeMarkup(e.opp):""}<b>vs ${esc(e.opp)}</b></span>`:`<span class="hol-sched-vs"><b>${esc(e.note||"대진 미정")}</b></span>`;
+  return `<div class="hol-sched-row ${e.status}" data-sched-day="${k(d)}"><span class="hol-sched-date"><b>${d.getMonth()+1}.${d.getDate()}</b><small>${WD[d.getDay()]}</small></span><span class="hol-sched-main"><small>${esc(e.label)} · BO${e.bo}</small>${vs}</span>${res}</div>`;
+ }
+ function render(body){
+  const ev=holScheduleEvents(),by={};ev.forEach(e=>(by[k(e.date)]=by[k(e.date)]||[]).push(e));
+  const focus=ev.find(e=>e.status==="next")||ev.filter(e=>e.status==="done").pop()||ev[0];
+  let v=window.holSchedView;if(!v||v.season!==Y()){const d=focus?focus.date:new Date(Y(),0,1);v=window.holSchedView={season:Y(),m:d.getMonth()};window.holSchedSel=focus?k(focus.date):null}
+  const first=new Date(Y(),v.m,1),days=new Date(Y(),v.m+1,0).getDate(),lead=first.getDay();
+  let cells="";for(let i=0;i<lead;i++)cells+='<div class="hol-cal-cell empty"></div>';
+  for(let d=1;d<=days;d++){const key=`${Y()}-${v.m+1}-${d}`,list=by[key]||[],wd=(lead+d-1)%7;cells+=`<button type="button" class="hol-cal-cell${list.length?" has":""}${list.some(e=>e.status==="next")?" is-next":""}${window.holSchedSel===key?" sel":""}${wd===0?" sun":wd===6?" sat":""}" data-sched-day="${key}"${list.length?"":" disabled"}><span class="hol-cal-num">${d}</span>${list.map(chip).join("")}</button>`}
+  const tail=(7-(lead+days)%7)%7;for(let i=0;i<tail;i++)cells+='<div class="hol-cal-cell empty"></div>';
+  const monthEv=ev.filter(e=>e.date.getMonth()===v.m);
+  const sel=window.holSchedSel&&by[window.holSchedSel];
+  const detail=sel?sel.map(e=>`${row(e)}${e.others&&e.others.length?`<div class="hol-sched-others"><small>같은 날 리그 경기</small>${e.others.map(([a,b])=>`<span>${esc(a)} <i>vs</i> ${esc(b)}</span>`).join("")}</div>`:""}`).join(""):'<p class="hol-sched-empty">경기가 있는 날짜를 누르면 상세 일정이 보입니다.</p>';
+  const done=ev.filter(e=>e.status==="done"),w=done.filter(e=>e.win).length;
+  const jumps=[[0,"스프링"],[2,"스프링 PO"],[4,"MSI"],[5,"서머"],[7,"서머 PO"],[9,"월즈"]];
+  body.innerHTML=`<div class="hol-sched">
+   <div class="hol-sched-top"><div><span class="hol-sched-kicker">${Y()} SEASON SCHEDULE</span><h3>${esc(state.club)} 시즌 일정</h3></div><div class="hol-sched-summary"><span><small>진행</small><b>${done.length}경기</b></span><span><small>전적</small><b>${w}승 ${done.length-w}패</b></span></div></div>
+   <div class="hol-sched-jumps">${jumps.map(([m,n])=>`<button type="button" data-sched-month="${m}" class="${v.m===m?"active":""}">${n}</button>`).join("")}</div>
+   <div class="hol-sched-grid">
+    <section class="hol-cal">
+     <div class="hol-cal-head"><button type="button" data-sched-nav="-1" aria-label="이전 달" ${v.m<=0?"disabled":""}>‹</button><b>${Y()}년 ${v.m+1}월</b><button type="button" data-sched-nav="1" aria-label="다음 달" ${v.m>=11?"disabled":""}>›</button></div>
+     <div class="hol-cal-week">${WD.map((x,i)=>`<span class="${i===0?"sun":i===6?"sat":""}">${x}</span>`).join("")}</div>
+     <div class="hol-cal-days">${cells}</div>
+     <div class="hol-cal-legend"><span class="win">승</span><span class="loss">패</span><span class="next">다음 경기</span><span class="upcoming">예정</span><span class="tbd">진출 시</span></div>
+    </section>
+    <aside class="hol-sched-side">
+     <div class="hol-sched-box"><h4>선택한 날</h4>${detail}</div>
+     <div class="hol-sched-box"><h4>${v.m+1}월 일정 <small>${monthEv.length}건</small></h4>${monthEv.length?monthEv.map(row).join(""):'<p class="hol-sched-empty">이번 달에는 경기가 없습니다.</p>'}</div>
+    </aside>
+   </div>
+   <p class="tiny">날짜는 게임 내 시즌 캘린더 기준입니다. 정규시즌 대진은 시즌·스플릿마다 섞여 정해지고, 플레이오프·국제대회는 진출이 확정되면 상대가 표시됩니다.</p>
+  </div>`;
+  body.querySelectorAll("[data-sched-nav]").forEach(b=>b.onclick=()=>{v.m=Math.max(0,Math.min(11,v.m+Number(b.dataset.schedNav)));render(body)});
+  body.querySelectorAll("[data-sched-month]").forEach(b=>b.onclick=()=>{v.m=Number(b.dataset.schedMonth);render(body)});
+  body.querySelectorAll("[data-sched-day]").forEach(b=>b.onclick=()=>{const key=b.dataset.schedDay,[,mm]=key.split("-").map(Number);window.holSchedSel=key;if(mm-1!==v.m)v.m=mm-1;render(body);const side=body.querySelector(".hol-sched-side");if(side&&window.innerWidth<900&&b.classList.contains("hol-cal-cell"))side.scrollIntoView({behavior:"smooth",block:"start"})});
+ }
+ const baseOpenDock=openDock;
+ openDock=function(tab){
+  if(tab!=="schedule")return baseOpenDock.apply(this,arguments);
+  if(!state)return;applyTeamTheme();
+  const overlay=$("dockOverlay"),body=$("dockBody");$("dockTitle").textContent="일정";
+  window.holSchedView=null;
+  try{render(body)}catch(e){console.error("일정 표시 오류",e);body.innerHTML='<p class="hol-sched-empty">일정을 불러오지 못했습니다.</p>'}
+  overlay.classList.remove("hidden");
+ };
+})();
