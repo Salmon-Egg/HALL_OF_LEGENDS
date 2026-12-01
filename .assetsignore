@@ -3,6 +3,9 @@
 !index.html
 !sw.js
 !career-systems.js
+!game.js
+!game-base.css
+!game.css
 !match-live.js
 !match-live.css
 !rift-map.js

@@ -1,0 +1,614 @@
+/* ==== hol-v5-16-complete ==== */
+/* Light FM shell: the desktop and landscape navigation stays within the game's light palette. */
+@media(min-width:1200px){body.has-side-nav .dock{background:#F7F8FA!important;border-right:1px solid #DDE1E7!important;box-shadow:2px 0 14px rgba(25,35,50,.05)}body.has-side-nav .dock-brand{color:#20242B!important}body.has-side-nav .dock-brand small{color:#747C88!important}body.has-side-nav .dock button{color:#424B57!important;background:transparent!important}body.has-side-nav .dock button.active{background:#F8EDEF!important;color:#A71B2A!important;border-left:3px solid #C30010!important}}
+@media(orientation:landscape) and (max-height:600px) and (min-width:500px){.dock{background:#F7F8FA!important;border-right:1px solid #DDE1E7!important}.dock button,.dock button.active{background:#EEF1F5!important;color:#424B57!important}.dock button.active{background:#F8EDEF!important;color:#A71B2A!important;border-color:#E2C3C8!important}}
+/* Start screen: one uninterrupted hero, followed by clear, game-like preview panels. */
+@media(min-width:760px){#landing{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(340px,.78fr)!important;grid-template-areas:"intro intro" "showcase cta"!important;gap:14px!important;align-items:stretch!important}#landing>.landing-hero{grid-area:intro!important;min-height:250px!important;padding:34px 42px 26px!important}#landing>.landing-hero h1{font-size:clamp(54px,7vw,86px)!important;margin:18px 0!important}#landing>.showcase{grid-area:showcase!important;display:block!important;padding:22px!important}#landing>.landing-cta{grid-area:cta!important;align-self:stretch!important}}
+#landing .showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+#landing .showcase-card{min-width:0;min-height:225px;padding:16px!important}
+#landing .showcase-card strong{display:block;min-height:48px;font-size:clamp(16px,2vw,23px)!important;line-height:1.2!important}
+.demo-lineup,.demo-season{display:grid;gap:5px;margin:12px 0;color:#626B78;font-size:11px}
+.demo-lineup span,.demo-season span{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;border:1px solid #E0E4E9;border-radius:8px;background:#F8F9FB}
+.demo-lineup b,.demo-season b{color:#28364A}
+.demo-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin:13px 0;padding:14px 8px;border:1px solid #D9DEE6;border-radius:12px;background:#F7F8FA;text-align:center;color:#27364C;font-weight:800}
+.demo-score b{font-size:24px;color:#B51F30}.demo-match-note{padding:8px;border-left:3px solid #C6A353;background:#F7F3E8;color:#495360;font-size:10px;line-height:1.4;margin-bottom:9px}
+#landing .showcase-card small{display:block;color:#68717E;font-size:11px;line-height:1.45}
+@media(max-width:759px){#landing{display:flex!important;flex-direction:column;gap:10px!important}#landing>.landing-hero{min-height:0!important;padding:24px 20px!important}#landing>.landing-hero h1{font-size:clamp(46px,15vw,72px)!important}#landing .showcase-grid{grid-template-columns:1fr!important}#landing .showcase-card{min-height:0!important}#landing .showcase-card strong{min-height:0}}
+@media(orientation:landscape) and (max-height:600px) and (min-width:500px){#landing{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)!important;grid-template-areas:"intro intro" "showcase cta"!important;gap:6px!important}#landing>.landing-hero{min-height:0!important;padding:8px 14px!important}#landing>.landing-hero h1{font-size:30px!important;margin:4px 0!important}#landing>.landing-hero .hero-mark,#landing>.landing-hero .hero-bottom{display:none!important}#landing>.showcase,#landing>.landing-cta{padding:8px!important}#landing .showcase-head{margin:0!important}#landing .showcase-title{font-size:13px!important}#landing .showcase-copy{font-size:9px!important;margin:2px 0!important}#landing .showcase-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}#landing .showcase-card{min-height:94px!important;padding:5px!important}#landing .showcase-card strong{font-size:11px!important;min-height:25px!important}#landing .demo-lineup,#landing .demo-season{gap:2px;margin:3px 0;font-size:8px}#landing .demo-lineup span,#landing .demo-season span{padding:2px 4px}#landing .demo-score{margin:4px 0;padding:4px;font-size:8px}#landing .demo-score b{font-size:15px}#landing .demo-match-note{display:none}#landing .showcase-card small{font-size:8px!important}#landing .landing-cta .landing-actions{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* Roulette: stable control columns, clean focus edge and readable reel labels. */
+.roulette-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;align-items:stretch;margin-top:8px}
+.roulette-actions>#spinBtn,.roulette-actions>#revealAction{grid-column:1;grid-row:1;width:100%;min-width:0;margin:0!important}
+.roulette-actions>#revealAction:not(.hidden){grid-column:2}
+.roulette-actions>#revealAction button{width:100%;min-height:52px;white-space:normal;line-height:1.2}
+#recruit .ro-col{min-width:0;overflow:hidden;border-color:#D8DDE5!important;background:linear-gradient(145deg,#fff,#F4F5F7)!important}
+#recruit .ro-col small{color:#657184!important}.ro-col b,.ro-col .ro-year{color:#273142!important;text-shadow:none!important}
+#recruit .ro-col.spinning{opacity:.92;filter:none!important;box-shadow:none!important;outline:0!important;border-color:#D8DDE5!important;animation:holReelPulse .5s ease-in-out infinite alternate}
+#recruit .ro-col.spinning::before,#recruit .ro-col.spinning::after{content:none!important;display:none!important}
+@keyframes holReelPulse{to{background:#FBF7EC!important;border-color:#C8A85B!important}}
+#recruit .roulette-team{color:#536176!important;font-weight:650}
+/* Off-season lives inside Home. The normal roadmap slot becomes a large five-lane squad board. */
+#dashboard.stove-mode{grid-template-areas:"identity identity" "schedule schedule" "next next"!important;align-items:stretch!important}
+#dashboard.stove-mode>.dashboard-schedule-panel{grid-area:schedule!important}
+#dashboard.stove-mode>.dashboard-next-match-panel{grid-area:next!important}
+#dashboard.stove-mode>.dashboard-standings-panel,#dashboard.stove-mode>.match-overview-panel,#dashboard.stove-mode>.dashboard-data-panel,#dashboard.stove-mode>.dashboard-performance-panel,#dashboard.stove-mode>.dashboard-records-panel{display:none!important}
+.stove-dashboard-lineup{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}
+.stove-dashboard-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.stove-dashboard-slot{min-width:0;display:grid;justify-items:center;gap:6px;padding:12px 8px;border:1px solid #D9DEE6;border-top:3px solid #C7A552;border-radius:14px;background:linear-gradient(160deg,#fff,#F5F6F8);text-align:center}
+.stove-dashboard-slot .stove-face{width:clamp(50px,6vw,76px);height:clamp(50px,6vw,76px);overflow:hidden;border:2px solid #fff;border-radius:50%;background:#E5E8EC;box-shadow:0 2px 8px #18243a22}
+.stove-dashboard-slot .stove-face img,.stove-market-face img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 22%;border-radius:inherit}
+.stove-dashboard-slot .stove-role{color:#77808D;font-size:11px;font-weight:800;letter-spacing:1px}
+.stove-dashboard-slot .stove-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#273142;font-size:clamp(13px,1.4vw,17px);font-weight:800}
+.stove-dashboard-slot .team-crest{width:30px;height:30px;flex-basis:30px}
+.stove-dashboard-slot .stove-ovr{color:#A67D2E;font-size:12px;font-weight:800}
+.stove-dashboard-slot.empty{border-style:dashed;border-top-color:#D9DEE6;color:#87909C}
+.stove-home-mount{margin-top:12px}
+#stoveHomeMount>.panel{margin:0!important;padding:clamp(12px,1.5vw,22px)!important;background:#fff!important;border:1px solid #D9DEE6!important;color:#252A32!important;box-shadow:0 8px 24px rgba(25,35,50,.06)!important}
+#stoveHomeMount .hol-market-shell{grid-template-columns:minmax(0,1.65fr) minmax(230px,.7fr)!important;gap:12px!important}
+#stoveHomeMount .hol-market-panel{background:#fff!important;color:#252A32!important;border-color:#D9DEE6!important}
+#stoveHomeMount .hol-market-player{display:flex;flex-direction:row;align-items:center;gap:9px;min-width:0}
+.stove-market-visual{display:flex;align-items:center;gap:6px;flex:none}
+.stove-market-face{width:42px;height:42px;overflow:hidden;border-radius:50%;background:#E7E9EC;box-shadow:0 1px 5px #17243a22}
+.stove-market-visual .team-crest{width:30px;height:30px;flex-basis:30px}
+#stoveHomeMount .hol-market-card{align-items:center;min-height:76px;background:#fff!important;border-color:#E1E4E9!important}
+#stoveHomeMount .hol-market-player b{color:#273142}
+#stoveHomeMount .hol-market-player small{color:#697484}
+#stoveHomeMount .stove-roster{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+#stoveHomeMount .stove-player{display:grid;justify-items:center;gap:7px;min-width:0;min-height:142px!important;padding:10px 6px!important;text-align:center;background:#F8F9FB!important;color:#273142!important}
+#stoveHomeMount .stove-player .stove-face{width:56px;height:56px;overflow:hidden;border-radius:50%;background:#E7E9EC}
+#stoveHomeMount .stove-player .stove-face img{width:100%;height:100%;object-fit:cover;object-position:center 22%;border-radius:50%}
+#stoveHomeMount .stove-player .team-crest{width:28px;height:28px;flex-basis:28px}
+#stoveHomeMount .stove-player>span{min-width:0}
+#stoveHomeMount .stove-player small{font-size:11px;color:#707A88!important}
+#stoveHomeMount .hol-market-head b,#stoveHomeMount .hol-tier-group summary b{color:#252A32}
+#stoveHomeMount .hol-market-search input,#stoveHomeMount select{background:#fff!important;color:#273142!important;border-color:#D8DEE6!important}
+#stoveHomeMount #finishStove{margin-top:12px!important}
+#stoveHomeMount #cancelStove{display:none!important}
+#stoveHomeMount .stove-contracts{display:grid;gap:7px}
+#stoveHomeMount .contract-row{background:#F7F8FA!important;color:#273142!important;border-color:#D8DEE6!important}
+@media(max-width:759px){.stove-dashboard-lineup{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.stove-dashboard-slot{padding:8px 3px;gap:4px;border-radius:10px}.stove-dashboard-slot .stove-face{width:clamp(38px,12vw,56px);height:clamp(38px,12vw,56px)}.stove-dashboard-slot .team-crest{width:24px;height:24px;flex-basis:24px}.stove-dashboard-slot .stove-name{font-size:12px}.stove-dashboard-slot .stove-role{font-size:9px}.stove-dashboard-slot .stove-ovr{font-size:10px}#stoveHomeMount .hol-market-shell{grid-template-columns:minmax(0,1fr)!important}#stoveHomeMount .stove-roster{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}#stoveHomeMount .stove-player{min-height:112px!important;padding:7px 2px!important}#stoveHomeMount .stove-player .stove-face{width:40px;height:40px}#stoveHomeMount .stove-player .stove-player-visual{gap:3px}#stoveHomeMount .stove-player .team-crest{width:22px;height:22px;flex-basis:22px}#stoveHomeMount .stove-player small{font-size:10px}}
+@media(orientation:landscape) and (max-height:600px) and (min-width:500px){#dashboard.stove-mode{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"identity" "schedule" "next"!important;gap:5px!important}#dashboard.stove-mode>.dashboard-schedule-panel{padding:7px!important}#dashboard.stove-mode .stove-dashboard-lineup{gap:5px;margin-top:6px}#dashboard.stove-mode .stove-dashboard-slot{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;justify-items:start;padding:5px;gap:3px 6px}#dashboard.stove-mode .stove-dashboard-slot .stove-face{grid-row:1/3;width:34px;height:34px}#dashboard.stove-mode .stove-dashboard-slot .team-crest{grid-row:1/3;width:21px;height:21px;align-self:center}#dashboard.stove-mode .stove-dashboard-slot .stove-name{font-size:11px}#dashboard.stove-mode .stove-dashboard-slot .stove-role,#dashboard.stove-mode .stove-dashboard-slot .stove-ovr{font-size:9px}#dashboard.stove-mode .dashboard-next-match-panel{padding:7px!important}#stoveHomeMount .hol-market-shell{grid-template-columns:minmax(0,1fr)!important}#stoveHomeMount .hol-market-panel:nth-child(2){display:none!important}#stoveHomeMount .hol-market-card{min-height:54px}#stoveHomeMount .hol-tier-list{max-height:34vh;overflow:auto}#stoveHomeMount .stove-roster{gap:4px;margin:5px 0}#stoveHomeMount .stove-player{min-height:72px!important;grid-template-columns:auto auto minmax(0,1fr)!important;justify-items:start;align-items:center;text-align:left;padding:4px!important}#stoveHomeMount .stove-player .stove-face{width:30px;height:30px}#stoveHomeMount .stove-player>span{grid-column:1/-1;text-align:center}#stoveHomeMount .stove-player>strong{display:none}}
+@media(max-width:430px){.roulette-actions{gap:6px}.roulette-actions>#spinBtn,.roulette-actions>#revealAction button{min-height:48px!important;padding:9px 6px!important;font-size:13px!important}}
+/* Keep inactive screens hidden even when responsive layouts set section display with !important. */
+main.wrap>section[id].hidden{display:none!important}
+
+/* ==== hol-v5-16-layout-fix ==== */
+.setup-league-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:9px}
+.setup-league-heading label{margin:0!important}
+.setup-league-heading button{width:auto!important;min-width:168px;min-height:44px;flex:none;white-space:nowrap}
+@media(min-width:900px){#setup .setup-panel{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)!important;gap:0 18px!important}#setup .setup-panel>.step-head{grid-column:1/-1;grid-row:1}#setup .setup-panel>.field.setup-name-field{grid-column:1;grid-row:2}#setup .setup-panel>.field.setup-logo-field{grid-column:2;grid-row:2/span 2}#setup .setup-panel>.field.setup-league-field{grid-column:1;grid-row:3}#setup .setup-panel>.field.setup-color-field{grid-column:1/-1;grid-row:4}#setup .setup-panel>.row{grid-column:1/-1;grid-row:5}}
+@media(max-width:899px){.setup-league-heading{align-items:flex-start;flex-direction:column;gap:7px}.setup-league-heading button{width:100%!important}}
+
+/* ==== hol-v5-17-home-stove-archive ==== */
+/* 기존 FM 홈의 정보 순서를 유지하고 넓은 화면에서 카드 높이만 정리 */
+@media(min-width:1200px){
+ body.fm-home #dashboard{display:grid!important;grid-template-columns:minmax(260px,.9fr) minmax(260px,.9fr) minmax(0,1.8fr)!important;grid-template-rows:minmax(142px,18vh) minmax(215px,27vh) minmax(310px,1fr)!important;grid-template-areas:"identity identity identity" "schedule schedule schedule" "next standings matches"!important;gap:8px!important;align-items:stretch!important;min-height:calc(100dvh - 24px)}
+ body.fm-home #dashboard>.dashboard-identity{grid-area:identity!important;min-height:0!important;padding:14px 20px!important;justify-content:center!important}
+ body.fm-home #dashboard>.dashboard-schedule-panel{grid-area:schedule!important;min-width:0!important;padding:12px 16px!important}
+ body.fm-home #dashboard>.dashboard-next-match-panel{grid-area:next!important;min-width:0!important;padding:12px!important}
+ body.fm-home #dashboard>.dashboard-standings-panel{grid-area:standings!important;min-width:0!important;padding:12px!important}
+ body.fm-home #dashboard>.match-overview-panel{grid-area:matches!important;min-width:0!important;padding:10px!important}
+ body.fm-home #dashboard>.dashboard-data-panel,body.fm-home #dashboard>.dashboard-performance-panel,body.fm-home #dashboard>.dashboard-records-panel{display:none!important}
+ body.fm-home #dashboard .stage-list{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px!important;margin:8px 0!important}
+ body.fm-home #dashboard .stage{min-height:46px!important;padding:7px 5px!important}
+ body.fm-home #dashboard .roadmap-current{margin:8px 0!important;padding:10px 12px!important}
+ body.fm-home #dashboard #phaseDesc{margin:7px 0 0!important;line-height:1.35!important}
+ body.fm-home #dashboard .home-standings-row:nth-child(n+9){display:none!important}
+ body.fm-home #dashboard .match-overview-grid{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)!important;gap:7px!important}
+ body.fm-home #dashboard .recent-match-card,body.fm-home #dashboard .upcoming-match-card{min-height:64px!important;padding:7px!important}
+}
+/* Stove uses the same full-width roadmap slot for the five-lane recruitment board. */
+body.fm-home #dashboard.stove-mode{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;grid-template-areas:"identity" "schedule" "next"!important;gap:8px!important;align-items:stretch!important;min-height:0!important}
+body.fm-home #dashboard.stove-mode>.dashboard-identity{grid-area:identity!important;min-height:112px!important;padding:14px 20px!important}
+body.fm-home #dashboard.stove-mode>.dashboard-schedule-panel{grid-area:schedule!important;min-width:0!important;padding:14px!important}
+body.fm-home #dashboard.stove-mode>.dashboard-next-match-panel{grid-area:next!important;min-width:0!important;padding:14px!important}
+body.fm-home #dashboard.stove-mode .stove-dashboard-lineup{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:10px!important;margin-top:8px!important}
+body.fm-home #dashboard.stove-mode .stove-dashboard-slot{min-height:138px!important;padding:12px 8px!important}
+body.fm-home #dashboard.stove-mode .stove-dashboard-title{margin:0 0 2px!important}
+body.fm-home #dashboard.stove-mode #stoveHomeMount .hol-market-shell{grid-template-columns:minmax(0,1.5fr) minmax(250px,.7fr)!important}
+body.fm-home #dashboard.stove-mode #stoveHomeMount .stove-roster{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+@media(max-width:759px){body.fm-home #dashboard.stove-mode{grid-template-columns:minmax(0,1fr)!important}body.fm-home #dashboard.stove-mode .stove-dashboard-lineup{gap:4px!important}body.fm-home #dashboard.stove-mode .stove-dashboard-slot{min-height:112px!important;padding:8px 3px!important}body.fm-home #dashboard.stove-mode #stoveHomeMount .hol-market-shell{grid-template-columns:minmax(0,1fr)!important}}
+/* Archive selection matches the in-game circular portraits instead of a square photo tile. */
+.archive-player .league-player-face.archive-player-face{display:grid!important;width:clamp(72px,7vw,96px)!important;height:clamp(72px,7vw,96px)!important;min-height:0!important;min-width:0!important;aspect-ratio:1!important;margin:7px auto 9px!important;border:3px solid #fff!important;border-radius:50%!important;background:transparent!important;box-shadow:0 2px 9px rgba(25,35,50,.14)!important}
+.archive-player .league-player-face.archive-player-face img{width:100%!important;height:100%!important;object-fit:cover!important;object-position:var(--archive-photo-position,center 22%)!important;border-radius:50%!important}
+
+/* ==== hol-v518-home-report-stove ==== */
+/* Keep the original home sections together and use the open match panel for season context. */
+@media(min-width:1200px){
+ body.fm-home #dashboard{grid-template-columns:minmax(235px,.78fr) minmax(270px,.9fr) minmax(0,1.72fr)!important;grid-template-rows:minmax(118px,15vh) minmax(176px,22vh) minmax(350px,1fr)!important;grid-template-areas:"identity identity identity" "schedule schedule schedule" "next standings matches"!important;gap:8px!important;min-height:calc(100dvh - 24px)!important}
+ body.fm-home #dashboard>.dashboard-identity{grid-area:identity!important}
+ body.fm-home #dashboard>.dashboard-schedule-panel{grid-area:schedule!important}
+ body.fm-home #dashboard>.dashboard-next-match-panel{grid-area:next!important}
+ body.fm-home #dashboard>.dashboard-standings-panel{grid-area:standings!important}
+ body.fm-home #dashboard>.match-overview-panel{grid-area:matches!important;display:flex!important;flex-direction:column!important;gap:8px!important}
+ body.fm-home #dashboard>.dashboard-data-panel{display:none!important}
+ body.fm-home #dashboard .match-overview-grid{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)!important;flex:0 0 auto!important}
+ body.fm-home #dashboard .dashboard-overview-lower{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;flex:1 1 auto!important;min-height:0!important}
+ body.fm-home #dashboard .dashboard-overview-lower>.panel{margin:0!important;min-width:0!important;padding:10px!important}
+}
+body.fm-home #dashboard .dashboard-overview-lower{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+body.fm-home #dashboard .dashboard-overview-lower>.panel{margin:0;min-width:0}
+body.fm-home #dashboard .dashboard-overview-lower .stat-grid{margin-top:7px;gap:5px}
+body.fm-home #dashboard .dashboard-overview-lower .stat{padding:7px}
+body.fm-home #dashboard .dashboard-overview-lower .stat b{font-size:16px}
+body.fm-home #dashboard .dashboard-overview-lower .home-record-row{display:flex;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid #e1e4e8;font-size:12px}
+body.fm-home #dashboard.stove-mode #stoveDashboardLineup{display:block!important;margin:0!important;padding:12px 14px;border:1px solid #e0e3e8;border-left:4px solid #c6a44e;border-radius:14px;background:#faf9f6;color:#29313c}
+body.fm-home #dashboard.stove-mode .stove-dashboard-title{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0!important}
+body.fm-home #dashboard.stove-mode .stove-dashboard-title b{font-size:16px}
+body.fm-home #dashboard.stove-mode .stove-status-note{margin:5px 0 0;color:#6b7280;font-size:13px}
+body.fm-home #dashboard.stove-mode #stoveHomeMount .hol-market-shell{grid-template-columns:minmax(0,1.5fr) minmax(250px,.7fr)!important}
+body.fm-home #dashboard.stove-mode #stoveHomeMount .hol-tier-group:not([open]) .hol-tier-list{display:none}
+body.fm-home .dock{background:#f4f5f6!important;border:0!important;box-shadow:none!important}
+body.fm-home .dock-inner{background:#fff!important;border:1px solid #d9dde2!important;box-shadow:0 8px 25px #18233412!important}
+body.fm-home .dock button{background:#fff!important;border:1px solid #d9dde2!important;color:#515966!important}
+body.fm-home .dock button.active{background:#f8edef!important;border-color:#c33340!important;color:#9c2530!important}
+body.has-side-nav .dock{background:#f4f5f6!important}
+body.has-side-nav .dock-inner{background:#fff!important;border-color:#d9dde2!important}
+body.has-side-nav .dock button{background:#fff!important;border-color:#d9dde2!important;color:#515966!important}
+body.has-side-nav .dock button.active{background:#f8edef!important;border-color:#c33340!important;color:#9c2530!important}
+.report-season-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.report-season-stat{padding:12px;border:1px solid #dfe3e8;border-radius:13px;background:#f7f8fa}
+.report-season-stat b{display:block;font-size:22px;color:#252a32}.report-season-stat span{font-size:12px;color:#707987}
+.report-hero-trophies{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.report-hero-trophy{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid #dfc982;border-radius:12px;background:#fbf7e9;font-weight:750;color:#635124}
+.report-hero-trophy img{width:34px;height:42px;object-fit:contain}
+.season-report>.report-trophy-strip{display:none!important}
+.report-major-results{margin-top:14px;padding:14px;border:1px solid #dce1e7;border-radius:16px;background:#fff;color:#252a32}
+.report-major-results h3{margin:0 0 10px}.report-tournament{padding:10px 0;border-top:1px solid #e3e6ea}
+.report-tournament-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px}.report-tournament-head img{width:28px;height:36px;object-fit:contain}
+.report-tournament-head strong{font-size:15px}.report-tournament-head span{margin-left:auto;font-weight:750;color:#9b762d}
+.report-tournament .record-row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px}
+.report-tournament .record-row.me{font-weight:800;color:#9f2430}
+@media(max-width:759px){body.fm-home #dashboard .dashboard-overview-lower{grid-template-columns:1fr}.report-season-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.report-season-stat{padding:9px}.report-season-stat b{font-size:19px}}
+
+/* ==== hol-v5-19-layout-flow ==== */
+/* V5.19: retain the game's light red/gold language while giving every screen enough room. */
+#chooseExistingTeam{display:none!important}
+.career-type-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:clamp(18px,3vw,34px)}
+.career-type-card{display:flex;align-items:center;gap:18px;min-height:130px;padding:22px;border:1px solid #d8dde4;border-radius:20px;background:#fff;color:#252831;text-align:left;box-shadow:0 8px 24px rgba(28,36,48,.06)}
+.career-type-card:hover{border-color:#c9a64f;transform:translateY(-1px)}.career-type-card>span:nth-child(2){display:grid;gap:8px;flex:1}.career-type-card strong{font-size:clamp(18px,2vw,24px)}.career-type-card small{color:#717986;font-size:14px;line-height:1.55}.career-type-card> b{font-size:24px;color:#b32634}.career-type-icon{display:grid;place-items:center;width:56px;height:56px;flex:none;border-radius:16px;background:#f7f1e3;color:#a78331;font-size:28px}.career-type-back{grid-column:1/-1;justify-self:start}
+.setup-panel .setup-league-heading{align-items:flex-start}.setup-panel #createClub{min-width:min(280px,100%)}
+@media(min-width:900px){.archive-panel{display:grid;grid-template-columns:minmax(270px,.7fr) minmax(0,1.5fr);gap:12px 22px;align-items:start}.archive-panel>.field:nth-child(1),.archive-panel>.field:nth-child(2){grid-column:1}.archive-panel>.field:nth-child(3){grid-column:2;grid-row:1/3}.archive-panel>.field:nth-child(4),.archive-panel>.row{grid-column:1/-1}.archive-panel>.field:nth-child(1) select{width:100%;height:58px;font-size:20px}.archive-team-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important}.archive-team-card{min-height:82px!important;padding:14px!important}}
+@media(max-width:700px){.career-type-panel{grid-template-columns:1fr}.career-type-card{min-height:104px;padding:16px}.career-type-back{grid-column:auto}}
+@media(min-width:1200px){body.fm-home #dashboard{grid-template-rows:minmax(148px,auto) minmax(280px,auto) minmax(360px,auto)!important;align-items:stretch!important;overflow:visible!important}body.fm-home #dashboard>.dashboard-identity{min-height:148px!important;height:auto!important;max-height:none!important;padding:28px 32px!important;overflow:visible!important}body.fm-home #dashboard>.dashboard-schedule-panel{min-height:280px!important;height:auto!important;max-height:none!important;padding:20px!important;overflow:visible!important}body.fm-home #dashboard .roadmap-description,body.fm-home #dashboard .phase-description{display:block!important;overflow:visible!important}body.fm-home #dashboard .phase-title,body.fm-home #dashboard #phaseTitle{white-space:normal!important;overflow:visible!important}body.fm-home #dashboard .phase-progress,body.fm-home #dashboard #phaseProgress{position:static!important;flex:none!important}body.fm-home #dashboard .dashboard-next-match-panel,body.fm-home #dashboard .dashboard-standings-panel,body.fm-home #dashboard .match-overview-panel{min-width:0!important;height:auto!important;max-height:none!important;overflow:visible!important}body.fm-home #dashboard .upcoming-match-card{min-width:0!important;overflow:hidden!important}body.fm-home #dashboard .upcoming-match-card strong,body.fm-home #dashboard .upcoming-match-card .team-name{overflow-wrap:anywhere!important;word-break:normal!important}}
+/* Stove content is a vertical full-width page; no nested grid area may squeeze it into a strip. */
+body.fm-home #dashboard.stove-mode{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important;width:100%!important;max-width:none!important;overflow:visible!important}
+body.fm-home #dashboard.stove-mode>.dashboard-identity,body.fm-home #dashboard.stove-mode>.dashboard-schedule-panel,body.fm-home #dashboard.stove-mode>.dashboard-next-match-panel,body.fm-home #dashboard.stove-mode>#stoveHomeMount{display:block!important;position:relative!important;grid-area:auto!important;inset:auto!important;width:100%!important;min-width:0!important;max-width:none!important;align-self:stretch!important;overflow:visible!important}
+body.fm-home #dashboard.stove-mode #stoveHomeMount .hol-market-shell{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(260px,.7fr)!important;width:100%!important;max-width:none!important}
+@media(max-width:759px){body.fm-home #dashboard.stove-mode #stoveHomeMount .hol-market-shell{grid-template-columns:minmax(0,1fr)!important}}
+/* Light sidebar is shared by home, report, and stove screens. */
+@media(min-width:1200px){html body.has-side-nav .dock{background:#fafaf9!important;border-right:1px solid #d9dde2!important;box-shadow:6px 0 24px rgba(31,41,55,.04)!important}html body.has-side-nav .dock-brand{color:#252831!important}html body.has-side-nav .dock-brand small{color:#737b87!important}html body.has-side-nav .dock-inner{background:#fff!important;border:1px solid #d9dde2!important;border-radius:18px!important;padding:7px!important;box-shadow:0 12px 30px rgba(31,41,55,.08)!important}html body.has-side-nav .dock button{background:#fff!important;border:1px solid #303238!important;border-radius:12px!important;color:#515965!important;font-weight:700!important}html body.has-side-nav .dock button.active{background:#f7edef!important;border-color:#303238!important;border-left:5px solid #c32837!important;color:#98212d!important;box-shadow:none!important}html body.has-side-nav .dock button:hover{background:#f6f7f8!important}}
+/* Mobile portrait: the bottom nav stays horizontal; floating actions use a translucent glass surface. */
+@media(max-width:759px) and (orientation:portrait){
+ body.has-bottom-nav .dock,body .dock{background:rgba(250,250,249,.78)!important;border-top:1px solid rgba(255,255,255,.82)!important;box-shadow:0 -8px 30px rgba(35,42,54,.10)!important;backdrop-filter:blur(24px) saturate(1.65)!important;-webkit-backdrop-filter:blur(24px) saturate(1.65)!important}
+ body .dock-inner{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;gap:6px!important;overflow-x:auto!important;overflow-y:hidden!important;background:rgba(255,255,255,.62)!important;border:1px solid rgba(255,255,255,.9)!important;border-radius:18px!important;padding:5px!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important}
+ body .dock button{flex:0 0 auto!important;width:auto!important;min-width:76px!important;min-height:48px!important;padding:9px 12px!important;border:1px solid #d9dde2!important;border-radius:13px!important;background:#fff!important;color:#505865!important;font-weight:750!important;box-shadow:0 2px 8px rgba(35,42,54,.05)!important}
+ body .dock button.active{background:#f8edef!important;border-color:#cfb45e!important;color:#9c2631!important;box-shadow:inset 0 -3px #c7a34c!important}
+ .quick-action-dock{transition:opacity .22s ease,transform .22s ease!important}
+ .quick-action-dock button,#recruit .panel button#spinBtn,#recruit .panel button#confirmPlayer,#recruit .panel button#enterSeason,#setup-panel button,#setup .setup-panel .row button,#teamSelect .archive-panel>.row button,#stoveHomeMount .stove-actions button{background:rgba(255,255,255,.68)!important;color:#252831!important;border:1px solid rgba(255,255,255,.9)!important;border-radius:17px!important;box-shadow:0 10px 30px rgba(31,41,55,.15),inset 0 1px rgba(255,255,255,.9)!important;backdrop-filter:blur(24px) saturate(1.7)!important;-webkit-backdrop-filter:blur(24px) saturate(1.7)!important}
+ .quick-action-dock button{width:100%!important;max-width:480px!important;min-height:58px!important;background:rgba(255,255,255,.74)!important;color:#252831!important;border-color:rgba(255,255,255,.95)!important}
+ body.hol-mobile-scrolling .quick-action-dock{opacity:0!important;transform:translateY(135%)!important;pointer-events:none!important}
+ #dashboard>.dashboard-identity{width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding:20px!important}
+ #dashboard .dashboard-identity .club-title{font-size:clamp(25px,7vw,34px)!important;line-height:1.08!important}
+ #dashboard .dashboard-identity .identity-main{min-width:0!important}
+ #stoveHomeMount,.stove-dashboard-lineup,.stove-roster{width:100%!important;min-width:0!important}
+ /* Remove nested market frames that created repeated vertical rails. */
+ #stoveHomeMount .hol-market-shell{display:block!important;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;overflow:visible!important}
+ #stoveHomeMount .hol-market-shell>.hol-market-panel{width:100%!important;max-width:none!important;margin:0 0 12px!important;border:0!important;border-top:1px solid #e1e5e9!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:14px 2px!important;overflow:visible!important}
+ #stoveHomeMount .hol-tier-list{border:0!important;border-radius:0!important;box-shadow:none!important}
+ #stoveHomeMount .hol-market-card{display:grid!important;grid-template-columns:52px minmax(0,1fr) auto!important;align-items:center!important;gap:10px!important;width:100%!important;min-width:0!important;padding:12px!important;border:1px solid #e0e4e9!important;border-radius:16px!important;background:#fff!important;margin:0 0 9px!important;overflow:hidden!important}
+ #stoveHomeMount .hol-market-card>button{grid-column:3!important;grid-row:1!important;width:auto!important;min-width:76px!important;max-width:100px!important;min-height:44px!important;padding:8px!important;white-space:normal!important;font-size:12px!important}
+ #stoveHomeMount .hol-market-card .stove-face,#stoveHomeMount .hol-market-card .hol-player-face{width:48px!important;height:48px!important;grid-column:1!important;grid-row:1!important}
+ #stoveHomeMount .hol-market-card .team-crest{grid-column:1!important;grid-row:2!important;width:38px!important;height:38px!important;margin-left:5px!important}
+ #stoveHomeMount .hol-market-card .player-info,#stoveHomeMount .hol-market-card .hol-player-info{grid-column:2!important;grid-row:1/3!important;min-width:0!important;overflow-wrap:anywhere!important;word-break:normal!important}
+ #stoveHomeMount .hol-market-card strong,#stoveHomeMount .hol-market-card b{word-break:keep-all!important;overflow-wrap:anywhere!important;line-height:1.28!important}
+ #stoveHomeMount .hol-market-card small{font-size:12px!important;line-height:1.35!important}
+}
+
+/* ==== inline-style ==== */
+.report-tournament-summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;padding:14px 16px;border-radius:14px;background:#f6f7f8;color:#282b32;font-weight:800}.report-tournament-summary::-webkit-details-marker{display:none}.report-tournament-summary:after{content:"＋";margin-left:auto;color:#a58133}.report-tournament[open]>.report-tournament-summary:after{content:"−"}.report-tournament:not([open])>.record-row{display:none}.report-player-stats{margin-left:auto;color:#727a87;white-space:nowrap;font-size:13px}.report-season-stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+@media(max-width:759px) and (orientation:portrait){#stoveHomeMount .hol-market-card{grid-template-columns:minmax(0,1fr) auto!important}#stoveHomeMount .hol-market-card .hol-market-player{grid-column:1!important;grid-row:1!important;min-width:0!important}#stoveHomeMount .hol-market-card .hol-market-player>b{display:block!important;font-size:15px!important;word-break:keep-all!important;overflow-wrap:anywhere!important}#stoveHomeMount .hol-market-card .hol-market-player>small{display:block!important;white-space:normal!important;word-break:keep-all!important;overflow-wrap:anywhere!important}#stoveHomeMount .hol-market-card>button{grid-column:2!important;grid-row:1!important;min-width:72px!important;max-width:92px!important}.quick-action-dock button,#revealAction button,#recruit .roulette-actions button,#recruit .recruit-roulette-panel button{background:rgba(255,255,255,.72)!important;color:#252831!important;border:1px solid rgba(255,255,255,.92)!important;backdrop-filter:blur(24px) saturate(1.7)!important;-webkit-backdrop-filter:blur(24px) saturate(1.7)!important}}
+@media(max-width:759px){.report-season-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}.report-player-stats{white-space:normal;text-align:right}.archive-team-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.archive-team-card{min-width:0!important}.quick-action-dock{z-index:30!important}body.hol-mobile-scrolling .quick-action-dock{visibility:hidden!important}.career-type-panel{padding:14px}.career-type-card{gap:12px}}
+
+/* ==== hol-v5-20-career-choice ==== */
+#careerType{min-height:calc(100dvh - 72px);display:flex;flex-direction:column;justify-content:center;gap:14px;padding-bottom:44px}
+#careerType>.hero{min-height:0!important;margin:0!important;padding:24px 30px!important;border-radius:22px!important;background:#fff!important;box-shadow:0 10px 28px rgba(31,41,55,.045)!important}
+#careerType>.hero .eyebrow{margin-bottom:6px!important;color:#a68134!important;font-size:11px!important;letter-spacing:2px!important}
+#careerType>.hero h1{margin:0!important;font-size:clamp(28px,3vw,40px)!important;line-height:1.12!important;letter-spacing:-1.3px!important}
+#careerType>.hero p{margin:8px 0 0!important;color:#707783!important;font-size:15px!important}
+#careerType>.career-type-panel{width:min(1220px,100%)!important;margin:0 auto!important;padding:20px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important;border:1px solid #d9dde3!important;border-radius:22px!important;background:#fff!important;box-shadow:0 10px 28px rgba(31,41,55,.045)!important}
+#careerType .career-type-card{position:relative;display:grid!important;grid-template-columns:62px minmax(0,1fr) 28px!important;align-items:center!important;gap:16px!important;min-height:176px!important;padding:22px!important;border:1px solid #dce0e5!important;border-left:4px solid #c9a64f!important;border-radius:18px!important;background:linear-gradient(145deg,#fff,#fbfbfa)!important;color:#252831!important;text-align:left!important;box-shadow:0 5px 16px rgba(31,41,55,.045)!important;transform:none!important;transition:border-color .16s,box-shadow .16s,background .16s!important}
+#careerType .career-type-card:hover{border-color:#c9a64f!important;background:#fffdf7!important;box-shadow:0 10px 24px rgba(31,41,55,.09)!important}
+#careerType .career-type-icon{display:grid!important;place-items:center!important;width:58px!important;height:58px!important;border:1px solid #e8dcc0!important;border-radius:16px!important;background:#f8f3e7!important;color:#9c792e!important;font-size:25px!important}
+#careerType .career-type-card>span:nth-child(2){display:grid!important;gap:7px!important;min-width:0!important}
+#careerType .career-type-card strong{font-size:clamp(18px,2vw,23px)!important;line-height:1.25!important;letter-spacing:-.5px!important;color:#252831!important}
+#careerType .career-type-card small{color:#707783!important;font-size:14px!important;font-weight:500!important;line-height:1.55!important}
+#careerType .career-type-card em{margin-top:3px;color:#a22a35!important;font-size:12px!important;font-style:normal!important;font-weight:800!important;letter-spacing:.2px!important}
+#careerType .career-type-card>b{color:#bd2936!important;font-size:23px!important;text-align:center!important}
+#careerType .career-type-back{grid-column:1/-1!important;justify-self:start!important;min-height:44px!important;padding:9px 16px!important;border:1px solid #d9dde3!important;border-radius:12px!important;background:#f7f8f9!important;color:#555d68!important;font-size:14px!important;font-weight:700!important;box-shadow:none!important}
+@media(max-width:759px){#careerType{min-height:calc(100dvh - 190px);justify-content:flex-start;padding:8px 0 20px;gap:12px}#careerType>.hero{padding:19px 18px!important}#careerType>.hero h1{font-size:29px!important}#careerType>.career-type-panel{grid-template-columns:1fr!important;padding:12px!important;gap:10px!important}#careerType .career-type-card{grid-template-columns:50px minmax(0,1fr) 20px!important;gap:12px!important;min-height:132px!important;padding:15px!important}#careerType .career-type-icon{width:48px!important;height:48px!important;border-radius:14px!important;font-size:22px!important}#careerType .career-type-card strong{font-size:18px!important}#careerType .career-type-card small{font-size:13px!important}}
+
+/* ==== hol-v5-20-title-mobile-ui ==== */
+/* Console style title screen with in-game interface previews. */
+body.hol-title-screen{background:radial-gradient(ellipse at 76% 10%,#333640 0,#191b21 38%,#101116 80%)!important;color:#f5f6f8!important}
+#updateNotice .update-card{border-color:#555a64!important;background:linear-gradient(155deg,#292b31,#181a20 72%)!important}
+#updateNotice .update-kicker{color:#e17983!important}#updateNotice h2{color:#f1f2f4!important}#updateNotice .update-icon{filter:grayscale(.35)}#updateNotice .update-list li{border-color:#ffffff1c!important;background:#ffffff08!important}#updateNotice .update-close{border-color:#e35a66!important;background:linear-gradient(180deg,#d42d3c,#a91625)!important;color:#fff!important}
+body.hol-title-screen .wrap{width:min(1480px,100%)!important;max-width:1480px!important;padding:clamp(12px,2vw,28px)!important}
+#landing{display:grid!important;grid-template-columns:minmax(340px,.78fr) minmax(0,1.45fr)!important;grid-template-areas:"intro showcase" "cta showcase"!important;gap:12px!important;align-items:stretch!important;min-height:calc(100dvh - 44px)!important}
+#landing>.landing-hero{grid-area:intro!important;position:relative!important;display:flex!important;flex-direction:column!important;justify-content:center!important;min-height:420px!important;margin:0!important;padding:clamp(24px,4vw,54px)!important;overflow:hidden!important;border:1px solid #4b4e56!important;border-left:5px solid #c91e2e!important;border-radius:8px 24px 24px 8px!important;background:linear-gradient(145deg,#292b31 0%,#191a20 66%,#14151a 100%)!important;color:#f6f7f8!important;box-shadow:0 24px 70px #0006,inset 0 1px #ffffff12!important}
+#landing>.landing-hero:after{height:4px!important;background:linear-gradient(90deg,#bc1425,#e43c48,transparent 88%)!important}
+#landing .landing-hero .eyebrow{position:relative;z-index:1;color:#d8a3a8!important;font-size:11px!important;letter-spacing:2.2px!important}
+#landing .landing-hero h1{position:relative;z-index:1;display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:0!important;margin:22px 0 16px!important;color:#f7f7f8!important;font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif!important;font-size:clamp(48px,6.2vw,92px)!important;font-weight:950!important;line-height:.84!important;letter-spacing:-.065em!important}
+#landing .landing-hero h1 span{color:#e52335!important}#landing .landing-hero h1 small{margin-top:7px;color:#d7d9de;font-size:.37em;line-height:1;font-weight:800;letter-spacing:.16em}
+#landing .landing-hero p{position:relative;z-index:1;max-width:390px!important;color:#c4c6cc!important;font-size:15px!important;line-height:1.7!important}
+#landing .landing-hero .hero-mark{right:18px!important;top:16px!important;color:#fff!important;opacity:.035!important;font-size:210px!important;font-weight:950!important;font-family:Inter,sans-serif!important;filter:none!important}
+#landing .landing-title-actions{position:relative;z-index:1;display:grid;gap:9px;margin-top:30px}
+#landing .landing-title-actions>button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:64px;padding:16px 18px;border:1px solid #eb5b67!important;border-radius:9px!important;background:linear-gradient(180deg,#d42d3c,#a91625)!important;color:#fff!important;font-size:16px!important;font-weight:850!important;box-shadow:0 10px 28px #0005,inset 0 1px #ffffff30!important}
+#landing .landing-title-actions>button b{font-size:24px}
+#landing .landing-title-actions>div{display:flex;gap:8px}#landing .landing-title-actions>div button{flex:1;min-height:42px;border:1px solid #555962!important;border-radius:8px!important;background:#ffffff0b!important;color:#e3e4e8!important;box-shadow:none!important}
+#landing .landing-hero .hero-bottom{position:relative;z-index:1;margin-top:28px;border-color:#ffffff20!important;color:#9ea2ab!important;font-size:9px!important;letter-spacing:1px!important}
+#landing>.showcase{grid-area:showcase!important;display:flex!important;flex-direction:column!important;justify-content:center!important;min-width:0!important;margin:0!important;padding:clamp(16px,2.6vw,36px)!important;border:1px solid #3e4149!important;border-radius:20px!important;background:linear-gradient(145deg,#23252b,#17181d)!important;color:#f5f6f8!important;box-shadow:0 22px 60px #0005!important}
+#landing .showcase-head{margin-bottom:10px!important}#landing .showcase-head .eyebrow{color:#aeb1b9!important;font-size:10px!important;letter-spacing:2px!important}#landing .showcase-tag{border:1px solid #6e5155!important;background:#38262a!important;color:#f08a93!important}
+#landing .showcase-title{margin:0!important;color:#f1f2f4!important;font-size:clamp(20px,2.3vw,30px)!important;font-weight:850!important;letter-spacing:-.8px!important}#landing .showcase-copy{margin:7px 0 18px!important;color:#aeb1b8!important;font-size:13px!important}
+#landing .showcase-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(150px,1fr))!important;gap:10px!important;min-height:0;flex:1}
+#landing .showcase-card{position:relative!important;display:flex!important;flex-direction:column!important;justify-content:center!important;min-width:0!important;min-height:155px!important;padding:18px!important;overflow:hidden!important;border:1px solid #494c54!important;border-radius:13px!important;background:linear-gradient(145deg,#2c2e35,#1f2026)!important;color:#f5f6f8!important;box-shadow:0 8px 20px #0003,inset 0 1px #ffffff12!important}
+#landing .showcase-card:after{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:#c51d2d}
+#landing .showcase-card:first-child{grid-row:span 2!important;min-height:320px!important;background:linear-gradient(155deg,#303239,#1b1d23)!important}
+#landing .showcase-label{color:#e16d77!important;font-size:9px!important;letter-spacing:1.5px!important}#landing .showcase-card strong{margin:8px 0 12px!important;color:#f4f4f6!important;font-size:clamp(15px,1.5vw,20px)!important;line-height:1.25!important}
+#landing .demo-lineup{gap:5px!important;margin:0 0 12px!important}#landing .demo-lineup span,#landing .demo-season span{display:flex!important;justify-content:space-between!important;gap:5px!important;padding:8px 9px!important;border:1px solid #ffffff16!important;border-radius:6px!important;background:#ffffff08!important;color:#aeb2bb!important;font-size:10px!important}
+#landing .demo-lineup b,#landing .demo-season b{color:#f2f2f4!important}#landing .demo-score{margin:5px 0 12px!important;padding:13px 8px!important;border:1px solid #ffffff1c!important;border-radius:8px!important;background:#111217!important;color:#e5e6e9!important;font-size:11px!important}#landing .demo-score b{color:#f04a58!important;font-size:25px!important}#landing .demo-match-note,#landing .showcase-card small{color:#9fa3ad!important;font-size:10px!important}
+#landing .demo-season{display:grid!important;gap:5px!important;margin:0 0 12px!important}
+#landing>.landing-cta{grid-area:cta!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:14px!important;margin:0!important;padding:15px 18px!important;border:1px solid #383b43!important;border-radius:12px!important;background:#1b1d23!important;color:#e8e9ec!important;box-shadow:0 12px 30px #0004!important}
+#landing .landing-save-slot{display:flex;align-items:center;gap:12px;min-width:0}.landing-save-slot .save-slot-icon{display:grid;place-items:center;width:38px;height:38px;border:1px solid #6b343a;border-radius:8px;background:#382328;color:#f07882}.landing-save-slot>span:nth-child(2){display:grid;gap:3px}.landing-save-slot b{font-size:13px}.landing-save-slot small{color:#a9adb5;font-size:11px}.landing-save-slot .save-slot-status{margin-left:auto;color:#9ca2ad;font-size:9px;font-weight:800;letter-spacing:1.4px}.landing-version{color:#888d98;font-size:9px;letter-spacing:1px}
+#landing .showcase-card.showcase-match{transform:translateX(10px)}#landing .showcase-card.showcase-season{transform:translateX(10px)}
+/* One consistent, softly tinted glass treatment for floating actions. */
+.quick-action-dock button,#recruit .roulette-actions button,#recruit .recruit-roulette-panel #enterSeason,#setup .setup-panel>.row button,#teamSelect .archive-panel>.row button,#stoveHomeMount .stove-actions button{border:1px solid rgba(255,255,255,.82)!important;border-radius:14px!important;background:rgba(232,236,242,.76)!important;color:#252831!important;box-shadow:0 8px 22px rgba(27,34,46,.12),inset 0 1px rgba(255,255,255,.92)!important;backdrop-filter:blur(20px) saturate(1.45)!important;-webkit-backdrop-filter:blur(20px) saturate(1.45)!important}
+.quick-action-dock button:hover,#recruit .roulette-actions button:hover{background:rgba(248,249,251,.84)!important}
+/* Sidebar buttons travel horizontally on portrait mobile, keeping their desktop shape. */
+@media(max-width:759px) and (orientation:portrait){
+ body.has-bottom-nav .dock,body .dock{left:0!important;right:0!important;bottom:0!important;padding:7px 8px calc(8px + env(safe-area-inset-bottom))!important;background:rgba(248,249,251,.84)!important;border-top:1px solid rgba(255,255,255,.92)!important;box-shadow:0 -8px 28px rgba(31,41,55,.09)!important;backdrop-filter:blur(22px) saturate(1.5)!important;-webkit-backdrop-filter:blur(22px) saturate(1.5)!important}
+ body .dock-inner{display:flex!important;gap:6px!important;width:100%!important;max-width:none!important;padding:6px!important;overflow-x:auto!important;overscroll-behavior-x:contain!important;scrollbar-width:none!important;border:1px solid #d8dce2!important;border-radius:18px!important;background:rgba(255,255,255,.92)!important;box-shadow:0 5px 18px rgba(31,41,55,.08)!important}
+ body .dock-inner::-webkit-scrollbar{display:none!important}body .dock button{flex:0 0 auto!important;min-width:91px!important;min-height:54px!important;padding:9px 12px!important;border:1px solid #303238!important;border-radius:12px!important;background:#fff!important;color:#515965!important;font-size:13px!important;font-weight:750!important;white-space:nowrap!important;box-shadow:none!important}
+ body .dock button.active{border-color:#303238!important;border-left:5px solid #c32837!important;background:#f8edef!important;color:#98212d!important;box-shadow:none!important}
+ .quick-action-dock{left:10px!important;right:10px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important}.quick-action-dock button{width:100%!important;min-height:56px!important;max-width:none!important;background:rgba(229,233,240,.82)!important;border-color:rgba(255,255,255,.94)!important}
+ #stoveHomeMount .stove-roster{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ #stoveHomeMount .stove-player{min-width:0!important;max-width:100%!important;min-height:128px!important;padding:10px 7px!important;overflow:hidden!important;border:1px solid #303238!important;border-radius:16px!important}
+ #stoveHomeMount .stove-player .stove-player-visual{display:flex!important;align-items:center!important;justify-content:center!important;flex-wrap:wrap!important;gap:5px!important;max-width:100%!important;min-width:0!important;overflow:hidden!important}
+ #stoveHomeMount .stove-player .stove-face{flex:0 1 48px!important;width:48px!important;height:48px!important;max-width:48px!important}
+ #stoveHomeMount .stove-player .team-crest{flex:0 0 25px!important;width:25px!important;height:25px!important;max-width:25px!important}
+ #stoveHomeMount .stove-player strong,#stoveHomeMount .stove-player small{max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;line-height:1.3!important}
+ #dashboard .dashboard-schedule-panel [hidden]{display:none!important}
+}
+/* Reduce legacy gold accents in the game chrome; reserve the color for trophy art. */
+.dashboard-identity>.dashboard-top>.pill.gold,.dashboard-schedule-panel>.row>.pill.gold,.dashboard-performance-panel>.row>.pill.gold,#stageList .stage.current,.stove-dashboard-title .pill.gold,#recruit .pill.gold,#careerType .career-type-card{border-color:#d7dbe1!important}
+.dashboard-identity>.dashboard-top>.pill.gold,.dashboard-schedule-panel>.row>.pill.gold,.dashboard-performance-panel>.row>.pill.gold,.stove-dashboard-title .pill.gold,#recruit .pill.gold{background:#f2f3f5!important;color:#515965!important}
+#stageList .stage.current{background:#f8edef!important;color:#a31f2d!important;box-shadow:inset 0 -3px #c72b3a!important}
+#careerType .career-type-card{border-left-color:#c32837!important}#careerType .career-type-icon{border-color:#e5dadd!important;background:#fbf1f2!important;color:#ad2633!important}#careerType .career-type-card:hover{border-color:#c32837!important;background:#fff!important}
+@media(min-width:760px){#recruit .recruit-hero{padding-top:24px!important}.recruit-back{position:absolute;right:20px;top:18px;z-index:2;padding:8px 13px!important;border:1px solid #d9dde2!important;border-radius:11px!important;background:#f6f7f8!important;color:#4f5864!important;box-shadow:none!important}}
+@media(max-width:759px){
+ body.hol-title-screen .wrap{padding:10px 10px calc(96px + env(safe-area-inset-bottom))!important}
+ #landing{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"intro" "showcase" "cta"!important;gap:9px!important;min-height:0!important}
+ #landing>.landing-hero{min-height:0!important;padding:24px 20px 16px!important;border-radius:8px 20px 20px 8px!important}
+ #landing .landing-hero h1{font-size:clamp(48px,14vw,76px)!important;margin:17px 0 12px!important}#landing .landing-hero h1 small{font-size:.3em!important}
+ #landing .landing-hero p{font-size:13px!important}.landing-title-actions{margin-top:18px!important}.landing-title-actions>button{min-height:56px!important;font-size:14px!important}
+ #landing .landing-hero .hero-bottom{margin-top:17px!important;font-size:8px!important}
+ #landing>.showcase{padding:15px!important;border-radius:15px!important}.showcase-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto!important;gap:7px!important}
+ #landing .showcase-card{min-height:135px!important;padding:12px!important}#landing .showcase-card:first-child{grid-row:auto!important;min-height:135px!important}#landing .showcase-card.showcase-match,#landing .showcase-card.showcase-season{transform:none!important}
+ #landing .showcase-card strong{font-size:14px!important;margin:6px 0 9px!important}#landing .demo-lineup span,#landing .demo-season span{font-size:9px!important;padding:6px!important}
+ #landing>.landing-cta{padding:12px!important;gap:8px!important}.landing-save-slot .save-slot-icon{width:32px;height:32px}.landing-save-slot small{font-size:10px}.landing-version{font-size:8px;text-align:right}
+ .recruit-hero{padding-top:54px!important}.recruit-back{position:absolute;left:14px;top:12px;z-index:2;min-height:38px;padding:7px 11px!important;border:1px solid #d9dde2!important;border-radius:10px!important;background:#f6f7f8!important;color:#4f5864!important;box-shadow:none!important;font-size:13px!important}
+}
+@media(max-width:390px){body .dock button{min-width:82px!important;padding-inline:9px!important;font-size:12px!important}.landing-version{max-width:94px}.showcase-grid{grid-template-columns:1fr!important}}
+
+/* ==== hol-v5-20-light-title-screen ==== */
+body.hol-title-screen{background:radial-gradient(ellipse at 78% 0%,#fff 0,#f5f6f8 43%,#eceef1 100%)!important;color:#252831!important}
+body.hol-title-screen .wrap{color:#252831!important}
+#landing>.landing-hero{border-color:#d9dde3!important;border-left-color:#c32837!important;background:linear-gradient(145deg,#fff 0%,#fbfbfc 68%,#f3f4f6 100%)!important;color:#252831!important;box-shadow:0 22px 58px rgba(31,41,55,.11),inset 0 1px #fff!important}
+#landing>.landing-hero:after{background:linear-gradient(90deg,#c51d2d,#e64b56,rgba(230,75,86,0))!important}
+#landing .landing-hero .eyebrow{color:#a3303b!important}
+#landing .landing-hero h1{color:#252831!important}#landing .landing-hero h1 span{color:#c91e2e!important}#landing .landing-hero h1 small{color:#717783!important}
+#landing .landing-hero p{color:#626a76!important}#landing .landing-hero .hero-mark{color:#c32837!important;opacity:.045!important}
+#landing .landing-hero .hero-bottom{border-color:#dfe2e7!important;color:#737b87!important}
+#landing>.showcase{border-color:#d9dde3!important;background:linear-gradient(145deg,#fff,#f7f8fa)!important;color:#252831!important;box-shadow:0 18px 48px rgba(31,41,55,.09)!important}
+#landing .showcase-head .eyebrow{color:#707783!important}#landing .showcase-tag{border-color:#e2c3c8!important;background:#fbf0f1!important;color:#a52b36!important}
+#landing .showcase-title{color:#252831!important}#landing .showcase-copy{color:#707783!important}
+#landing .showcase-card,#landing .showcase-card:first-child{border-color:#dce0e5!important;background:linear-gradient(145deg,#fff,#f4f5f7)!important;color:#252831!important;box-shadow:0 8px 20px rgba(31,41,55,.07),inset 0 1px #fff!important;justify-content:flex-start!important;padding-top:20px!important}
+#landing .showcase-label{color:#b52a37!important}#landing .showcase-card strong{color:#252831!important}
+#landing .demo-lineup span,#landing .demo-season span{border-color:#dfe3e8!important;background:#f6f7f9!important;color:#646c78!important}
+#landing .demo-lineup b,#landing .demo-season b{color:#252831!important}
+#landing .demo-score{border-color:#dfe3e8!important;background:#eef0f3!important;color:#3f4651!important}#landing .demo-score b{color:#c32837!important}
+#landing .demo-match-note{border-left-color:#c32837!important;background:#f6f1f2!important;color:#5f6672!important}
+#landing .demo-match-note,#landing .showcase-card small{color:#6d7580!important}
+#landing>.landing-cta{border-color:#d9dde3!important;background:rgba(255,255,255,.94)!important;color:#252831!important;box-shadow:0 10px 28px rgba(31,41,55,.08)!important}
+.landing-save-slot .save-slot-icon{border-color:#e6c9cd!important;background:#fbf0f1!important;color:#bd2936!important}
+.landing-save-slot small{color:#68717d!important}.landing-save-slot .save-slot-status,.landing-version{color:#7d8490!important}
+@media(max-width:759px){#landing>.showcase{background:linear-gradient(145deg,#fff,#f7f8fa)!important}}
+
+/* ==== hol-v5-21-shared-ui-finish ==== */
+/* Remove the last gold accents from the shared club/profile and roadmap chrome. */
+body.fm-home #dashboard>.dashboard-identity{border:1px solid #d9dde3!important;border-left:5px solid #c32837!important;background:linear-gradient(110deg,#fff,#f8f8f9)!important}
+body.fm-home #dashboard>.dashboard-identity:after{background:linear-gradient(90deg,#f5dadd,#c32837,#ef9ba2)!important}
+body.fm-home #dashboard .pill.gold,body.fm-home #dashboard .dashboard-identity .pill.gold{border:1px solid #d9dde3!important;background:#f1f2f4!important;color:#515965!important;box-shadow:none!important}
+body.fm-home #dashboard .stage.current,body.fm-home #dashboard .stage.active{border:1px solid #c32837!important;border-bottom:4px solid #c32837!important;background:#faeff0!important;color:#9e2430!important;box-shadow:none!important}
+body.fm-home #dashboard .stage.current:after{color:#b52a37!important}
+body.fm-home #dashboard .stage.done{border-color:#d9dde3!important;background:#f0f2f4!important;color:#5b6571!important}
+body.fm-home #dashboard .roadmap-current{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;margin:10px 0 0!important;padding:12px 14px!important;border:1px solid #ecdadd!important;border-left:4px solid #c32837!important;border-radius:14px!important;background:linear-gradient(105deg,#fff8f8,#f7f7f8)!important}
+body.fm-home #dashboard .roadmap-current-head{display:flex;align-items:center;gap:9px;min-width:0}
+body.fm-home #dashboard .roadmap-current-head .roadmap-current-label{color:#a62632!important}
+body.fm-home #dashboard .roadmap-current-head .roadmap-current-meta{margin-left:auto;white-space:nowrap}
+body.fm-home #dashboard .roadmap-current-details{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;align-items:center;gap:5px 10px;min-width:0;padding-left:18px}
+body.fm-home #dashboard .roadmap-current-details #phaseKicker{margin:0!important;color:#b52a37!important;font-size:10px!important;letter-spacing:1.2px!important}
+body.fm-home #dashboard .roadmap-current-details #phaseTitle{margin:0!important;font-size:15px!important;line-height:1.3!important;color:#252831!important}
+body.fm-home #dashboard .roadmap-current-details #phaseProgress{justify-self:end;white-space:nowrap;background:#f0f2f4!important;border-color:#d9dde3!important;color:#4f5864!important}
+body.fm-home #dashboard .roadmap-current-details #phaseDesc{grid-column:1/-1;margin:1px 0 0!important;color:#69717c!important;font-size:12px!important;line-height:1.45!important}
+/* Bottom action: near opaque white, faint blur only, no gloss/reflection. */
+html body .quick-action-dock{transition:opacity .16s ease,transform .16s ease!important}
+html body .quick-action-dock button,html body #quickActionButton{border:1px solid #d8dce2!important;border-radius:14px!important;background:rgba(255,255,255,.96)!important;color:#303640!important;box-shadow:0 5px 16px rgba(30,38,50,.11)!important;backdrop-filter:blur(5px)!important;-webkit-backdrop-filter:blur(5px)!important;text-shadow:none!important}
+html body .quick-action-dock button:hover{background:rgba(255,255,255,.98)!important;box-shadow:0 5px 16px rgba(30,38,50,.12)!important}
+body.hol-mobile-scrolling .quick-action-dock{opacity:0!important;transform:translateY(115%)!important;pointer-events:none!important}
+/* Portrait mobile navigation mirrors the light desktop sidebar in a horizontal strip. */
+@media(max-width:1199px) and (hover:none){
+ html body .dock{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;padding:7px 8px calc(8px + env(safe-area-inset-bottom))!important;background:rgba(248,249,250,.98)!important;border:0!important;border-top:1px solid #dce0e5!important;box-shadow:0 -5px 18px rgba(31,41,55,.07)!important;backdrop-filter:blur(4px)!important;-webkit-backdrop-filter:blur(4px)!important}
+ html body .dock-inner{display:flex!important;justify-content:flex-start!important;gap:6px!important;width:100%!important;max-width:none!important;padding:6px!important;overflow-x:auto!important;scrollbar-width:none!important;border:1px solid #d9dde2!important;border-radius:16px!important;background:#fff!important;box-shadow:none!important}
+ html body .dock-inner::-webkit-scrollbar{display:none!important}
+ html body .dock button{flex:0 0 auto!important;min-width:88px!important;max-width:none!important;min-height:52px!important;padding:9px 12px!important;border:1px solid #303238!important;border-radius:11px!important;background:#fff!important;color:#515965!important;font-size:13px!important;font-weight:750!important;white-space:nowrap!important;box-shadow:none!important}
+ html body .dock button.active{border:1px solid #303238!important;border-left:5px solid #c32837!important;background:#f8edef!important;color:#98212d!important;box-shadow:none!important}
+ html body .quick-action-dock{left:10px!important;right:10px!important;bottom:calc(78px + env(safe-area-inset-bottom))!important}
+ html body .quick-action-dock button{width:100%!important;min-height:54px!important;background:rgba(255,255,255,.97)!important}
+}
+/* Compact stage details remain readable in a narrow portrait layout. */
+@media(max-width:759px){body.fm-home #dashboard .roadmap-current{gap:7px!important;padding:10px 11px!important}body.fm-home #dashboard .roadmap-current-head{gap:7px!important;flex-wrap:wrap!important}body.fm-home #dashboard .roadmap-current-head .roadmap-current-label{font-size:8px!important;letter-spacing:1px!important}body.fm-home #dashboard .roadmap-current-head .roadmap-current strong{font-size:12px!important}body.fm-home #dashboard .roadmap-current-head .roadmap-current-meta{font-size:10px!important}body.fm-home #dashboard .roadmap-current-details{grid-template-columns:minmax(0,1fr) max-content;gap:4px 8px;padding-left:15px!important}body.fm-home #dashboard .roadmap-current-details #phaseKicker{grid-column:1/-1}body.fm-home #dashboard .roadmap-current-details #phaseTitle{font-size:14px!important}body.fm-home #dashboard .roadmap-current-details #phaseDesc{font-size:11px!important}body.fm-home #dashboard .roadmap-current-details #phaseProgress{grid-column:2;grid-row:2}}
+/* Soft player portraits in the roster preview; names and lineup stay on top. */
+#landing .showcase-roster{isolation:isolate}
+#landing .landing-portrait-layer{position:absolute;inset:0 0 auto auto;z-index:-1;display:flex;justify-content:flex-end;gap:0;width:82%;height:56%;overflow:hidden;pointer-events:none;opacity:.20;mask-image:linear-gradient(180deg,#000 0%,#0008 62%,transparent 100%);-webkit-mask-image:linear-gradient(180deg,#000 0%,#0008 62%,transparent 100%)}
+#landing .landing-portrait-layer img{display:block;width:50%;height:100%;object-fit:cover;object-position:center 22%;filter:grayscale(.25) saturate(.72);mask-image:linear-gradient(90deg,transparent 0%,#000 38%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 38%)}
+#landing .showcase-roster>.showcase-label,#landing .showcase-roster>strong,#landing .showcase-roster>.demo-lineup,#landing .showcase-roster>small{position:relative;z-index:1}
+@media(max-width:759px){#landing .landing-portrait-layer{height:46%;width:78%;opacity:.16}#landing .showcase-roster{min-height:160px!important}}
+
+/* ==== hol-v5-22-ui-polish ==== */
+/* The update dialog follows the game's light theme, including its dim backdrop and readable copy. */
+html body nav#dock.dock.hidden{display:none!important}
+html body #updateNotice.hidden{display:none!important}
+html body #updateNotice{background:rgba(36,42,52,.30)!important;backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important}
+html body #updateNotice .update-card{background:linear-gradient(150deg,#fff 0%,#fafbfc 100%)!important;border:1px solid #d9dde3!important;border-radius:20px!important;color:#252831!important;box-shadow:0 24px 70px rgba(31,41,55,.22)!important}
+html body #updateNotice .update-kicker{color:#a52b37!important}
+html body #updateNotice h2{color:#252831!important}
+html body #updateNotice .update-lead{color:#626b77!important}
+html body #updateNotice .update-list li{background:#f5f6f8!important;border-color:#dce0e5!important;color:#424b57!important}
+html body #updateNotice .update-list strong{color:#252831!important}
+html body #updateNotice .update-list small{color:#626b77!important}
+html body #updateNotice .update-close{background:#c32837!important;border:1px solid #aa1f2d!important;color:#fff!important;box-shadow:none!important}
+html body #updateNotice .update-version{color:#717986!important}
+/* Landing-page utility buttons need the same contrast as other light controls. */
+html body #landing .landing-title-actions>div button,html body #landing .landing-actions #rulesBtn,html body #landing .landing-actions #shareGame{background:#f4f5f7!important;border:1px solid #cbd1d8!important;color:#333b46!important;font-weight:800!important;opacity:1!important;text-shadow:none!important;box-shadow:none!important}
+html body #landing .landing-title-actions>div button:hover{background:#eceff2!important;color:#20252c!important}
+/* Keep the portraits recognizable while leaving lineup text legible. */
+html body #landing .landing-portrait-layer{opacity:.48!important;mask-image:linear-gradient(180deg,#000 0%,#000 76%,transparent 100%)!important;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 76%,transparent 100%)!important}
+html body #landing .landing-portrait-layer img{filter:grayscale(.08) saturate(.92) contrast(1.06)!important;mix-blend-mode:multiply!important;mask-image:linear-gradient(90deg,#000 0%,#000 100%)!important;-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 100%)!important}
+/* Move the season description beside CURRENT STAGE and reduce the roadmap card height. */
+html body.fm-home #dashboard .roadmap-current{gap:5px!important;margin:8px 0 0!important;padding:8px 12px!important;border-radius:12px!important}
+html body.fm-home #dashboard .roadmap-current-head{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:5px 9px!important}
+html body.fm-home #dashboard .roadmap-current-head .roadmap-current-meta{margin-left:auto!important}
+html body.fm-home #dashboard .roadmap-current-head #phaseDesc{flex:1 1 100%!important;min-width:0!important;margin:0!important;padding-left:23px!important;color:#626b77!important;font-size:11px!important;line-height:1.35!important}
+html body.fm-home #dashboard .roadmap-current-details{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:4px 9px!important;padding-left:23px!important}
+html body.fm-home #dashboard .roadmap-current-details #phaseKicker,html body.fm-home #dashboard .roadmap-current-details #phaseTitle{margin:0!important;line-height:1.25!important}
+html body.fm-home #dashboard .roadmap-current-details #phaseTitle{font-size:13px!important}
+html body.fm-home #dashboard .roadmap-current-details #phaseProgress{margin-left:auto!important}
+html body.fm-home #dashboard .roadmap-current-details #phaseDesc{display:none!important}
+@media(min-width:760px){html body.fm-home #dashboard .roadmap-current-head #phaseDesc{flex:0 1 auto!important;margin-left:8px!important;padding-left:0!important}html body.fm-home #dashboard .roadmap-current-details{padding-left:23px!important}}
+@media(max-width:759px){html body.fm-home #dashboard .roadmap-current-head{gap:5px 7px!important}html body.fm-home #dashboard .roadmap-current-head #phaseDesc{padding-left:0!important}html body.fm-home #dashboard .roadmap-current-details{padding-left:0!important}}
+/* Desktop side navigation: use the same light outlined controls as the refreshed mobile menu. */
+@media(min-width:1200px){
+ html body.has-side-nav nav#dock.dock{background:#fafaf9!important;border-right:1px solid #d9dde2!important;box-shadow:4px 0 18px rgba(31,41,55,.04)!important}
+ html body.has-side-nav nav#dock .dock-brand{color:#252831!important}
+ html body.has-side-nav nav#dock .dock-brand small{color:#717986!important}
+ html body.has-side-nav nav#dock .dock-inner{background:#fff!important;border:1px solid #d9dde2!important;border-radius:16px!important;padding:7px!important;box-shadow:0 8px 22px rgba(31,41,55,.06)!important}
+ html body.has-side-nav nav#dock .dock-inner button{min-height:46px!important;border:1px solid #303238!important;border-radius:11px!important;background:#fff!important;color:#515965!important;font-weight:750!important;box-shadow:none!important}
+ html body.has-side-nav nav#dock .dock-inner button.active{border-color:#303238!important;border-left:5px solid #c32837!important;background:#f8edef!important;color:#98212d!important}
+}
+/* Mobile portrait: keep the menu horizontal, with a light outlined button system. */
+@media(max-width:1199px) and (hover:none) and (orientation:portrait){
+ html body nav#dock.dock{position:fixed!important;inset:auto 0 0!important;width:100%!important;min-height:0!important;padding:6px 8px calc(7px + env(safe-area-inset-bottom))!important;background:#f7f8f9!important;border:0!important;border-top:1px solid #d9dde2!important;box-shadow:0 -4px 14px rgba(31,41,55,.06)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ html body nav#dock .dock-inner{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;gap:6px!important;width:100%!important;max-width:none!important;padding:5px!important;overflow-x:auto!important;overflow-y:hidden!important;border:1px solid #d9dde2!important;border-radius:15px!important;background:#fff!important;box-shadow:none!important;scrollbar-width:none!important}
+ html body nav#dock .dock-inner::-webkit-scrollbar{display:none!important}
+ html body nav#dock .dock-inner button{flex:0 0 23%!important;min-width:82px!important;max-width:none!important;min-height:50px!important;padding:8px 7px!important;border:1px solid #303238!important;border-radius:11px!important;background:#fff!important;color:#515965!important;font-size:12px!important;font-weight:750!important;white-space:nowrap!important;box-shadow:none!important}
+ html body nav#dock .dock-inner button.active{border-color:#303238!important;border-left:5px solid #c32837!important;background:#f8edef!important;color:#98212d!important}
+}
+/* Mobile landscape: switch to a vertical sidebar like the desktop layout. */
+@media(max-width:1199px) and (hover:none) and (orientation:landscape) and (max-height:700px){
+ html body nav#dock.dock{position:fixed!important;inset:0 auto 0 0!important;width:132px!important;height:100dvh!important;padding:8px 7px!important;display:flex!important;align-items:stretch!important;flex-direction:column!important;background:#fafaf9!important;border:0!important;border-right:1px solid #d9dde2!important;box-shadow:3px 0 14px rgba(31,41,55,.05)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ html body nav#dock .dock-brand{display:block!important;padding:4px 4px 9px!important;border-bottom:1px solid #e1e4e8!important}
+ html body nav#dock .dock-brand b{font-size:10px!important;color:#252831!important}
+ html body nav#dock .dock-brand small{font-size:7px!important;color:#717986!important}
+ html body nav#dock .dock-inner{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:4px!important;width:100%!important;max-height:calc(100dvh - 64px)!important;padding:5px 0!important;overflow-x:hidden!important;overflow-y:auto!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+ html body nav#dock .dock-inner button{flex:0 0 auto!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:34px!important;padding:5px 6px!important;border:1px solid #303238!important;border-radius:8px!important;background:#fff!important;color:#515965!important;font-size:10px!important;font-weight:700!important;text-align:left!important;white-space:normal!important;box-shadow:none!important}
+ html body nav#dock .dock-inner button.active{border-left:4px solid #c32837!important;background:#f8edef!important;color:#98212d!important}
+ html body .wrap{width:calc(100% - 142px)!important;max-width:none!important;margin:0 5px 0 137px!important;padding:8px 4px calc(86px + env(safe-area-inset-bottom))!important}
+ html body .quick-action-dock{left:145px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important}
+ html body .quick-action-dock button{width:min(320px,100%)!important;min-height:44px!important}
+}
+/* A compact, reliable return-to-top control on both device classes. */
+html body #backToTopButton{position:fixed!important;right:18px!important;bottom:96px!important;z-index:10050!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:42px!important;padding:8px 14px!important;border:1px solid #cbd2da!important;border-radius:999px!important;background:rgba(255,255,255,.97)!important;color:#313a45!important;font-size:13px!important;font-weight:750!important;box-shadow:0 3px 12px rgba(31,41,55,.12)!important;opacity:0!important;visibility:hidden!important;transform:translateY(6px)!important;pointer-events:none!important;transition:opacity .15s ease,transform .15s ease,visibility .15s ease!important;backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important}
+html body #backToTopButton.hidden{display:none!important}
+html body #backToTopButton.is-visible{opacity:1!important;visibility:visible!important;transform:translateY(0)!important;pointer-events:auto!important}
+html body #backToTopButton:hover{background:#f4f6f8!important}
+@media(max-width:1199px) and (orientation:landscape){html body #backToTopButton{right:12px!important;bottom:61px!important}}
+
+/* ==== hol-v5-23-final-polish ==== */
+/* Let the content define the dashboard rows so the panels below the roadmap rise with it. */
+html body.fm-home #dashboard{min-height:0!important;align-content:start!important;grid-auto-rows:min-content!important}
+@media(min-width:1200px){html body.fm-home #dashboard{grid-template-rows:auto auto auto!important;align-items:start!important}html body.fm-home #dashboard>.dashboard-schedule-panel{height:auto!important;min-height:0!important;max-height:none!important;padding:14px 18px!important;align-self:start!important}}
+@media(min-width:760px) and (max-width:1199px){html body.fm-home #dashboard{min-height:0!important;align-content:start!important;grid-auto-rows:min-content!important}html body.fm-home #dashboard>.dashboard-schedule-panel{height:auto!important;min-height:0!important;align-self:start!important}}
+html body.fm-home #dashboard.stove-mode #stoveDashboardLineup{border-left-color:#c32837!important;background:#fff!important;box-shadow:0 5px 16px rgba(31,41,55,.05)!important}
+html body.fm-home #dashboard.stove-mode .stove-dashboard-slot{border-top-color:#d9dde3!important}
+html body.fm-home #dashboard.stove-mode .stove-dashboard-slot .stove-ovr{color:#a52b37!important}
+/* Replace the lineup overlay with the user-supplied team photo in the empty lower part of the feature card. */
+html body #landing .showcase-roster{position:relative!important;justify-content:flex-start!important;padding-top:20px!important}
+html body #landing .showcase-roster>.showcase-label,html body #landing .showcase-roster>strong{position:relative!important;z-index:2!important}
+html body #landing .showcase-roster>strong{margin:8px 0 0!important;min-height:0!important}
+html body #landing .showcase-roster .landing-portrait-layer{height:53%!important;width:100%!important;opacity:.50!important;z-index:0!important;mask-image:linear-gradient(180deg,#000 0%,#000 72%,transparent 100%)!important;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 72%,transparent 100%)!important}
+html body #landing .showcase-roster .landing-portrait-layer img{width:50%!important;height:100%!important;object-fit:cover!important;object-position:center 20%!important;filter:grayscale(.06) saturate(.92) contrast(1.07)!important;mix-blend-mode:multiply!important;mask-image:linear-gradient(90deg,#000 0%,#000 100%)!important;-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 100%)!important}
+html body #landing .showcase-roster-bottom{position:absolute!important;z-index:1!important;left:0!important;right:0!important;bottom:0!important;height:40%!important;overflow:hidden!important;pointer-events:none!important;opacity:.32!important;mask-image:linear-gradient(180deg,transparent 0%,#000 28%,#000 100%)!important;-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 28%,#000 100%)!important}
+html body #landing .showcase-roster-bottom img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;object-position:center 35%!important;filter:grayscale(.15) saturate(.78) contrast(.98)!important;mix-blend-mode:multiply!important}
+@media(max-width:759px){html body #landing .showcase-roster{min-height:250px!important;padding-top:15px!important}html body #landing .showcase-roster .landing-portrait-layer{height:50%!important}html body #landing .showcase-roster-bottom{height:38%!important;opacity:.3!important}}
+
+/* ==== hol-v5-24-branding-polish ==== */
+/* Give custom-club setup one clear, light game-style layout. */
+html body #setup .setup-panel{background:#fff!important;border:1px solid #d9dde3!important;border-radius:22px!important;box-shadow:0 10px 28px rgba(31,41,55,.055)!important;color:#252831!important}
+html body #setup .setup-panel>.step-head{padding-bottom:12px!important;border-bottom:1px solid #e6e9ed!important}
+html body #setup .setup-panel>.step-head h2{color:#252831!important}
+html body #setup .setup-panel .step-count{color:#b52f3a!important}
+html body #setup .setup-panel .field label{color:#424a55!important}
+html body #setup .setup-panel .field .tiny{color:#737b87!important}
+html body #setup .setup-panel .setup-name-field input{min-height:54px!important;background:#fff!important;border:1px solid #d9dde3!important;color:#252831!important;box-shadow:inset 0 1px 2px rgba(31,41,55,.035)!important}
+html body #setup .setup-panel .setup-logo-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important}
+html body #setup .setup-panel .setup-logo-option{position:relative!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:7px!important;min-width:0!important;min-height:94px!important;padding:9px 6px!important;border:1px solid #dce1e7!important;border-radius:14px!important;background:#f8f9fa!important;color:#424a55!important;box-shadow:none!important;transition:border-color .14s,background .14s,transform .14s!important}
+html body #setup .setup-panel .setup-logo-option img,html body #setup .setup-panel .setup-logo-upload .upload-plus{width:52px!important;height:52px!important;max-width:100%!important;object-fit:contain!important;padding:5px!important;border:1px solid #e0e4e9!important;border-radius:12px!important;background:#fff!important}
+html body #setup .setup-panel .setup-logo-option>span{font-size:12px!important;line-height:1.2!important;color:#424a55!important}
+html body #setup .setup-panel .setup-logo-option.active{border:2px solid #c32837!important;padding:8px 5px!important;background:#fff5f6!important;color:#98212d!important;box-shadow:0 0 0 3px rgba(195,40,55,.08)!important}
+html body #setup .setup-panel .setup-logo-option.active>span{color:#98212d!important}
+html body #setup .setup-panel .setup-logo-option>b{position:absolute!important;top:6px!important;right:7px!important;display:grid!important;place-items:center!important;width:20px!important;height:20px!important;border-radius:50%!important;background:#c32837!important;color:#fff!important;font-size:12px!important}
+html body #setup .setup-panel .setup-logo-upload{border-style:dashed!important;background:#fbfbfa!important}
+html body #setup .setup-panel .setup-logo-upload .upload-plus{display:grid!important;place-items:center!important;color:#7a838e!important;font-size:25px!important}
+html body #setup .setup-panel .league-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+html body #setup .setup-panel .league{position:relative!important;display:grid!important;grid-template-columns:42px minmax(0,1fr) 18px!important;align-items:center!important;gap:9px!important;min-width:0!important;min-height:68px!important;padding:9px!important;border:1px solid #dce1e7!important;border-radius:13px!important;background:#f8f9fa!important;color:#252831!important;text-align:left!important;box-shadow:none!important}
+html body #setup .setup-panel .league .league-mark{width:42px!important;height:42px!important}
+html body #setup .setup-panel .league .league-copy{min-width:0!important}
+html body #setup .setup-panel .league strong{font-size:14px!important;color:#252831!important}
+html body #setup .setup-panel .league small{font-size:10px!important;color:#737b87!important;line-height:1.25!important}
+html body #setup .setup-panel .league.active{border:2px solid #c32837!important;padding:8px!important;background:#fff5f6!important;box-shadow:0 0 0 3px rgba(195,40,55,.07)!important}
+html body #setup .setup-panel .league .choice-check{display:grid!important;place-items:center!important;width:18px!important;height:18px!important;border:1px solid #d9dde3!important;border-radius:50%!important;background:#fff!important;color:#fff!important;font-size:11px!important}
+html body #setup .setup-panel .league.active .choice-check{border-color:#c32837!important;background:#c32837!important}
+html body #setup .setup-panel .setup-color-field{padding:14px!important;border:1px solid #e1e5e9!important;border-radius:16px!important;background:#fafbfc!important}
+html body #setup .setup-panel .setup-color-field .team-color-grid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:8px!important}
+html body #setup .setup-panel .team-color{position:relative!important;display:flex!important;min-width:0!important;min-height:72px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:7px!important;padding:8px 5px!important;border:1px solid #dce1e7!important;border-radius:12px!important;background:#fff!important;color:#424a55!important;box-shadow:none!important}
+html body #setup .setup-panel .team-color i{width:27px!important;height:27px!important;border:1px solid #cbd2da!important;border-radius:8px!important;box-shadow:0 1px 2px rgba(31,41,55,.08)!important}
+html body #setup .setup-panel .team-color span{font-size:10px!important;line-height:1.2!important;text-align:center!important;color:#515965!important}
+html body #setup .setup-panel .team-color.active{border:2px solid #c32837!important;padding:7px 4px!important;background:#fff5f6!important;box-shadow:0 0 0 3px rgba(195,40,55,.07)!important}
+html body #setup .setup-panel .team-color .choice-check{position:absolute!important;top:4px!important;right:5px!important;display:grid!important;place-items:center!important;width:17px!important;height:17px!important;border-radius:50%!important;background:#c32837!important;color:#fff!important;font-size:10px!important}
+html body #setup .setup-panel>.row{justify-content:flex-end!important;gap:9px!important;margin-top:4px!important;padding-top:13px!important;border-top:1px solid #e6e9ed!important}
+html body #setup .setup-panel>.row button{min-height:46px!important;min-width:112px!important;border-radius:12px!important}
+html body #setup .setup-panel>.row #createClub{background:#c32837!important;border-color:#b51f2e!important;color:#fff!important;box-shadow:0 5px 13px rgba(195,40,55,.15)!important}
+html body:has(#setup:not(.hidden)) #quickActionDock{display:none!important}
+@media(min-width:900px){html body #setup .setup-panel{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)!important;gap:8px 22px!important;padding:22px!important}html body #setup .setup-panel>.step-head{grid-column:1/-1!important;grid-row:1!important;margin:0 0 4px!important}html body #setup .setup-panel>.field.setup-name-field{grid-column:1!important;grid-row:2!important;margin:4px 0 0!important}html body #setup .setup-panel>.field.setup-league-field{grid-column:1!important;grid-row:3!important;margin:7px 0 0!important}html body #setup .setup-panel>.field.setup-logo-field{grid-column:2!important;grid-row:2/span 2!important;margin:4px 0 0!important;padding-left:20px!important;border-left:1px solid #e6e9ed!important}html body #setup .setup-panel>.field.setup-logo-field .setup-logo-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}html body #setup .setup-panel>.field.setup-color-field{grid-column:1/-1!important;grid-row:4!important;margin:8px 0 0!important}html body #setup .setup-panel>.row{grid-column:1/-1!important;grid-row:5!important}}
+@media(max-width:899px){html body #setup .setup-panel{display:flex!important;flex-direction:column!important;gap:5px!important;padding:16px!important}html body #setup .setup-panel>.step-head{width:100%!important}html body #setup .setup-panel>.field{width:100%!important;margin:6px 0!important}html body #setup .setup-panel .setup-league-heading{flex-direction:row!important;align-items:center!important}html body #setup .setup-panel .setup-league-heading button{width:auto!important;min-width:0!important;min-height:38px!important;padding:8px 10px!important;font-size:11px!important}html body #setup .setup-panel>.row{width:100%!important}html body #setup .setup-panel .setup-color-field .team-color-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}html body #setup .setup-panel .team-color{min-height:60px!important;flex-direction:row!important;justify-content:flex-start!important;padding:8px 10px!important}html body #setup .setup-panel .team-color.active{padding:7px 9px!important}html body #setup .setup-panel .team-color span{text-align:left!important;font-size:11px!important}html body #setup .setup-panel .team-color i{flex:none!important}html body #setup .setup-panel .setup-logo-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:390px){html body #setup .setup-panel .setup-league-heading{align-items:flex-start!important;flex-direction:column!important}html body #setup .setup-panel .setup-league-heading button{width:100%!important}html body #setup .setup-panel .league{grid-template-columns:34px minmax(0,1fr) 16px!important;gap:6px!important;padding:7px!important}html body #setup .setup-panel .league .league-mark{width:34px!important;height:34px!important}html body #setup .setup-panel .league small{font-size:9px!important}}
+/* The club profile stays white; jersey colors appear as a restrained two-tone wash. */
+html body.fm-home #dashboard>.dashboard-identity{border:1px solid #d9dde3!important;border-left:5px solid var(--profile-primary,#c32837)!important;background:linear-gradient(112deg,var(--profile-wash-primary,rgba(195,40,55,.055)) 0%,#fff 54%,var(--profile-wash-secondary,rgba(195,40,55,.035)) 100%)!important}
+html body.fm-home #dashboard>.dashboard-identity:after{background:linear-gradient(90deg,var(--profile-primary,#c32837),var(--profile-secondary,#c32837),rgba(255,255,255,.9),var(--profile-secondary,#c32837))!important}
+/* V5.23 still showed a gold rail on the stove preparation summary on some routes. */
+html body #stoveDashboardLineup{border-left-color:#c32837!important;background:#fff!important;color:#303640!important}
+html body #stoveDashboardLineup .stove-dashboard-title .pill.gold{border-color:#d9dde3!important;background:#f1f2f4!important;color:#515965!important}
+
+/* ==== hol-v5-24-brand-preview ==== */
+html body #setup .hol-brand-preview{display:grid;grid-template-columns:58px minmax(0,1fr) 66px;align-items:center;gap:12px;margin-top:13px;padding:12px 14px;border:1px solid #e0e4e9;border-radius:14px;background:linear-gradient(110deg,#fff 0%,#fafbfc 100%);color:#252831}
+html body #setup .hol-brand-preview-mark{display:grid;place-items:center;width:54px;height:54px;border:1px solid #e1e5ea;border-radius:13px;background:#fff;overflow:hidden}
+html body #setup .hol-brand-preview-mark img{width:100%;height:100%;object-fit:contain;padding:5px}
+html body #setup .hol-brand-preview-copy{display:grid;gap:3px;min-width:0}
+html body #setup .hol-brand-preview-copy small{color:#a52c38;font-size:9px;font-weight:800;letter-spacing:1.2px}
+html body #setup .hol-brand-preview-copy strong{overflow:hidden;color:#252831;font-size:16px;text-overflow:ellipsis;white-space:nowrap}
+html body #setup .hol-brand-preview-copy span{color:#737b87;font-size:10px}
+html body #setup .hol-brand-preview-uniform{position:relative;width:58px;height:46px;justify-self:end;overflow:hidden;clip-path:polygon(25% 0,40% 8%,60% 8%,75% 0,100% 20%,84% 43%,75% 34%,75% 100%,25% 100%,25% 34%,16% 43%,0 20%);background:linear-gradient(100deg,#fff 0 49%,color-mix(in srgb,var(--brand-a) 18%,white) 49% 100%);border-bottom:4px solid var(--brand-b)}
+html body #setup .hol-brand-preview-uniform i{position:absolute;inset:0 45% 0 0;background:color-mix(in srgb,var(--brand-a) 9%,white)}
+html body #setup .hol-brand-preview-uniform b{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--brand-b)}
+html body #setup .hol-brand-preview-uniform em{position:absolute;top:8px;bottom:5px;left:49%;width:2px;background:var(--brand-b);opacity:.65}
+@media(max-width:899px){html body #setup .hol-brand-preview{margin-top:10px}}
+
+/* ==== hol-v5-25-mobile-nav ==== */
+/* Touch devices use the refreshed light navigation in portrait and a light vertical rail in landscape. */
+@media (pointer:coarse) and (orientation:portrait){html body nav#dock.dock{position:fixed!important;inset:auto 0 0!important;width:100%!important;height:auto!important;min-height:0!important;padding:6px 8px calc(7px + env(safe-area-inset-bottom))!important;display:flex!important;align-items:center!important;flex-direction:row!important;background:#f7f8f9!important;border:0!important;border-top:1px solid #d9dde3!important;box-shadow:0 -4px 14px rgba(31,41,55,.06)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}html body nav#dock .dock-brand{display:none!important}html body nav#dock .dock-inner{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;gap:6px!important;width:100%!important;max-width:none!important;max-height:none!important;padding:5px!important;overflow-x:auto!important;overflow-y:hidden!important;border:1px solid #d9dde3!important;border-radius:15px!important;background:#fff!important;box-shadow:none!important;scrollbar-width:none!important}html body nav#dock .dock-inner::-webkit-scrollbar{display:none!important}html body nav#dock .dock-inner button{flex:0 0 auto!important;width:auto!important;min-width:82px!important;max-width:none!important;min-height:50px!important;padding:8px 10px!important;border:1px solid #303238!important;border-radius:11px!important;background:#fff!important;color:#515965!important;font-size:12px!important;font-weight:750!important;white-space:nowrap!important;box-shadow:none!important}html body nav#dock .dock-inner button.active{border:1px solid #303238!important;border-left:5px solid #c32837!important;background:#f8edef!important;color:#98212d!important}}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:950px){html body nav#dock.dock{position:fixed!important;inset:0 auto 0 0!important;width:132px!important;height:100dvh!important;padding:8px 7px!important;display:flex!important;align-items:stretch!important;flex-direction:column!important;background:#fafaf9!important;border:0!important;border-right:1px solid #d9dde2!important;box-shadow:3px 0 14px rgba(31,41,55,.05)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}html body nav#dock .dock-brand{display:block!important;padding:4px 4px 9px!important;border-bottom:1px solid #e1e4e8!important}html body nav#dock .dock-brand b{font-size:10px!important;color:#252831!important}html body nav#dock .dock-brand small{font-size:7px!important;color:#717986!important}html body nav#dock .dock-inner{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:4px!important;width:100%!important;max-height:calc(100dvh - 64px)!important;padding:5px 0!important;overflow-x:hidden!important;overflow-y:auto!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}html body nav#dock .dock-inner button{flex:0 0 auto!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:34px!important;padding:5px 6px!important;border:1px solid #303238!important;border-radius:8px!important;background:#fff!important;color:#515965!important;font-size:10px!important;font-weight:700!important;text-align:left!important;white-space:normal!important;box-shadow:none!important}html body nav#dock .dock-inner button.active{border-left:4px solid #c32837!important;background:#f8edef!important;color:#98212d!important}html body.has-side-nav .wrap,html body.hol-landscape-nav .wrap{width:calc(100% - 146px)!important;max-width:none!important;margin:0 6px 0 140px!important;padding:8px 4px calc(86px + env(safe-area-inset-bottom))!important}html body .quick-action-dock{left:145px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important}html body .quick-action-dock button{width:min(320px,100%)!important;min-height:44px!important}html body #backToTopButton{right:12px!important;bottom:62px!important}}
+/* A white card stays readable while showing both selected uniform colors. */
+html body.fm-home #dashboard>.dashboard-identity{background:linear-gradient(112deg,var(--profile-wash-primary,rgba(195,40,55,.07)) 0%,#fff 52%,var(--profile-wash-secondary,rgba(195,40,55,.05)) 100%)!important}
+html body #setup .hol-brand-preview{background:linear-gradient(110deg,color-mix(in srgb,var(--brand-a) 8%,white) 0%,#fff 48%,color-mix(in srgb,var(--brand-b) 8%,white) 100%)!important}
+html body #setup .hol-brand-preview-uniform{background:linear-gradient(100deg,var(--brand-a) 0 49%,var(--brand-b) 49% 100%)!important;border-bottom:4px solid var(--brand-b)!important}
+html body #setup .hol-brand-preview-uniform i{inset:0 50% 0 0!important;background:var(--brand-a)!important}
+html body #setup .hol-brand-preview-uniform em{background:#fff!important;opacity:.9!important}
+
+/* ==== hol-v5-26-two-tone-colors ==== */
+html body.fm-home #dashboard>.dashboard-identity{background:linear-gradient(108deg,var(--profile-wash-primary,#f3dddd) 0%,#fff 42%,#fff 58%,var(--profile-wash-secondary,#e8e8ea) 100%)!important}
+html body.fm-home #dashboard>.dashboard-identity:after{background:linear-gradient(90deg,var(--profile-primary,#c32837) 0 43%,var(--profile-secondary,#17191d) 43% 94%,#fff 94% 97%,var(--profile-secondary,#17191d) 97% 100%)!important}
+html body #setup .hol-brand-preview{background:linear-gradient(110deg,var(--brand-wash-a,#f2f3f4) 0%,#fff 45%,#fff 55%,var(--brand-wash-b,#f2dddd) 100%)!important}
+html body #setup .hol-brand-preview-uniform{background:linear-gradient(90deg,var(--brand-a,#17191d) 0 50%,var(--brand-b,#c30010) 50% 100%)!important;border-bottom:4px solid var(--brand-b,#c30010)!important}
+html body #setup .hol-brand-preview-uniform i{inset:0 50% 0 0!important;background:var(--brand-a,#17191d)!important}
+html body #setup .hol-brand-preview-uniform b{background:var(--brand-b,#c30010)!important}
+html body #setup .hol-brand-preview-uniform em{left:calc(50% - 1px)!important;width:2px!important;background:#fff!important;opacity:.95!important}
+
+/* ==== hol-v5-27-desktop-sidebar ==== */
+@media(min-width:1600px){html body.has-side-nav .wrap{width:calc(100% - 272px)!important;max-width:1680px!important;margin:0 24px 0 232px!important;padding-left:12px!important;padding-right:12px!important}html body.has-side-nav nav#dock.dock{position:fixed!important;inset:0 auto 0 0!important;width:212px!important;height:100dvh!important;padding:24px 12px!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;background:#fafaf9!important;border:0!important;border-right:1px solid #d9dde2!important;box-shadow:4px 0 18px rgba(31,41,55,.04)!important}html body.has-side-nav nav#dock .dock-brand{display:block!important;padding:8px 12px 24px!important;color:#252831!important}html body.has-side-nav nav#dock .dock-brand b{font-size:15px!important}html body.has-side-nav nav#dock .dock-brand small{margin-top:5px!important;color:#717986!important;font-size:10px!important}html body.has-side-nav nav#dock .dock-inner{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:5px!important;width:100%!important;max-height:calc(100dvh - 88px)!important;padding:7px!important;overflow:auto!important;border:1px solid #d9dde2!important;border-radius:16px!important;background:#fff!important;box-shadow:0 8px 22px rgba(31,41,55,.06)!important}html body.has-side-nav nav#dock .dock-inner button{flex:none!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:46px!important;padding:11px 13px!important;border:1px solid #303238!important;border-radius:11px!important;background:#fff!important;color:#515965!important;font-size:14px!important;font-weight:750!important;text-align:left!important;white-space:normal!important;box-shadow:none!important}html body.has-side-nav nav#dock .dock-inner button.active{border-left:5px solid #c32837!important;background:#f8edef!important;color:#98212d!important}html body.has-side-nav .quick-action-dock{left:232px!important;right:24px!important;bottom:18px!important}html body.has-side-nav .quick-action-dock button{width:min(420px,100%)!important}html body.has-side-nav #backToTopButton{right:24px!important;bottom:78px!important}}
+
+/* ==== hol-v5-29-unified-light-navigation ==== */
+/* Same light outlined controls on every device. Landscape touch screens keep a vertical rail. */
+html body nav#dock .dock-inner button{background:#fff!important;color:#515965!important;border:1px solid #303238!important;box-shadow:none!important}
+html body nav#dock .dock-inner button.active{background:#f8edef!important;color:#98212d!important;border-color:#303238!important;border-left:5px solid #c32837!important;box-shadow:none!important}
+@media (max-width:1599px) and (pointer:coarse) and (orientation:landscape), (max-width:1599px) and (hover:none) and (orientation:landscape){html body nav#dock.dock{position:fixed!important;inset:0 auto 0 0!important;width:132px!important;height:100dvh!important;padding:8px 7px!important;display:flex!important;align-items:stretch!important;flex-direction:column!important;background:#fafaf9!important;border:0!important;border-right:1px solid #d9dde2!important;box-shadow:3px 0 14px rgba(31,41,55,.05)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}html body nav#dock .dock-brand{display:block!important;padding:4px 4px 9px!important;border-bottom:1px solid #e1e4e8!important;color:#252831!important}html body nav#dock .dock-brand b{font-size:10px!important;color:#252831!important}html body nav#dock .dock-brand small{font-size:7px!important;color:#717986!important}html body nav#dock .dock-inner{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:4px!important;width:100%!important;max-height:calc(100dvh - 64px)!important;padding:5px 0!important;overflow-x:hidden!important;overflow-y:auto!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}html body nav#dock .dock-inner button{flex:0 0 auto!important;width:100%!important;min-width:0!important;max-width:none!important;min-height:38px!important;padding:6px 7px!important;border-radius:9px!important;font-size:11px!important;font-weight:750!important;text-align:left!important;white-space:normal!important}html body.has-side-nav .wrap{width:calc(100% - 146px)!important;max-width:none!important;margin:0 6px 0 140px!important;padding:8px 4px calc(86px + env(safe-area-inset-bottom))!important}html body .quick-action-dock{left:145px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important}}
+/* Keep all sideways touch layouts clear of the fixed navigation rail at any CSS viewport width. */
+@media (pointer:coarse) and (orientation:landscape), (hover:none) and (orientation:landscape){html body.hol-landscape-nav nav#dock.dock{position:fixed!important;inset:0 auto 0 0!important;width:132px!important;height:100dvh!important;display:flex!important;flex-direction:column!important;background:#fafaf9!important;border-right:1px solid #d9dde2!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}html body.hol-landscape-nav .wrap{width:calc(100% - 146px)!important;max-width:none!important;margin:0 6px 0 140px!important;padding:8px 4px calc(86px + env(safe-area-inset-bottom))!important}html body.hol-landscape-nav .quick-action-dock{left:145px!important;right:10px!important}html body.hol-landscape-nav #backToTopButton{right:12px!important}}
+/* Archive screens use the full portrait width; the floating back control must stay compact. */
+@media (pointer:coarse) and (orientation:portrait), (hover:none) and (orientation:portrait){html body #screenBackButton.screen-back-button:not(.hidden){width:46px!important;height:46px!important;min-width:46px!important;max-width:46px!important;min-height:46px!important;max-height:46px!important;padding:0!important;border-radius:50%!important;font-size:22px!important}html body #teamSelect .archive-panel{display:flex!important;flex-direction:column!important;gap:12px!important;width:100%!important;min-width:0!important;padding:14px!important;overflow:hidden!important}html body #teamSelect .archive-panel>.field,html body #teamSelect .archive-panel>#archiveRosterPanel,html body #teamSelect .archive-panel>.row{width:100%!important;min-width:0!important;margin:0!important}html body #teamSelect .archive-team-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;width:100%!important}html body #teamSelect .archive-team-card{width:100%!important;min-width:0!important;max-width:100%!important;min-height:76px!important;padding:9px!important}html body #teamSelect .archive-team-card .team-crest{width:50px!important;height:50px!important;min-width:50px!important}html body #teamSelect .archive-team-card>span:last-child{flex:1!important;min-width:0!important;overflow-wrap:anywhere!important}html body #teamSelect .archive-panel>.row{display:flex!important;flex-wrap:wrap!important;gap:8px!important}html body #teamSelect .archive-panel>.row button{flex:1 1 140px!important;min-width:0!important;max-width:100%!important;white-space:normal!important}}
+/* Portrait transfer roster: one readable horizontal player row per card. */
+@media (pointer:coarse) and (orientation:portrait), (hover:none) and (orientation:portrait){html body #stoveHomeMount .stove-roster{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important}html body #stoveHomeMount .stove-player{display:grid!important;grid-template-columns:60px minmax(0,1fr) auto!important;grid-template-rows:minmax(0,auto)!important;align-items:center!important;justify-items:stretch!important;gap:8px!important;width:100%!important;min-width:0!important;min-height:78px!important;padding:8px 10px!important;text-align:left!important;border-radius:14px!important}html body #stoveHomeMount .stove-player .stove-player-visual{grid-column:1!important;grid-row:1!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:3px!important;min-width:0!important;overflow:hidden!important}html body #stoveHomeMount .stove-player .stove-face{flex:0 0 42px!important;width:42px!important;height:42px!important}html body #stoveHomeMount .stove-player .team-crest{flex:0 0 22px!important;width:22px!important;height:22px!important}html body #stoveHomeMount .stove-player>span:not(.stove-player-visual){grid-column:2!important;grid-row:1!important;min-width:0!important;text-align:left!important}html body #stoveHomeMount .stove-player>span:not(.stove-player-visual) b{display:block!important;font-size:14px!important;line-height:1.3!important;overflow-wrap:anywhere!important}html body #stoveHomeMount .stove-player>span:not(.stove-player-visual) small{display:block!important;font-size:11px!important;line-height:1.3!important;white-space:normal!important;overflow-wrap:anywhere!important}html body #stoveHomeMount .stove-player>strong{grid-column:3!important;grid-row:1!important;min-width:54px!important;padding:7px 5px!important;font-size:12px!important;white-space:nowrap!important}}
+
+/* ==== hol-v5-32-mobile-layout-specificity-fix ==== */
+/* Portrait archive: five small, contained portraits; never let an image exceed its card. */
+@media (pointer:coarse) and (orientation:portrait), (hover:none) and (orientation:portrait){
+ html body #teamSelect #archiveRosterGrid.archive-roster-grid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important;width:100%!important;min-width:0!important}
+ html body #teamSelect #archiveRosterGrid .archive-player{display:flex!important;flex-direction:column!important;align-items:center!important;min-width:0!important;max-width:100%!important;padding:5px 1px!important;overflow:hidden!important}
+ html body #teamSelect #archiveRosterGrid .archive-player .league-player-face.archive-player-face{display:grid!important;flex:0 1 auto!important;width:min(100%,52px)!important;height:auto!important;aspect-ratio:1/1!important;min-width:0!important;min-height:0!important;max-width:52px!important;margin:5px auto 6px!important;overflow:hidden!important;border-radius:50%!important}
+ html body #teamSelect #archiveRosterGrid .archive-player .league-player-face.archive-player-face img{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:cover!important;border-radius:50%!important}
+ html body #teamSelect #archiveRosterGrid .archive-player strong,html body #teamSelect #archiveRosterGrid .archive-player small{max-width:100%!important;overflow-wrap:anywhere!important;text-align:center!important}
+}
+/* Landscape phone: narrow the rail and reserve its exact width before laying out the page. */
+@media (pointer:coarse) and (orientation:landscape), (hover:none) and (orientation:landscape){
+ html body.hol-landscape-nav nav#dock.dock{width:92px!important;padding:7px 5px!important;overflow:hidden!important}
+ html body.hol-landscape-nav nav#dock .dock-brand{padding:4px 3px 7px!important}
+ html body.hol-landscape-nav nav#dock .dock-brand b{font-size:9px!important;line-height:1.2!important}
+ html body.hol-landscape-nav nav#dock .dock-brand small{font-size:7px!important;line-height:1.2!important}
+ html body.hol-landscape-nav nav#dock .dock-inner{gap:4px!important;padding:4px 0!important}
+ html body.hol-landscape-nav nav#dock .dock-inner button{min-height:34px!important;padding:5px 5px!important;font-size:10px!important;line-height:1.15!important;overflow-wrap:anywhere!important}
+ html body.hol-landscape-nav .wrap{width:calc(100% - 108px)!important;max-width:none!important;margin:0 6px 0 100px!important;padding:8px 4px calc(82px + env(safe-area-inset-bottom))!important}
+ html body.fm-home.has-side-nav.hol-landscape-nav .wrap{width:calc(100% - 108px)!important;margin:0 6px 0 100px!important;padding-left:4px!important;padding-right:4px!important}
+ html body.hol-landscape-nav .wrap>*{min-width:0!important;max-width:100%!important}
+ html body.hol-landscape-nav #dashboard{width:100%!important;min-width:0!important;grid-template-columns:minmax(0,1fr)!important}
+ html body.hol-landscape-nav #dashboard>*{min-width:0!important;max-width:100%!important}
+ html body.hol-landscape-nav .quick-action-dock{left:104px!important;right:8px!important}
+}
+/* V5.30 targeted #stoveHomeMount too narrowly and lost to the five-column stove rule.
+   Use stronger selectors on the actual roster and give each player a natural row height. */
+@media (pointer:coarse) and (orientation:portrait), (hover:none) and (orientation:portrait){
+ html body.fm-home #dashboard.stove-mode #stoveHomeMount #stoveRoster.stove-roster{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;grid-auto-rows:minmax(74px,auto)!important;align-items:start!important;gap:8px!important;width:100%!important;height:auto!important;min-height:0!important}
+ html body.fm-home #dashboard.stove-mode #stoveHomeMount #stoveRoster .stove-player{display:grid!important;grid-template-columns:50px minmax(0,1fr) auto!important;grid-template-rows:auto!important;grid-auto-rows:auto!important;align-content:center!important;align-items:center!important;justify-items:stretch!important;gap:8px!important;width:100%!important;height:auto!important;min-width:0!important;min-height:74px!important;max-height:none!important;margin:0!important;padding:8px!important;overflow:hidden!important;text-align:left!important}
+ html body.fm-home #dashboard.stove-mode #stoveHomeMount #stoveRoster .stove-player .stove-player-visual{grid-column:1!important;grid-row:1!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:3px!important;width:50px!important;min-width:0!important;max-width:50px!important;min-height:0!important;overflow:hidden!important}
+ html body.fm-home #dashboard.stove-mode #stoveHomeMount #stoveRoster .stove-player .stove-face{flex:0 0 36px!important;width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important}
+ html body.fm-home #dashboard.stove-mode #stoveHomeMount #stoveRoster .stove-player .team-crest{flex:0 0 18px!important;width:18px!important;height:18px!important;max-width:18px!important;max-height:18px!important}
+ html body.fm-home #dashboard.stove-mode #stoveHomeMount #stoveRoster .stove-player>span:not(.stove-player-visual){grid-column:2!important;grid-row:1!important;display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;text-align:left!important}
+ html body.fm-home #dashboard.stove-mode #stoveHomeMount #stoveRoster .stove-player>span:not(.stove-player-visual) b{display:block!important;font-size:13px!important;line-height:1.25!important;overflow-wrap:anywhere!important}
+ html body.fm-home #dashboard.stove-mode #stoveHomeMount #stoveRoster .stove-player>span:not(.stove-player-visual) small{display:block!important;font-size:10px!important;line-height:1.25!important;white-space:normal!important;overflow-wrap:anywhere!important}
+ html body.fm-home #dashboard.stove-mode #stoveHomeMount #stoveRoster .stove-player>strong{grid-column:3!important;grid-row:1!important;min-width:48px!important;max-width:74px!important;padding:6px 4px!important;font-size:11px!important;line-height:1.15!important;white-space:normal!important;text-align:center!important}
+}
+
+/* ==== hol-v5-31-match-controls-priority ==== */
+/* Put the match action before secondary scouting and skip shortcuts; scouting is a quiet compact note. */
+html body #dashboard .dashboard-next-match-panel .match-scouting-card{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:4px 10px!important;margin:7px 0 0!important;padding:7px 10px!important;border:1px solid #dce1e7!important;border-left:3px solid #c32837!important;border-radius:10px!important;background:#f7f8fa!important;color:#343942!important;box-shadow:none!important}
+html body #dashboard .dashboard-next-match-panel .match-scouting-kicker{grid-column:1/-1!important;margin:0!important;color:#7e5660!important;font-size:9px!important;line-height:1.2!important;letter-spacing:.08em!important}
+html body #dashboard .dashboard-next-match-panel .match-scouting-line{grid-column:1!important;min-width:0!important;display:flex!important;flex-wrap:wrap!important;gap:3px 10px!important;font-size:11px!important;line-height:1.3!important;color:#555e69!important}
+html body #dashboard .dashboard-next-match-panel .match-scouting-line span{white-space:normal!important}
+html body #dashboard .dashboard-next-match-panel .match-scouting-line i{color:#8a5961!important;font-size:10px!important}
+html body #dashboard .dashboard-next-match-panel #openMatchTactics{grid-column:2!important;grid-row:2!important;min-width:0!important;min-height:30px!important;margin:0!important;padding:5px 8px!important;border:1px solid #d8dde3!important;border-radius:8px!important;background:#fff!important;color:#515965!important;font-size:10px!important;line-height:1.1!important;white-space:nowrap!important;box-shadow:none!important}
+html body #dashboard .dashboard-next-match-panel #playMatch{margin-top:7px!important}
+html body #dashboard .dashboard-next-match-panel .quick-row{margin-top:7px!important}
+
+/* ==== hol-v5-36-bundle-fixes ==== */
+/* 둥근 화면 뒤로가기(#screenBackButton)가 보이는 화면(데스크톱 마우스 환경 외 전부)에서는 영입 화면의 네모 뒤로가기를 숨겨 중복 표시를 없앤다. */
+@media not all and (min-width:760px) and (min-height:650px) and (hover:hover) and (pointer:fine){
+ html body.has-screen-back #recruit .recruit-back{display:none!important}
+ html body.has-screen-back #recruit .recruit-hero{padding-top:14px!important}
+}
+/* 밴픽 노트: 좁은 화면에서 선호 챔피언 선택칸이 55px 라벨 열에 끼어 글씨가 잘리던 문제 */
+@media(max-width:430px){
+ html body .draft-note-editor{grid-template-columns:minmax(0,1fr)!important}
+ html body .draft-note-editor>strong,html body .draft-note-search,html body .draft-note-selects,html body .draft-note-search-hint{grid-column:1/-1!important}
+ html body .draft-note-select{min-width:0!important;width:100%!important;text-overflow:ellipsis}
+}
+html body #dockOverlay .draft-note-config summary{color:#30353d!important}
+/* 모바일에서 빠른 진행 버튼(z-index 30)이 팝업 창(z-index 20) 위에 떠서 내용을 가리던 문제 */
+body:has(.overlay:not(.hidden)) .quick-action-dock{visibility:hidden!important}

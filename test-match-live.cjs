@@ -3,25 +3,27 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const crypto=require('node:crypto');
 const vm=require('node:vm');
-const html=fs.readFileSync('index.html','utf8');
+const html=fs.readFileSync('index.html','utf8'),gameSource=fs.readFileSync('game.js','utf8');
 for(const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
+new vm.Script(gameSource);
 // Merged features must remain linked and included in the deployed/offline game.
 const sw=fs.readFileSync('sw.js','utf8'),published=fs.readFileSync('.assetsignore','utf8');
-for(const file of ['career-systems.js','match-live.js','rift-map.js','assets/riot-map11/map-data.js']){
+for(const file of ['career-systems.js','game.js','match-live.js','rift-map.js','assets/riot-map11/map-data.js']){
  assert.ok(html.includes('src="'+(file==='career-systems.js'?'./':'')+file+'"'),file+' script is linked');
  assert.ok(sw.includes(file),file+' is cached');
  assert.ok(fs.existsSync(file),file+' exists');
 }
-for(const file of ['career-systems.js','match-live.js','rift-map.js','match-live.css'])assert.ok(published.includes('!'+file),file+' is published');
+for(const file of ['career-systems.js','game.js','game-base.css','game.css','match-live.js','rift-map.js','match-live.css'])assert.ok(published.includes('!'+file),file+' is published');
 assert.ok(html.includes('href="match-live.css"'));
+for(const file of ['game-base.css','game.css'])assert.ok(html.includes('href="'+file+'"')&&sw.includes(file)&&fs.existsSync(file),file+' is linked, cached and exists');
 const careerContext=vm.createContext({});
 vm.runInContext(fs.readFileSync('career-systems.js','utf8'),careerContext);
 const grown=vm.runInContext(`holGrowPlayer({n:'Prospect',r:80,career:{age:18,potential:95,longevity:[28,1],abilities:Object.fromEntries(HOL_CAREER_ATTRIBUTES.map(key=>[key,80]))}},.5,20,.8)`,careerContext);
 assert.equal(grown.career.age,19);
 assert.ok(grown.r>80&&grown.r<=95,'career growth survives integration');
-const fallbackStart=html.indexOf('function fallbackDraftChampion(');
+const fallbackStart=gameSource.indexOf('function fallbackDraftChampion(');
 const fallbackContext=vm.createContext({DRAFT_PATCH:'16.23.1'});
-vm.runInContext(html.slice(fallbackStart,html.indexOf('let DRAFT_CHAMPIONS=',fallbackStart)),fallbackContext);
+vm.runInContext(gameSource.slice(fallbackStart,gameSource.indexOf('let DRAFT_CHAMPIONS=',fallbackStart)),fallbackContext);
 for(const [name,id] of [["Bel'Veth",'Belveth'],["Cho'Gath",'Chogath'],["K'Sante",'KSante'],['Nunu & Willump','Nunu'],['Wukong','MonkeyKing']]){
  fallbackContext.name=name;const champion=vm.runInContext('fallbackDraftChampion(name)',fallbackContext);assert.equal(champion.id,id);assert.ok(champion.img.endsWith('/'+id+'.png'));
 }
@@ -43,9 +45,9 @@ vm.runInContext(`
 vm.runInContext(fs.readFileSync('assets/riot-map11/map-data.js','utf8'),context);
 vm.runInContext(fs.readFileSync('rift-map.js','utf8'),context);
 vm.runInContext(fs.readFileSync('match-live.js','utf8'),context);
-const start=html.indexOf('function simulateMatch(m){');
-const end=html.indexOf('const ARENA_BG_URL=',start);
-vm.runInContext(html.slice(start,end),context);
+const start=gameSource.indexOf('function simulateMatch(m){');
+const end=gameSource.indexOf('const ARENA_BG_URL=',start);
+vm.runInContext(gameSource.slice(start,end),context);
 const output=vm.runInContext(`(()=>{
  const m={opponent:'Enemy Team',bo:1},w=new HolLiveWorld(36),it=simulateMatchSteps(m,w);
  let next=it.next();const startX=w.units[0].x;let steps=1;
@@ -107,8 +109,8 @@ assert.equal(respawn.killed.assists[1],1);assert.equal(respawn.killed.assists[2]
 assert.ok(respawn.hp>0&&respawn.hp<=respawn.maxHp&&respawn.respawned,'Dead champion must return after its respawn timer');
 const offline=vm.runInContext(`simulateMatch({opponent:'Enemy Team',bo:1})`,context);
 assert.ok(typeof offline.win==='boolean'&&offline.duration>=20,'Offline/quick simulation must still work');
-const statsStart=html.indexOf('function applyPlayerMatchStats(r){');
-vm.runInContext(html.slice(statsStart,html.indexOf('function applyMatchResult(r){',statsStart)),context);
+const statsStart=gameSource.indexOf('function applyPlayerMatchStats(r){');
+vm.runInContext(gameSource.slice(statsStart,gameSource.indexOf('function applyMatchResult(r){',statsStart)),context);
 context.seriesResult=series;
 const stats=vm.runInContext(`(()=>{state.roster.forEach(p=>p.stats={games:0,w:0,l:0,k:0,d:0,a:0,rating:0,mvp:0});applyPlayerMatchStats(seriesResult);return state.roster.map(p=>p.stats);})()`,context);
 assert.equal(stats[0].games,2);
