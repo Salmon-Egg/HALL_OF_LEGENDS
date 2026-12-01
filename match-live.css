@@ -585,3 +585,4 @@ html body #matchModal .hol-live-series{display:inline-block;margin-left:8px;padd
 html body #matchModal .hol-live-series[hidden]{display:none}
 html body #matchModal [data-color=red] .hol-live-series{background:#c30010;color:#fff}
 html body #matchModal [data-color=blue] .hol-live-series{background:#2b6cd6;color:#fff}
+#matchModal .hol-result-tables[hidden]{display:none}

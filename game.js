@@ -2569,7 +2569,8 @@ function bestRoleAssignment(picks,roster,side){
    const rareJayceJg=c.id==="Jayce"&&role==="JUG";
    const primaryRole=championRoleHints(c.id)[0]||"";
    const primaryFit=primaryRole===role;
-   const value=(legalFit?1000:-1500)+(primaryFit?260:0)+(rareJayceJg?-180:0)+pref*1.8+meta*.12;
+   const tier=typeof holRoleTier==="function"?holRoleTier(c.id,role):(legalFit?2:0);
+   const value=(tier===2?1000:tier===1?700:-1500)+(primaryFit?260:0)+(rareJayceJg?-180:0)+pref*1.8+meta*.12;
    used.add(j);order.push(c);walk(i+1,order,score+value);order.pop();used.delete(j);
   });
  }
@@ -2651,8 +2652,10 @@ function finalizeDraft(d,ours,theirs){
  const enemyRoster=opponentRosterForDraft(d).map((n,i)=>({n,r:holEnemyDraftOvr(n,i)}));
  const enemyMastery=theirs.map((c,i)=>getChampionMastery(enemyRoster[i]?.n||"",c,POS[i],enemyRoster[i]?.r||88));
  const comp=compositionAnalysis(ours),enemyComp=compositionAnalysis(theirs);const matchup=compositionMatchup(ours,theirs);
- const rolePenalty=ours.reduce((v,c,i)=>v+(championRoleHints(normalizeChampionId(c.id)).includes(POS[i])?0:1),0);
- const enemyRolePenalty=theirs.reduce((v,c,i)=>v+(championRoleHints(normalizeChampionId(c.id)).includes(POS[i])?0:1),0);
+ // 오프롤 1, 부 포지션 0.15(거의 없음), 주 포지션 0. holRoleTier는 파일 끝에서 정의(함수 선언이라 여기서도 쓸 수 있음).
+ const tierPen=(c,i)=>{const t=typeof holRoleTier==="function"?holRoleTier(c.id,POS[i]):(championRoleHints(normalizeChampionId(c.id)).includes(POS[i])?2:0);return t===2?0:t===1?.15:1};
+ const rolePenalty=Math.round(ours.reduce((v,c,i)=>v+tierPen(c,i),0)*100)/100;
+ const enemyRolePenalty=Math.round(theirs.reduce((v,c,i)=>v+tierPen(c,i),0)*100)/100;
  const offRoleDetails=ours.map((c,i)=>({role:POS[i],champion:c.name,legal:championRoleHints(normalizeChampionId(c.id)).includes(POS[i])})).filter(x=>!x.legal);
  const metaFit=ours.reduce((a,c,i)=>a+championMetaScore(c,POS[i]),0)/5;
  const enemyMetaFit=theirs.reduce((a,c,i)=>a+championMetaScore(c,POS[i]),0)/5;
@@ -2684,7 +2687,7 @@ function finalizeDraft(d,ours,theirs){
  const noteEdge=Math.round(noteRows.reduce((v,x)=>v+Math.max(.3,Math.min(1.5,.8+(x.mastery-82)*.05)),0)*100)/100;
  d.result={ours,theirs,bans:d.bans,side:d.side,bonus,noteEdge,noteRows,draftEdge,proDataEdge,proDataSource:PRO_DRAFT_DATA.source,proDataSnapshot:PRO_DRAFT_DATA.snapshot,paceProfile,enemyPaceProfile,rolePenalty,enemyRolePenalty,offRoleDetails,avgMastery,avgEnemyMastery,metaFit,enemyMetaFit,compScore,enemyScore,compReasons:comp.reasons,enemyCompReasons:enemyComp.reasons,matchupEdge:matchup.edge,matchupReasons:matchup.reasons,metaVersion:state.league==="LPL"?COMPETITIVE_DB.lpl.updated:COMPETITIVE_DB.updated,metaSource:COMPETITIVE_DB.source,masteryRows,playerStats:state.roster.map(p=>({name:p.n,stats:getPlayerCompetitiveStats(p.n)}))};
  const sign=v=>(v>=0?"+":"")+v.toFixed(1),oppNames=opponentRosterForDraft(d);
- $("draftMain").innerHTML=`<section class="hol-pc is-final"><header class="hol-pc-head"><span>밴픽 완료</span><strong>밴픽 및 라인업 확정</strong><dl class="hol-pc-stats"><div><dt>밴픽 전력 보정</dt><dd class="${bonus>=0?"up":"down"}">${sign(bonus)}</dd></div><div><dt>조합 점수</dt><dd>${compScore}<small> / 10 · 상대 ${enemyScore}</small></dd></div><div><dt>평균 숙련도</dt><dd>${avgMastery.toFixed(0)}</dd></div><div><dt>오프롤</dt><dd class="${rolePenalty?"down":""}">${rolePenalty}명</dd></div></dl></header>${holPickStage(d,ours.map((c,i)=>holPickCard(c,POS[i],roster[i].n,`<em title="${PLAYER_CHAMPION_MASTERY[roster[i].n]?.[c.id]?"선수별 표본 확인":"프로 선수 기본 숙련도 추정"}">숙련 ${masteryRows[i].score}</em>`)).join(""),theirs.map((c,i)=>holPickCard(c,POS[i],oppNames[i])).join(""))}<details class="hol-pc-notes"><summary>조합 분석</summary><p><b>우리 조합</b>${comp.reasons.join(" · ")}</p><p><b>상대 조합</b>${enemyComp.reasons.join(" · ")}</p>${offRoleDetails.length?`<p><b>오프롤</b>${offRoleDetails.map(x=>`${x.role} ${x.champion}`).join(", ")} 부적합</p>`:""}</details><button type="button" id="draftStartMatch" class="hol-pc-go">이 밴픽으로 경기 시작 →</button></section>`;
+ $("draftMain").innerHTML=`<section class="hol-pc is-final"><header class="hol-pc-head"><span>밴픽 완료</span><strong>밴픽 및 라인업 확정</strong><dl class="hol-pc-stats"><div><dt>밴픽 전력 보정</dt><dd class="${bonus>=0?"up":"down"}">${sign(bonus)}</dd></div><div><dt>조합 점수</dt><dd>${compScore}<small> / 10 · 상대 ${enemyScore}</small></dd></div><div><dt>평균 숙련도</dt><dd>${avgMastery.toFixed(0)}</dd></div><div><dt>오프롤</dt><dd class="${offRoleDetails.length?"down":""}">${offRoleDetails.length}명</dd></div></dl></header>${holPickStage(d,ours.map((c,i)=>holPickCard(c,POS[i],roster[i].n,`<em title="${PLAYER_CHAMPION_MASTERY[roster[i].n]?.[c.id]?"선수별 표본 확인":"프로 선수 기본 숙련도 추정"}">숙련 ${masteryRows[i].score}</em>`)).join(""),theirs.map((c,i)=>holPickCard(c,POS[i],oppNames[i])).join(""))}<details class="hol-pc-notes"><summary>조합 분석</summary><p><b>우리 조합</b>${comp.reasons.join(" · ")}</p><p><b>상대 조합</b>${enemyComp.reasons.join(" · ")}</p>${offRoleDetails.length?`<p><b>오프롤</b>${offRoleDetails.map(x=>`${x.role} ${x.champion}`).join(", ")} 부적합</p>`:""}</details><button type="button" id="draftStartMatch" class="hol-pc-go">이 밴픽으로 경기 시작 →</button></section>`;
  $("draftStartMatch").onclick=()=>{state.currentDraft=d.result;showMatchLoading()};
 }
 function compositionAnalysis(picks){
@@ -4854,10 +4857,24 @@ function holBanFocusRoles(d,side){
 /* V5.47: 포지션 표를 2026 프로 픽 기록으로 넓힌다. 한 라인에서 프로 경기 3판 이상 나온 챔피언은 그 라인을 정석으로 본다
    (미드 레넥톤처럼 실제로 쓰이는 플렉스 픽이 오프롤로 잡히던 문제). 기존 주 포지션 순서는 그대로 두고 뒤에 붙인다. */
 (function(){
- const FLEX={Renekton:["MID"],Gragas:["MID","SUP"],Lucian:["MID"],Vladimir:["MID"],Pantheon:["TOP"],Sett:["MID"],Kennen:["MID"],Gnar:["MID"],Sion:["MID","SUP"],Galio:["JUG"],Swain:["TOP"],Neeko:["TOP"],Seraphine:["MID"],Ziggs:["MID"],Ashe:["MID"]};
+ // 주 포지션(원래 표 + 프로 40판 이상)과 부 포지션(프로 3판 이상 + 아래 플렉스 표)을 나눈다. 부 포지션은 오프롤이 아니고 아주 작은 페널티만.
+ globalThis.HOL_ROLE_MAIN=Object.fromEntries(Object.entries(CHAMPION_ROLE_MAP).map(([k,v])=>[k,v.slice()]));
+ const FLEX={Renekton:["MID"],Gragas:["MID","SUP"],Lucian:["MID"],Vladimir:["MID"],Pantheon:["TOP","MID","SUP"],Sett:["MID","SUP"],Kennen:["MID"],Gnar:["MID"],Sion:["MID","SUP","JUG"],Galio:["JUG"],Swain:["TOP","SUP"],Neeko:["TOP"],Seraphine:["MID"],Ziggs:["MID"],Ashe:["MID"],
+  Jax:["JUG"],Gwen:["JUG"],Olaf:["JUG"],Volibear:["JUG"],Trundle:["JUG"],Udyr:["TOP"],Rumble:["MID","JUG"],Jayce:["MID","JUG"],Yone:["TOP"],Yasuo:["TOP","ADC"],Akali:["TOP"],Sylas:["TOP","JUG"],Taliyah:["JUG"],Diana:["JUG"],Ekko:["JUG"],
+  Viego:["MID"],Qiyana:["JUG"],Naafiri:["JUG"],Tristana:["MID","TOP"],Lux:["MID"],Karma:["MID","TOP"],Velkoz:["MID"],Xerath:["MID"],Zyra:["MID"],Brand:["MID","SUP"],Malphite:["MID","SUP"],Maokai:["SUP","TOP"],Poppy:["SUP","JUG"],
+  TahmKench:["TOP"],Shen:["SUP"],Camille:["SUP"],Alistar:["JUG"],Leona:["JUG"],Nautilus:["JUG","TOP"],Rell:["JUG"],Rakan:["MID"],Annie:["SUP"],Morgana:["MID"],Senna:["SUP"],Varus:["MID","TOP"],Corki:["MID"],KogMaw:["MID"],
+  Cassiopeia:["ADC","TOP"],Viktor:["ADC"],Syndra:["ADC"],Mel:["ADC","SUP"],Smolder:["MID","TOP"],AurelionSol:["ADC"],Hwei:["ADC"],Azir:["ADC"],Orianna:["ADC"],Ryze:["TOP"],Anivia:["TOP"],Aurora:["MID","TOP"],Vex:["SUP"],Twitch:["SUP","JUG"],
+  Gangplank:["MID"],Irelia:["MID"],Fiora:["MID"],Riven:["MID"],Kled:["JUG"],Mordekaiser:["JUG"],DrMundo:["JUG"],ChoGath:["MID","SUP"],Zac:["SUP","TOP"],Sejuani:["TOP","SUP"],Skarner:["TOP","SUP"],Elise:["SUP"],Amumu:["SUP"],Nidalee:["MID"],Graves:["MID","TOP"],Kindred:["ADC"],Karthus:["MID"],Shaco:["SUP"]};
  const add=(id,role)=>{const key=Object.keys(CHAMPION_ROLE_MAP).find(k=>k.toLowerCase()===String(id).toLowerCase())||id;const list=CHAMPION_ROLE_MAP[key]||(CHAMPION_ROLE_MAP[key]=[]);if(!list.includes(role))list.push(role)};
  for(const [role,table] of Object.entries(HOL_PRO_DRAFT_2026.role)){
   Object.entries(table).sort((a,b)=>b[1]-a[1]).forEach(([id,n])=>{if(n>=3)add(id,role)});
  }
  for(const [id,roles] of Object.entries(FLEX))roles.forEach(r=>add(id,r));
+ for(const [role,table] of Object.entries(HOL_PRO_DRAFT_2026.role))for(const [id,n] of Object.entries(table))if(n>=40){const key=Object.keys(HOL_ROLE_MAIN).find(k=>k.toLowerCase()===id.toLowerCase())||id;const l=HOL_ROLE_MAIN[key]||(HOL_ROLE_MAIN[key]=[]);if(!l.includes(role))l.push(role)}
 })();
+// 2 = 주 포지션, 1 = 부 포지션(가능한 플렉스, 오프롤 아님), 0 = 오프롤.
+function holRoleTier(id,role){
+ const hints=championRoleHints(id);if(!hints.includes(role))return 0;
+ const raw=String(normalizeChampionId(id?.id||id)).toLowerCase(),key=Object.keys(globalThis.HOL_ROLE_MAIN||{}).find(k=>k.toLowerCase()===raw);
+ return key&&HOL_ROLE_MAIN[key].includes(role)?2:1;
+}
