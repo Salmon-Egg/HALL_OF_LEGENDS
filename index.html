@@ -1679,8 +1679,22 @@ body.fm-home #openFullStandings{width:100%;min-height:40px;margin-top:8px;border
 @media(min-width:760px) and (min-height:650px) and (hover:hover) and (pointer:fine){.screen-back-button{display:none!important}}
 </style>
 
+<link rel="stylesheet" href="./account.css">
 </head>
-<body><main class="wrap">
+<body>
+<aside class="account-bar" aria-label="계정 및 저장">
+ <div class="account-info"><strong id="accountName">게스트</strong><span id="accountStatus" role="status" aria-live="polite">저장 정보를 확인하고 있어요.</span></div>
+ <div class="account-actions">
+  <button id="googleLogin" type="button" disabled>Google로 로그인</button>
+  <button id="accountSync" type="button" hidden>저장 확인</button>
+  <button id="accountImport" type="button" hidden>기기 저장 가져오기</button>
+  <button id="accountUseCloud" type="button" hidden>다른 기기 저장 불러오기</button>
+  <button id="accountUseLocal" type="button" hidden>이 기기 저장 사용</button>
+  <button id="accountReload" type="button" hidden>새로고침</button>
+  <button id="accountLogout" type="button" hidden>로그아웃</button>
+ </div>
+</aside>
+<main class="wrap" inert aria-busy="true">
 <section id="landing">
  <div class="hero landing-hero">
   <div class="eyebrow">BUILD YOUR DYNASTY · 2027 SEASON</div>
@@ -1800,6 +1814,11 @@ body.fm-home #openFullStandings{width:100%;min-height:40px;margin-top:8px;border
 <script src="./career-systems.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+let holCareerOwner=null;
+function holCareerStorageKey(){
+ if(holCareerOwner===null)throw new Error("저장 계정을 확인하고 있습니다.");
+ return holCareerOwner==="guest"?"legendEsportsCareer":"legendEsportsCareer:google:"+holCareerOwner;
+}
 const POS=["TOP","JUG","MID","ADC","SUP"];
 const TEAM_COLORS=[
 {id:"charcoal-gold",name:"먹색 & 골드",bg:"#292B30",accent:"#C8A85B",ink:"#FFFFFF",swatch2:"#C8A85B"},
@@ -3149,7 +3168,10 @@ function renderAchievements(){
 }
 function save(){
  holInitCareerRoster();
- try{evaluateAchievementUnlocks();localStorage.setItem("legendEsportsCareer",JSON.stringify(state))}catch(e){}
+ let storageError=null;
+ try{evaluateAchievementUnlocks();localStorage.setItem(holCareerStorageKey(),JSON.stringify(state))}catch(e){storageError=e}
+ window.holAccount?.changed();
+ if(storageError)window.holAccount?.storageError(storageError);
 }
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),2100)}
 let quickActionObserver=null,quickActionPageId="landing";
@@ -3341,6 +3363,7 @@ const LOGO_DIR="logos/";
 let CUSTOM_USER_TEAM_LOGO="assets/img-c252e09caa654482.webp";
 
 const USER_LOGO_DB="hallOfLegendsAssets",USER_LOGO_STORE="settings",USER_LOGO_KEY="customTeamLogo";
+function holUserLogoKey(){return holCareerOwner==="guest"?USER_LOGO_KEY:USER_LOGO_KEY+":"+holCareerOwner}
 function openUserLogoDB(){
  return new Promise((resolve,reject)=>{
   if(!("indexedDB" in window)){reject(new Error("이 브라우저는 이미지 저장 기능을 지원하지 않습니다."));return}
@@ -3352,19 +3375,19 @@ function openUserLogoDB(){
 async function loadUserTeamLogo(){
  try{
   const db=await openUserLogoDB();
-  const value=await new Promise((resolve,reject)=>{const tx=db.transaction(USER_LOGO_STORE,"readonly");const req=tx.objectStore(USER_LOGO_STORE).get(USER_LOGO_KEY);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});
+   const value=await new Promise((resolve,reject)=>{const tx=db.transaction(USER_LOGO_STORE,"readonly");const req=tx.objectStore(USER_LOGO_STORE).get(holUserLogoKey());req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});
   db.close();if(typeof value==="string"&&/^data:image\/(png|jpeg);base64,/.test(value))CUSTOM_USER_TEAM_LOGO=value;
  }catch(e){console.warn("사용자 로고를 불러오지 못했습니다.",e)}
 }
 async function storeUserTeamLogo(dataUrl){
  const db=await openUserLogoDB();
- await new Promise((resolve,reject)=>{const tx=db.transaction(USER_LOGO_STORE,"readwrite");tx.objectStore(USER_LOGO_STORE).put(dataUrl,USER_LOGO_KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("로고 저장 실패"));tx.onabort=()=>reject(tx.error||new Error("로고 저장 취소"))});
- db.close();CUSTOM_USER_TEAM_LOGO=dataUrl;
+  await new Promise((resolve,reject)=>{const tx=db.transaction(USER_LOGO_STORE,"readwrite");tx.objectStore(USER_LOGO_STORE).put(dataUrl,holUserLogoKey());tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("로고 저장 실패"));tx.onabort=()=>reject(tx.error||new Error("로고 저장 취소"))});
+  db.close();CUSTOM_USER_TEAM_LOGO=dataUrl;window.holAccount?.changed();
 }
 async function clearUserTeamLogo(){
- try{const db=await openUserLogoDB();await new Promise((resolve,reject)=>{const tx=db.transaction(USER_LOGO_STORE,"readwrite");tx.objectStore(USER_LOGO_STORE).delete(USER_LOGO_KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(e){console.warn(e)}
+  try{const db=await openUserLogoDB();await new Promise((resolve,reject)=>{const tx=db.transaction(USER_LOGO_STORE,"readwrite");tx.objectStore(USER_LOGO_STORE).delete(holUserLogoKey());tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(e){console.warn(e)}
  const defaultMatch=document.querySelector("meta[name='default-team-logo']");
- CUSTOM_USER_TEAM_LOGO=DEFAULT_USER_TEAM_LOGO;
+  CUSTOM_USER_TEAM_LOGO=DEFAULT_USER_TEAM_LOGO;window.holAccount?.changed();
 }
 const DEFAULT_USER_TEAM_LOGO=CUSTOM_USER_TEAM_LOGO;
 async function compressUserLogo(file){
@@ -5229,8 +5252,8 @@ function openDock(tab){applyTeamTheme();const overlay=$("dockOverlay"),title=$("
  else if(tab==="league"){title.textContent="리그별 팀 & 로스터";const leagueKeys=LEAGUES.map(x=>x.id);const selected=window.viewLeague||state.league;const teams=OPPONENTS[selected]||[];const rosters=(state.season>=2027?(ROSTERS_BY_LEAGUE_2027[selected]||ROSTERS_BY_LEAGUE[selected]):ROSTERS_BY_LEAGUE[selected])||{};const picked=teams.includes(window.viewTeam)?window.viewTeam:(teams[0]||"");body.innerHTML=`<div class="subhead" style="margin-top:2px">리그 선택</div><div class="team-select league-select-grid">${leagueKeys.map(l=>`<button type="button" class="${selected===l?"active":""}" data-view-league="${l}" aria-pressed="${selected===l}">${leagueLogoMarkup(l)}<strong>${l}</strong><span class="choice-check">✓</span></button>`).join("")}</div><div class="team-current"><span>선택된 리그</span><strong>${selected} ${selected===state.league?"· 내 리그":""}</strong></div><div class="subhead">팀 선택</div><div class="team-select">${teams.map(t=>`<button type="button" class="team-select-card ${picked===t?"active":""}" data-view-team="${t}" aria-pressed="${picked===t}">${teamBadgeMarkup(t)}<strong>${t}</strong><span class="choice-check">✓</span></button>`).join("")}</div><div class="team-current"><span>현재 선택 팀</span><strong>${picked||"팀 선택"}</strong></div><div class="subhead">${picked} · ${selected} ${state.season} 시즌 · 예상 로스터</div>${(rosters[picked]||["로스터 정보 없음"]).map((n,i)=>`<div class="team-roster-line team-roster-face-row">${n!=="미정"&&n!=="공석"?leaguePlayerPortraitMarkup(n,POS[i],picked,state.season):`<span class="league-player-face">?</span>`}<span>${POS[i]||""} · ${n==="미정"||n==="공석"?"선수 미정":n}</span><b>${((ROSTER_STATUS_2027_BY_LEAGUE[selected]||{})[picked]||[])[i]||((selected==="LCK"&&state.season>=2027?(ROSTER_STATUS_2027[picked]||[])[i]:null))||"기존 데이터"}</b></div>`).join("")}<p class="tiny">2027 로스터는 2026년 11월 28일 기준 공개된 구단 발표·계약 유지·언론 보도·예상 후보를 구분해 표시합니다. ‘예상’ 및 ‘발표 대기’는 확정 계약이 아닙니다.</p>`;body.querySelectorAll("[data-view-league]").forEach(b=>b.onclick=()=>{if(b.dataset.viewLeague===window.viewLeague)return;window.viewLeague=b.dataset.viewLeague;window.viewTeam=(OPPONENTS[window.viewLeague]||[])[0];openDock("league")});body.querySelectorAll("[data-view-team]").forEach(b=>b.onclick=()=>{if(b.dataset.viewTeam===picked)return;window.viewLeague=selected;window.viewTeam=b.dataset.viewTeam;openDock("league")})}
  else{title.textContent="기록실";const table=(state.leagueTable||[]).slice().sort(compareLeagueTeams);const rosterNames=Object.entries((state.season>=2027&&state.league==="LCK"?ROSTERS_2027:ROSTERS_BY_LEAGUE[state.league])||{});body.innerHTML=`<div class="stat-grid"><div class="stat"><b>${state.results.length}</b><span>우리 팀 경기</span></div><div class="stat"><b>${state.record.w}</b><span>승리</span></div><div class="stat"><b>${state.record.l}</b><span>패배</span></div></div><div class="subhead">리그 팀 성적</div>${table.map(t=>`<div class="record-row"><span><strong>${t.n}</strong><br><small>${t.played}경기</small></span><span>${t.w}승 ${t.l}패</span></div>`).join("")}<div class="subhead" style="margin-top:15px">타 구단 선수단 및 시즌 기록</div>${rosterNames.map(([team,names])=>`<div class="record-row"><span><strong>${team}</strong><br><small>${names.join(" · ")}</small></span><span>${(state.leagueTable.find(t=>t.n===team)?.played)||0}경기</span></div>`).join("")}<div class="subhead" style="margin-top:15px">우리 팀 선수 누적 기록</div>${state.roster.map(p=>`<div class="record-row"><span><strong>${p.pos} ${p.n}</strong><br><small>${p.stats.games}경기 · ${p.stats.mvp} MVP</small></span><span>${p.stats.k}/${p.stats.d}/${p.stats.a}<br><small>평균 ${(p.stats.rating/(p.stats.games||1)).toFixed(2)}</small></span></div>`).join("")}<p class="tiny">타 구단은 경기 시뮬레이션으로 집계된 팀 성적과 등록 로스터를 표시합니다. 타 구단 개인 KDA는 실제 공식 통계가 아닌 관계로 임의 생성하지 않습니다.</p>`}
  overlay.classList.remove("hidden")}
-async function resetAll(){if(!await holConfirm("현재 커리어를 종료하고 새 게임을 시작할까요?"))return;localStorage.removeItem("legendEsportsCareer");state=null;$("spinBtn").classList.remove("hidden");const old=$("enterSeason");if(old)old.remove();show("landing")}
-$("newCareer").onclick=beginSetup;$("chooseExistingTeam").onclick=beginArchiveSelection;$("archiveYear").onchange=()=>{archiveTeam=null;renderArchive()};$("archiveBack").onclick=()=>show("setup");$("archiveYear").onchange=()=>{archiveTeam=null;renderArchive()};$("archiveStart").onclick=startSelectedTeam;$("tacticBack").onclick=()=>show("dashboard");$("tacticConfirm").onclick=confirmPreMatchTactics;$("continueCareer").onclick=()=>{const raw=localStorage.getItem("legendEsportsCareer");if(!raw){toast("저장된 커리어가 없습니다.");return}try{state=JSON.parse(raw);if(Array.isArray(state.roster)){state.roster=state.roster.map(p=>{if(p.career)return p;const latest=(PLAYERS[p.pos]||[]).find(x=>x.n===p.n&&(x.season||2026)===(p.season||2026));return latest?{...p,id:latest.id,team:latest.team,currentTeam:latest.currentTeam||latest.team,seasonTeam:latest.seasonTeam||latest.team,achievementTeam:latest.achievementTeam||latest.team,ach:latest.ach,r:latest.r,stats:{...latest.stats},ovrModelVersion:34,seasonBalanceVersion:34,nextSeasonTeam:latest.nextSeasonTeam}:p})}normalizeRosterOrder();if(state.rerollsLeft==null)state.rerollsLeft=2;state.roster.forEach(p=>{if(p.contractSeasons==null)p.contractSeasons=0});if(!state.teamColor)state.teamColor=TEAM_COLORS[0].id;if(!state.opponentTeams){state.opponentTeams=(OPPONENTS[state.league]||OPPONENTS.LCK).slice();if(state.opponentTeams.length>=10)state.opponentTeams.splice(Math.floor(Math.random()*state.opponentTeams.length),1)}if(!state.leagueTable){initLeagueTable();state.record={w:0,l:0};state.round=0;state.phase=0;state.results=[];save();}holInitCareerRoster();
+async function resetAll(){if(!await holConfirm("현재 커리어를 종료하고 새 게임을 시작할까요?"))return;localStorage.removeItem(holCareerStorageKey());state=null;window.holAccount?.changed();$("spinBtn").classList.remove("hidden");const old=$("enterSeason");if(old)old.remove();show("landing")}
+$("newCareer").onclick=beginSetup;$("chooseExistingTeam").onclick=beginArchiveSelection;$("archiveYear").onchange=()=>{archiveTeam=null;renderArchive()};$("archiveBack").onclick=()=>show("setup");$("archiveYear").onchange=()=>{archiveTeam=null;renderArchive()};$("archiveStart").onclick=startSelectedTeam;$("tacticBack").onclick=()=>show("dashboard");$("tacticConfirm").onclick=confirmPreMatchTactics;$("continueCareer").onclick=()=>{const raw=localStorage.getItem(holCareerStorageKey());if(!raw){toast("저장된 커리어가 없습니다.");return}try{state=JSON.parse(raw);if(Array.isArray(state.roster)){state.roster=state.roster.map(p=>{if(p.career)return p;const latest=(PLAYERS[p.pos]||[]).find(x=>x.n===p.n&&(x.season||2026)===(p.season||2026));return latest?{...p,id:latest.id,team:latest.team,currentTeam:latest.currentTeam||latest.team,seasonTeam:latest.seasonTeam||latest.team,achievementTeam:latest.achievementTeam||latest.team,ach:latest.ach,r:latest.r,stats:{...latest.stats},ovrModelVersion:34,seasonBalanceVersion:34,nextSeasonTeam:latest.nextSeasonTeam}:p})}normalizeRosterOrder();if(state.rerollsLeft==null)state.rerollsLeft=2;state.roster.forEach(p=>{if(p.contractSeasons==null)p.contractSeasons=0});if(!state.teamColor)state.teamColor=TEAM_COLORS[0].id;if(!state.opponentTeams){state.opponentTeams=(OPPONENTS[state.league]||OPPONENTS.LCK).slice();if(state.opponentTeams.length>=10)state.opponentTeams.splice(Math.floor(Math.random()*state.opponentTeams.length),1)}if(!state.leagueTable){initLeagueTable();state.record={w:0,l:0};state.round=0;state.phase=0;state.results=[];save();}holInitCareerRoster();
  if(state.stoveActive)renderStove();else if(state.finished)finishSeason();
  else if(state.careerMode==="customTeam"&&!state.brandingComplete&&state.roster.length===5)holBrandScreenV519("custom");
  else if(state.roster.length<5)startRecruit();else{renderDashboard();show("dashboard")}}catch(e){toast("저장 데이터를 불러오지 못했습니다.")}};$("shareGame").onclick=async()=>{
@@ -5366,7 +5389,7 @@ applyMatchResult=function(r){
  __v69_applyMatchResult(r);
 };
 
-document.addEventListener("DOMContentLoaded",()=>{loadUserTeamLogo()});
+// Account initialization loads the logo after choosing its storage namespace.
 /* ===== HALL OF LEGENDS 3.2 integrated systems ===== */
 const HOL_TIER_FEES={"S+":120,"S":90,"A+":60,"A":45,"B":25,"C":12,"유망주":5};
 const HOL_TIER_SALARY={"S+":22,"S":16,"A+":11,"A":7.5,"B":4,"C":2,"유망주":1};
@@ -6341,7 +6364,7 @@ body.hol-mobile-scrolling .quick-action-dock{opacity:0!important;transform:trans
 const holShowTitleScreenV520=show;show=function(id){holShowTitleScreenV520(id);document.body.classList.toggle("hol-title-screen",id==="landing")};
 document.body.classList.toggle("hol-title-screen",!document.getElementById("landing")?.classList.contains("hidden"));
 function holRefreshContinue(){
- try{$("continueCareer").classList.toggle("hidden",!localStorage.getItem("legendEsportsCareer"))}catch{}
+ try{$("continueCareer").classList.toggle("hidden",!localStorage.getItem(holCareerStorageKey()))}catch{}
 }
 holRefreshContinue();
 const holShowCareerScreen=show;
@@ -6648,6 +6671,7 @@ html body #dashboard .dashboard-next-match-panel #openMatchTactics{grid-column:2
 html body #dashboard .dashboard-next-match-panel #playMatch{margin-top:7px!important}
 html body #dashboard .dashboard-next-match-panel .quick-row{margin-top:7px!important}
 </style>
+<script src="./account.js"></script>
 </body></html>
 
 

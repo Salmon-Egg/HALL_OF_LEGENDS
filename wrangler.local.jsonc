@@ -1,0 +1,11 @@
+{
+  "name": "hall-of-legends-game",
+  "compatibility_date": "2026-11-30",
+  "pages_build_output_dir": "./dist",
+  "vars": { "APP_ORIGIN": "http://localhost:8788" },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "hall-of-legends-saves-local",
+    "database_id": "local-only"
+  }]
+}

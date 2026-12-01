@@ -2,6 +2,9 @@
 *
 !index.html
 !sw.js
+!career-systems.js
+!account.js
+!account.css
 !manifest.webmanifest
 !assets/
 !assets/**
