@@ -1,0 +1,142 @@
+/* HALL OF LEGENDS 배경음악
+   - 화면(장면)별 곡: TRACKS에 파일만 추가하면 됨. 곡이 없는 장면은 조용히 페이드아웃.
+   - 브라우저 정책상 첫 클릭/터치 뒤에만 재생.
+   - 음소거·볼륨은 localStorage(hol-bgm)에 저장.
+   - 파일은 해당 장면에 처음 들어갈 때만 받음(서비스워커 프리캐시 X).
+   - 반복은 끝나기 직전 같은 곡(목록이면 다음 무작위 곡)을 겹쳐 틀어 끊김 없이 이어붙임.
+   - iOS는 audio.volume이 안 먹어서 Web Audio GainNode로 볼륨/페이드 처리. */
+(function(){
+"use strict";
+const TRACKS={
+ draft:"assets/audio/bgm-draft-v1.m4a",     // 밴픽 진행: Prelude To Battle (사용자 제공, 3분 컷)
+ pickdone:"assets/audio/bgm-pickdone-v1.m4a", // 밴픽 확정(라인 배정·밴픽 완료): Crossroads (사용자 제공)
+ live:"assets/audio/bgm-live-v1.m4a",        // 실시간 경기: Summoner's Rift (사용자 제공, 3분 7초)
+ // 시작화면·메인(홈 등 나머지 화면): 여러 곡을 무작위 순서로 계속 재생
+ menu:["assets/audio/bgm-menu1-v1.m4a","assets/audio/bgm-menu2-v1.m4a","assets/audio/bgm-menu3-v1.m4a","assets/audio/bgm-menu4-v1.m4a"]
+ // result:""  ← 결과 화면 곡이 생기면 추가
+};
+const FADE=1.2;        // 장면 전환 페이드(초)
+const LOOP_XF=2.5;     // 반복 시 겹치는 시간(초)
+const KEY="hol-bgm";
+let cfg={muted:false,vol:.55};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}};
+
+let ctx=null,master=null,unlocked=false,scene="menu",want=null;
+const voices=[]; // {key(장면),src,el,gain,node,level}
+const queues={};
+function nextSrc(key){const t=TRACKS[key];if(!Array.isArray(t))return t;let q=queues[key];if(!q||!q.list.length){const last=q&&q.last;const list=t.slice();for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}if(list.length>1&&list[0]===last)list.push(list.shift());q=queues[key]={list,last}}q.last=q.list.shift();return q.last}
+
+function setupCtx(){
+ if(ctx||!(window.AudioContext||window.webkitAudioContext))return;
+ try{ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination);applyMaster(true)}catch(e){ctx=null}
+}
+function masterLevel(){return cfg.muted?0:Math.max(0,Math.min(1,cfg.vol))}
+function applyMaster(now){
+ if(master){const t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(masterLevel(),t,now?0.001:0.08)}
+ else voices.forEach(v=>{v.el.volume=v.level*masterLevel()});
+}
+function makeVoice(key){const src=nextSrc(key);
+ const el=new Audio();el.preload="auto";el.src=src;el.crossOrigin="anonymous";
+ const v={key,src,el,level:0,gain:null,loopStarted:false,dead:false};
+ if(ctx){try{v.node=ctx.createMediaElementSource(el);v.gain=ctx.createGain();v.gain.gain.value=0;v.node.connect(v.gain);v.gain.connect(master)}catch(e){v.gain=null}}
+ if(!v.gain)el.volume=0;
+ el.addEventListener("timeupdate",()=>{
+  if(v.dead||v.loopStarted||!el.duration||!isFinite(el.duration))return;
+  if(el.duration-el.currentTime<=LOOP_XF&&want===v.key){v.loopStarted=true;startVoice(v.key,LOOP_XF*0.8);fadeTo(v,0,LOOP_XF,true)}
+ });
+ el.addEventListener("ended",()=>{if(!v.dead&&!v.loopStarted&&want===v.key){v.loopStarted=true;startVoice(v.key,0.05)}kill(v)});
+ voices.push(v);return v;
+}
+function fadeTo(v,level,sec,thenKill){
+ v.level=level;
+ if(v.gain){const t=ctx.currentTime,g=v.gain.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(level,t+Math.max(.02,sec))}
+ else{const from=v.el.volume,to=level*masterLevel(),t0=performance.now();clearInterval(v.iv);v.iv=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/(sec*1000));v.el.volume=from+(to-from)*k;if(k>=1)clearInterval(v.iv)},40)}
+ clearTimeout(v.kt);if(thenKill)v.kt=setTimeout(()=>kill(v),sec*1000+80);
+}
+function kill(v){
+ if(v.dead)return;v.dead=true;clearInterval(v.iv);try{v.el.pause()}catch(e){}
+ try{v.node&&v.node.disconnect();v.gain&&v.gain.disconnect()}catch(e){}
+ v.el.removeAttribute("src");try{v.el.load()}catch(e){}
+ const i=voices.indexOf(v);if(i>=0)voices.splice(i,1);
+}
+function startVoice(key,fadeIn){
+ const v=makeVoice(key);
+ const p=v.el.play();if(p&&p.catch)p.catch(()=>{});
+ fadeTo(v,1,fadeIn,false);return v;
+}
+function live(){return voices.filter(v=>!v.dead&&v.level>0)}
+function sync(){
+ want=(unlocked&&!cfg.muted&&!document.hidden)?(TRACKS[scene]?scene:null):null;
+ live().forEach(v=>{if(v.key!==want)fadeTo(v,0,FADE,true)});
+ if(want&&!live().some(v=>v.key===want))startVoice(want,FADE);
+}
+
+/* 장면 판별: 경기 모달(matchOverlay)의 data-mode를 봄 */
+function detect(){
+ const ov=document.getElementById("matchOverlay"),md=document.getElementById("matchModal");
+ if(ov&&md&&!ov.classList.contains("hidden")){
+  const m=md.dataset.mode;
+  if(m==="draft")return document.querySelector("#draftMain .hol-pc")?"pickdone":"draft";if(m==="live")return"live";if(m==="result")return"result";
+ }
+ return"menu";
+}
+let st=0;
+function onDom(){place();if(st)return;st=setTimeout(()=>{st=0;const s=detect();if(s!==scene){scene=s;sync()}place()},250)}
+/* 경기 모달이 열려 있으면 모달 머리(닫기 버튼 옆)에, 아니면 메뉴 곡이 있을 때만 화면 왼쪽 아래에 띄움 */
+function place(){const box=document.getElementById("holBgm");if(!box)return;const ov=document.getElementById("matchOverlay"),head=document.querySelector("#matchModal .modal-head");const open=ov&&head&&!ov.classList.contains("hidden");
+ if(open){if(box.parentNode!==head){const close=head.querySelector("#closeMatch");head.insertBefore(box,close||null)}box.classList.add("in-head");box.hidden=false}
+ else{if(box.parentNode!==document.body)document.body.appendChild(box);box.classList.remove("in-head");box.hidden=!TRACKS.menu}}
+function watch(){
+ const ov=document.getElementById("matchOverlay"),md=document.getElementById("matchModal");
+ if(!ov||!md)return setTimeout(watch,500);
+ const mo=new MutationObserver(onDom);
+ mo.observe(ov,{attributes:true,attributeFilter:["class"]});mo.observe(md,{attributes:true,attributeFilter:["data-mode"]});
+ const body=document.getElementById("matchBody");if(body)new MutationObserver(()=>{if(scene==="draft"||scene==="pickdone")onDom()}).observe(body,{childList:true,subtree:true});
+ onDom();
+}
+
+function unlock(){
+ if(unlocked)return;unlocked=true;setupCtx();
+ if(ctx&&ctx.state==="suspended")ctx.resume().catch(()=>{});
+ ["pointerdown","keydown","touchend"].forEach(t=>removeEventListener(t,unlock,true));
+ sync();
+}
+["pointerdown","keydown","touchend"].forEach(t=>addEventListener(t,unlock,true));
+document.addEventListener("visibilitychange",()=>{if(ctx&&!document.hidden&&ctx.state==="suspended")ctx.resume().catch(()=>{});sync()});
+
+/* UI: 떠 있는 작은 버튼 + 볼륨 팝오버 */
+function ui(){
+ const css=document.createElement("style");css.id="hol-bgm-style";
+ css.textContent=`#holBgm{position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;font:600 12px/1 inherit}
+#holBgmBtn{width:38px!important;height:38px!important;min-height:0!important;border-radius:50%!important;border:1px solid #d8dce2!important;background:rgba(255,255,255,.94)!important;color:#303640!important;box-shadow:0 4px 12px rgba(30,38,50,.14)!important;display:grid!important;place-items:center;padding:0!important;cursor:pointer}
+#holBgmBtn svg{width:18px;height:18px}
+#holBgm.off #holBgmBtn{color:#9aa3af}
+#holBgmPop{position:absolute;z-index:70;font-size:12px;left:0;bottom:46px;background:#fff;border:1px solid #d8dce2;border-radius:12px;box-shadow:0 8px 24px rgba(30,38,50,.18);padding:10px 12px;display:flex;align-items:center;gap:10px;white-space:nowrap;color:#303640}
+#holBgmPop[hidden]{display:none}
+#holBgmPop input{width:120px;accent-color:#b3262f}
+#holBgmPop button{border:1px solid #d8dce2!important;background:#f5f5f3!important;border-radius:8px!important;padding:6px 10px!important;font:inherit;font-size:12px!important;color:#303640!important;cursor:pointer;min-height:0!important;box-shadow:none!important;width:auto!important}
+#holBgm[hidden]{display:none}
+#holBgm.in-head{position:relative!important;left:auto!important;bottom:auto!important;top:auto!important;right:auto!important;z-index:5;margin-left:auto;margin-right:10px;flex:0 0 auto}
+#holBgm.in-head #holBgmBtn{width:34px!important;height:34px!important;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.22)!important;color:#e8ecf2!important;box-shadow:none!important}
+#holBgm.in-head.off #holBgmBtn{color:#7d8796!important}
+#holBgm.in-head #holBgmPop{bottom:auto;top:42px;left:auto;right:0}
+body.has-side-nav #holBgm{left:calc(10px + env(safe-area-inset-left))}
+@media (max-width:1199px){#holBgm{bottom:auto;top:calc(10px + env(safe-area-inset-top));left:auto;right:calc(10px + env(safe-area-inset-right))}#holBgm #holBgmBtn{width:34px!important;height:34px!important}#holBgm:not(.in-head) #holBgmPop{bottom:auto;top:42px;left:auto;right:0}}`;
+ document.head.appendChild(css);
+ const on=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
+ const off=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><path d="M3 3l18 18"/></svg>`;
+ const box=document.createElement("div");box.id="holBgm";
+ box.innerHTML=`<div id="holBgmPop" hidden><span>배경음악</span><input type="range" min="0" max="100" step="1" aria-label="배경음악 볼륨"><button type="button" id="holBgmMute"></button></div><button type="button" id="holBgmBtn" aria-haspopup="true" aria-expanded="false"></button>`;
+ document.body.appendChild(box);
+ const btn=box.querySelector("#holBgmBtn"),pop=box.querySelector("#holBgmPop"),rng=pop.querySelector("input"),mute=pop.querySelector("#holBgmMute");
+ const paint=()=>{const isOff=cfg.muted||cfg.vol<=0;box.classList.toggle("off",isOff);btn.innerHTML=isOff?off:on;btn.setAttribute("aria-label",isOff?"배경음악 꺼짐":"배경음악 켜짐");mute.textContent=cfg.muted?"켜기":"끄기";rng.value=Math.round(cfg.vol*100)};
+ paint();place();
+ btn.addEventListener("click",e=>{e.stopPropagation();pop.hidden=!pop.hidden;btn.setAttribute("aria-expanded",String(!pop.hidden))});
+ mute.addEventListener("click",()=>{cfg.muted=!cfg.muted;if(!cfg.muted&&cfg.vol<=0)cfg.vol=.55;saveCfg();paint();applyMaster();sync()});
+ rng.addEventListener("input",()=>{cfg.vol=rng.value/100;if(cfg.vol>0&&cfg.muted)cfg.muted=false;saveCfg();paint();applyMaster();sync()});
+ document.addEventListener("click",e=>{if(!pop.hidden&&!box.contains(e.target)){pop.hidden=true;btn.setAttribute("aria-expanded","false")}});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{ui();watch()});else{ui();watch()}
+window.holBgm={get scene(){return scene},get voices(){return voices.map(v=>({src:v.src,t:+v.el.currentTime.toFixed(1),lvl:v.level,paused:v.el.paused,_el:v.el}))},get cfg(){return cfg},tracks:TRACKS};
+})();

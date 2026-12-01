@@ -9,6 +9,7 @@
 !match-live.js
 !match-live.css
 !rift-map.js
+!bgm.js
 !manifest.webmanifest
 !assets/
 !assets/**

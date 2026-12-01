@@ -8,6 +8,8 @@ self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise
 function holPut(r,res){if(res&&res.ok){const cp=res.clone();caches.open(CACHE_NAME).then(cache=>cache.put(r,cp))}return res}
 function holNetworkFirst(r,isPage){return fetch(r,{cache:"no-cache"}).then(res=>holPut(r,res)).catch(()=>caches.match(r).then(c=>c||(isPage?caches.match("./index.html"):undefined)).then(c=>c||Response.error()))}
 self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET")return;const u=new URL(r.url);if(u.origin!==self.location.origin)return;
+// 배경음악(오디오)은 서비스워커가 건드리지 않음: 브라우저가 Range 요청으로 필요한 만큼만 받게 둠(캐시 용량·iOS 재생 문제 방지).
+if(/\.(?:m4a|mp3|ogg|opus|wav|aac)$/i.test(u.pathname))return;
 const isPage=r.mode==="navigate"||r.destination==="document";
 if(isPage||/\.(?:html|js|css|webmanifest)$/i.test(u.pathname)){e.respondWith(holNetworkFirst(r,isPage));return}
 e.respondWith(caches.match(r).then(c=>c||fetch(r).then(res=>holPut(r,res)).catch(()=>caches.match("./index.html"))))});
