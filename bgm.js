@@ -174,29 +174,14 @@ body.has-side-nav #holBgm{left:calc(10px + env(safe-area-inset-left))}
  const on=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
  const off=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><path d="M3 3l18 18"/></svg>`;
  const box=document.createElement("div");box.id="holBgm";
-<<<<<<< Updated upstream
  box.innerHTML=`<div id="holBgmPop" hidden><span>배경음악</span><input type="range" min="0" max="100" step="1" aria-label="배경음악 볼륨"><button type="button" id="holBgmMute"></button><div id="holBgmNow"><small></small><button type="button" id="holBgmNext" aria-label="다음 곡">다음 곡 ⏭</button></div></div><button type="button" id="holBgmBtn" aria-haspopup="true" aria-expanded="false"></button>`;
-=======
- box.innerHTML=`<div id="holBgmPop" hidden><span>배경음악</span><input type="range" min="0" max="100" step="1" aria-label="배경음악 볼륨"><button type="button" id="holBgmMute"></button><button type="button" id="holBgmNext" aria-label="다음 곡">다음 곡 ▶▶</button></div><button type="button" id="holBgmBtn" aria-haspopup="true" aria-expanded="false"></button>`;
->>>>>>> Stashed changes
  document.body.appendChild(box);
  const btn=box.querySelector("#holBgmBtn"),pop=box.querySelector("#holBgmPop"),rng=pop.querySelector("input"),mute=pop.querySelector("#holBgmMute"),now=pop.querySelector("#holBgmNow"),nowT=now.querySelector("small"),next=pop.querySelector("#holBgmNext");
  const paintNow=()=>{const list=Array.isArray(TRACKS[scene]);now.hidden=!list||!want;nowT.textContent=nowPlaying()?"♪ "+nowPlaying():""};onTrack=()=>setTimeout(paintNow,0);
  next.addEventListener("click",e=>{e.stopPropagation();skip();paintNow()});
  const paint=()=>{const isOff=cfg.muted||cfg.vol<=0;box.classList.toggle("off",isOff);btn.innerHTML=isOff?off:on;btn.setAttribute("aria-label",isOff?"배경음악 꺼짐":"배경음악 켜짐");mute.textContent=cfg.muted?"켜기":"끄기";rng.value=Math.round(cfg.vol*100)};
  paint();place();
-<<<<<<< Updated upstream
  btn.addEventListener("click",e=>{e.stopPropagation();paintNow();pop.hidden=!pop.hidden;btn.setAttribute("aria-expanded",String(!pop.hidden))});
-=======
- btn.addEventListener("click",e=>{e.stopPropagation();pop.hidden=!pop.hidden;btn.setAttribute("aria-expanded",String(!pop.hidden))});
- const next=pop.querySelector("#holBgmNext");
- // 다음 곡: 여러 곡이 있는 장면(메인 화면)에서만 보임. 지금 곡을 짧게 페이드아웃하고 목록의 다음 곡을 바로 재생.
- const paintNext=()=>{next.hidden=!Array.isArray(TRACKS[scene])};
- btn.addEventListener("click",paintNext);
- next.addEventListener("click",e=>{e.stopPropagation();if(!Array.isArray(TRACKS[scene]))return;
-  if(cfg.muted){cfg.muted=false;if(cfg.vol<=0)cfg.vol=.55;saveCfg();paint();applyMaster()}
-  want=scene;voices.filter(v=>!v.dead&&v.key===scene).forEach(v=>{v.loopStarted=true;fadeTo(v,0,.4,true)});startVoice(scene,.4)});
->>>>>>> Stashed changes
  mute.addEventListener("click",()=>{cfg.muted=!cfg.muted;if(!cfg.muted&&cfg.vol<=0)cfg.vol=.55;saveCfg();paint();applyMaster();sync()});
  rng.addEventListener("input",()=>{cfg.vol=rng.value/100;if(cfg.vol>0&&cfg.muted)cfg.muted=false;saveCfg();paint();applyMaster();sync()});
  document.addEventListener("click",e=>{if(!pop.hidden&&!box.contains(e.target)){pop.hidden=true;btn.setAttribute("aria-expanded","false")}});
