@@ -2419,7 +2419,7 @@ function chooseDraftCandidate(d,side,kind){
   const styleFit=styleBonus[style]?.includes(c.id)?7:0;
   const enemyTarget=enemyPicks.some(e=>counterPickScore(c,e,role)>0)?4:0;
   // Player-specific champion pool and opponent tendencies are meaningful, but not deterministic.
-  const proReal=typeof holProRoleRealism==="function"?holProRoleRealism(c,role,player)+holProDuoRealism(c,role,ownPicks,plan):0;
+  const proReal=typeof holProRoleRealism==="function"?holProRoleRealism(c,role,player)+holProDuoRealism(c,role,ownPicks,plan,player):0;
   const score=proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
   return {c,score,role};
  }).sort((a,b)=>b.score-a.score);
@@ -2557,7 +2557,10 @@ function holQuickAutoDraft(m,opts={}){
 function bestRoleAssignment(picks,roster,side){
  const roles=POS,used=new Set();let best=null,bestScore=-1e9;
  function walk(i,order,score){
-  if(i===roles.length){if(score>bestScore){bestScore=score;best=order.slice();}return;}
+  if(i===roles.length){
+   // 같은 정석 배치끼리는 프로에서 쓰는 봇 듀오 조합 쪽으로 기운다(예: 진+애쉬보다 정석 서폿).
+   let duo=0;try{if(typeof holProDuoRealism==="function")duo=holProDuoRealism(order[3],"ADC",[order[4]],{assign:[{role:"SUP",champ:order[4]}]})*3}catch(e){}
+   if(score+duo>bestScore){bestScore=score+duo;best=order.slice();}return;}
   const role=roles[i];
   const legal=[];const fallback=[];
   picks.forEach((c,j)=>{if(used.has(j))return;(championRoleHints(c.id).includes(role)?legal:fallback).push({c,j});});
@@ -4508,12 +4511,28 @@ function holProRoleRealism(c,role,player){
  if(n<10)return (signature>=12?2:-20)*w;
  return Math.log1p(n)*4.2*w; // 10판≈10점, 100판≈19점, 390판≈25점
 }
-function holProDuoRealism(c,role,ownPicks,plan){
- if(role!=="ADC"&&role!=="SUP")return 0;
- const other=(plan?.assign||[]).find(x=>x&&x.role===(role==="ADC"?"SUP":"ADC")&&x.champ.id!==c.id)?.champ;if(!other)return 0;
+// 봇 듀오 궁합: 프로에서 자주 나온 조합은 가산, 안 나온 조합은 유형에 따라 감점(코그모+니코처럼 안 쓰는 조합은 크게).
+const HOL_DUO_HYPER=["KogMaw","Jinx","Aphelios","Zeri","Twitch","Vayne","Smolder","KaiSa","Xayah","Yunara","Sivir","Kindred"];
+const HOL_DUO_ENCHANT=["Lulu","Milio","Yuumi","Nami","Janna","Karma","RenataGlasc","Soraka","Sona","Braum","Taric","Seraphine"];
+const HOL_DUO_ENGAGE=["Nautilus","Leona","Rell","Rakan","Alistar","Thresh","Pyke","Blitzcrank","Bard","Camille","Poppy","Braum","Maokai","TahmKench","Shen"];
+function holProDuoRealism(c,role,ownPicks,plan,player){
+ // 미드·서폿 겸용(니코 등)은 픽 순간엔 미드로 잡혀도 나중에 서폿으로 가므로, 봇 자리가 비어 있으면 절반 무게로 함께 본다.
+ if(role!=="ADC"&&role!=="SUP"){
+  const assigned=new Set((plan?.assign||[]).filter(x=>x&&x.champ.id!==c.id).map(x=>x.role));
+  const alt=championRoleHints(c.id).filter(r=>(r==="ADC"||r==="SUP")&&!assigned.has(r));
+  return alt.length?Math.min(0,...alt.map(r=>holProDuoRealism(c,r,ownPicks,plan,player)))*.5:0;
+ }
+ const want=role==="ADC"?"SUP":"ADC";
+ const other=(plan?.assign||[]).find(x=>x&&x.role===want&&x.champ.id!==c.id)?.champ||(ownPicks||[]).find(p=>p.id!==c.id&&championRoleHints(p.id).includes(want)&&!championRoleHints(p.id).includes("MID"));
+ if(!other)return 0;
  const adc=holProKey(role==="ADC"?c.id:other.id),sup=holProKey(role==="SUP"?c.id:other.id);
  const n=HOL_PRO_DRAFT_2026.duo[adc+"+"+sup]||0,w=holProMetaWeight();
- return n?Math.log1p(n)*4.5*w:-9*w;
+ if(n)return Math.log1p(n)*4.5*w;
+ const hyper=HOL_DUO_HYPER.includes(adc);
+ let pen=HOL_DUO_ENGAGE.includes(sup)?8:HOL_DUO_ENCHANT.includes(sup)?(hyper?5:11):(hyper?30:20);
+ // 선수 대표픽이면 어색한 조합이라도 덜 깎는다.
+ if(player&&(proChampionPreference(player,c,role)||0)>8)pen*=.5;
+ return -pen*w;
 }
 function holProBanRealism(c){const n=HOL_PRO_DRAFT_2026.ban[holProKey(c.id)]||0;return Math.log1p(n)*2.6*holProMetaWeight()}
 // 팀 컬러: 팀마다 고정된 주 성향(70%) + 가끔 다른 성향(30%).
