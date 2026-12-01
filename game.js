@@ -2475,6 +2475,16 @@ function bestRoleAssignment(picks,roster,side){
  }
  walk(0,[],0);return best||picks.slice(0,5);
 }
+// 밴픽 확정·라인 배정: LCK 중계식 픽 카드(챔피언 로딩 일러스트 + 선수 이름)
+function holPickCard(c,role,player,extra=""){
+ const safe=fmSafeText,art=c?`style="--pc-art:url('https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${encodeURIComponent(c.id)}_0.jpg')"`:"";
+ return `<figure class="hol-pc-card ${c?"":"is-empty"}" ${art}><span class="hol-pc-role">${role}</span><figcaption><strong>${safe(player||"")}</strong><small>${c?safe(c.name):"미정"}</small>${extra}</figcaption></figure>`;
+}
+function holBanStrip(list,label){return `<div class="hol-pc-bans" aria-label="${label}"><span>BAN</span>${(list||[]).map(c=>`<i title="${fmSafeText(c.name)}"><img src="${c.img}" alt="${fmSafeText(c.name)}" onerror="ddImgFix(this)" loading="lazy"></i>`).join("")}</div>`}
+function holPickStage(d,oursHtml,theirsHtml){
+ const enemySide=d.side==="blue"?"red":"blue",opp=d.match?.opponent||"상대 팀";
+ return `<div class="hol-pc-stage" data-our="${d.side}"><div class="hol-pc-team ours">${holBanStrip(d.bans[d.side],"우리 팀 밴")}<div class="hol-pc-row">${oursHtml}</div></div><div class="hol-pc-vs">${teamBadgeMarkup(state.club)}<b>VS</b>${teamBadgeMarkup(opp)}<small>${fmSafeText(state.club)}<br>${d.side==="blue"?"블루":"레드"} 진영</small></div><div class="hol-pc-team theirs">${holBanStrip(d.bans[enemySide],"상대 팀 밴")}<div class="hol-pc-row">${theirsHtml}</div></div></div>`;
+}
 function finishDraft(){
  const d=activeDraft;if(!d)return;
  if(d.assignmentStage)return;
@@ -2486,10 +2496,12 @@ function finishDraft(){
  const autoOurs=bestRoleAssignment(d.picks[d.side],state.roster,d.side);
  const suggestedOurs=autoOurs.length===5?autoOurs:d.picks[d.side].slice(0,5);
  const options=d.picks[d.side].map(c=>`<option value="${c.id}">${c.name}</option>`).join("");
- $("draftMain").innerHTML=`<div class="draft-turn"><div class="draft-step">FINAL ROLE ASSIGNMENT</div><strong>자동 라인 배정 완료 · 필요하면 직접 수정하세요</strong><div class="tiny">챔피언의 프로 주 포지션과 선수 선호도를 기준으로 라인을 먼저 배정했습니다. 자동 배정이 마음에 들지 않으면 아래 선택창에서 원하는 챔피언으로 바꾼 뒤 확정할 수 있습니다.</div></div><div class="draft-list" style="margin-top:10px"><h4>우리 팀 라인 배정</h4>${POS.map((role,i)=>`<label style="display:block;margin:9px 0;font-weight:800">${role}<select class="role-assign" data-role="${role}" style="display:block;width:100%;padding:12px;margin-top:4px;border-radius:9px;border:1px solid #b9c3d0;background:#fff;color:#172033"><option value="">선수 선택</option>${options}</select></label>`).join("")}<div id="assignFeedback" class="draft-feedback">자동 배정된 라인업입니다. 원하는 대로 수정한 뒤 확정하세요.</div><button type="button" id="confirmRoleAssignment" style="width:100%;position:relative;z-index:5;pointer-events:auto">라인업 확정 및 경기 분석 →</button></div><div class="draft-columns" style="margin-top:10px"><div class="draft-list"><h4>상대 팀 예상 라인업</h4>${d.aiAssigned.map((c,i)=>draftRow(c,false,POS[i])).join("")}</div><div class="draft-list"><h4>상대 팀 밴</h4>${d.bans[enemySide].map(c=>draftRow(c,true)).join("")}</div></div>`;
+ const playerName=i=>state.roster?.[i]?.n||POS[i],oppNames=opponentRosterForDraft(d);
+ $("draftMain").innerHTML=`<section class="hol-pc"><header class="hol-pc-head"><span>라인 배정</span><strong>자동 라인 배정 완료</strong><p>챔피언의 프로 주 포지션과 선수 선호도로 먼저 배정했어요. 바꾸려면 카드 아래에서 챔피언을 고른 뒤 확정하세요.</p></header>${holPickStage(d,POS.map((role,i)=>`<div class="hol-pc-slot" data-slot="${i}">${holPickCard(null,role,playerName(i))}<label><span class="sr-only">${role} 챔피언</span><select class="role-assign" data-role="${role}"><option value="">선택</option>${options}</select></label></div>`).join(""),d.aiAssigned.map((c,i)=>holPickCard(c,POS[i],oppNames[i])).join(""))}<div id="assignFeedback" class="hol-pc-feedback">자동 배정된 라인업입니다. 원하는 대로 수정한 뒤 확정하세요.</div><button type="button" id="confirmRoleAssignment" class="hol-pc-go">라인업 확정 및 경기 분석 →</button></section>`;
  const selects=[...document.querySelectorAll(".role-assign")];
  const firstFive=suggestedOurs;
- selects.forEach((sel,i)=>{sel.value=firstFive[i]?.id||"";sel.onchange=()=>{const vals=selects.map(x=>x.value).filter(Boolean);selects.forEach(x=>[...x.options].forEach(o=>{if(o.value)o.disabled=vals.includes(o.value)&&o.value!==x.value}));}});
+ const paint=(sel,i)=>{const slot=sel.closest(".hol-pc-slot"),card=slot?.querySelector(".hol-pc-card");if(card)card.outerHTML=holPickCard(d.picks[d.side].find(c=>c.id===sel.value),POS[i],playerName(i));};
+ selects.forEach((sel,i)=>{sel.value=firstFive[i]?.id||"";paint(sel,i);sel.onchange=()=>{paint(sel,i);const vals=selects.map(x=>x.value).filter(Boolean);selects.forEach(x=>[...x.options].forEach(o=>{if(o.value)o.disabled=vals.includes(o.value)&&o.value!==x.value}));}});
  const confirmButton=$("confirmRoleAssignment");
  const confirmLineup=()=>{
   const feedback=$("assignFeedback");
@@ -2559,7 +2571,8 @@ function finalizeDraft(d,ours,theirs){
  const draftEdge=compEdge+metaEdge+masteryEdge+roleEdge+matchupEdge+tempoEdge+objectiveEdge;
  const bonus=Math.max(-18,Math.min(18,draftEdge+(avgMastery-78)*.025+banScore+proDataEdge));
  d.result={ours,theirs,bans:d.bans,side:d.side,bonus,draftEdge,proDataEdge,proDataSource:PRO_DRAFT_DATA.source,proDataSnapshot:PRO_DRAFT_DATA.snapshot,paceProfile,enemyPaceProfile,rolePenalty,enemyRolePenalty,offRoleDetails,avgMastery,avgEnemyMastery,metaFit,enemyMetaFit,compScore,enemyScore,compReasons:comp.reasons,enemyCompReasons:enemyComp.reasons,matchupEdge:matchup.edge,matchupReasons:matchup.reasons,metaVersion:state.league==="LPL"?COMPETITIVE_DB.lpl.updated:COMPETITIVE_DB.updated,metaSource:COMPETITIVE_DB.source,masteryRows,playerStats:state.roster.map(p=>({name:p.n,stats:getPlayerCompetitiveStats(p.n)}))};
- $("draftMain").innerHTML=`<div class="draft-turn"><div class="draft-step">DRAFT COMPLETE</div><strong>밴픽 및 라인업이 확정되었습니다.</strong><div class="tiny">우리 팀 밴픽 전력 보정 ${bonus>=0?"+":""}${bonus.toFixed(2)} · 조합 점수 ${compScore}/10 (상대 ${enemyScore}/10)<br><small>우리 조합: ${comp.reasons.join(" · ")}<br>상대 조합: ${enemyComp.reasons.join(" · ")}</small><br><small>선수별 숙련도 평균 ${avgMastery.toFixed(0)}/100 · 오프롤 ${rolePenalty}명${offRoleDetails.length?` · ${offRoleDetails.map(x=>`${x.role} ${x.champion}`).join(", ")} 부적합`:" · 전 포지션 적합"}</small></div></div><div class="draft-columns"><div class="draft-list"><h4>우리 팀 픽</h4>${ours.map((c,i)=>draftRow(c,false,POS[i])+`<div class="tiny">숙련도 ${masteryRows[i].score}/100 · ${PLAYER_CHAMPION_MASTERY[roster[i].n]?.[c.id]?"선수별 표본 확인": "프로 선수 기본 숙련도 추정"}</div>`).join("")}<h4>우리 팀 밴</h4>${d.bans[d.side].map(c=>draftRow(c,true)).join("")}</div><div class="draft-list"><h4>상대 팀 픽</h4>${theirs.map((c,i)=>draftRow(c,false,POS[i])).join("")}<h4>상대 팀 밴</h4>${d.bans[enemySide].map(c=>draftRow(c,true)).join("")}</div></div><button type="button" id="draftStartMatch" style="width:100%;margin-top:12px">이 밴픽으로 경기 시작 →</button>`;
+ const sign=v=>(v>=0?"+":"")+v.toFixed(1),oppNames=opponentRosterForDraft(d);
+ $("draftMain").innerHTML=`<section class="hol-pc is-final"><header class="hol-pc-head"><span>밴픽 완료</span><strong>밴픽 및 라인업 확정</strong><dl class="hol-pc-stats"><div><dt>밴픽 전력 보정</dt><dd class="${bonus>=0?"up":"down"}">${sign(bonus)}</dd></div><div><dt>조합 점수</dt><dd>${compScore}<small> / 10 · 상대 ${enemyScore}</small></dd></div><div><dt>평균 숙련도</dt><dd>${avgMastery.toFixed(0)}</dd></div><div><dt>오프롤</dt><dd class="${rolePenalty?"down":""}">${rolePenalty}명</dd></div></dl></header>${holPickStage(d,ours.map((c,i)=>holPickCard(c,POS[i],roster[i].n,`<em title="${PLAYER_CHAMPION_MASTERY[roster[i].n]?.[c.id]?"선수별 표본 확인":"프로 선수 기본 숙련도 추정"}">숙련 ${masteryRows[i].score}</em>`)).join(""),theirs.map((c,i)=>holPickCard(c,POS[i],oppNames[i])).join(""))}<details class="hol-pc-notes"><summary>조합 분석</summary><p><b>우리 조합</b>${comp.reasons.join(" · ")}</p><p><b>상대 조합</b>${enemyComp.reasons.join(" · ")}</p>${offRoleDetails.length?`<p><b>오프롤</b>${offRoleDetails.map(x=>`${x.role} ${x.champion}`).join(", ")} 부적합</p>`:""}</details><button type="button" id="draftStartMatch" class="hol-pc-go">이 밴픽으로 경기 시작 →</button></section>`;
  $("draftStartMatch").onclick=()=>{state.currentDraft=d.result;showMatchLoading()};
 }
 function compositionAnalysis(picks){
