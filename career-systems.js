@@ -145,8 +145,11 @@ function holGrowPlayer(player, performance, games=0, training=0) {
   const ceiling=legacyYoung?Math.min(HOL_CAREER_MAX_OVERALL,data.potential):Math.min(HOL_CAREER_MAX_OVERALL,historic?Math.min(data.potential,Math.max(player.r,Number(data.peak)||player.r)):data.potential);
   const gap=Math.max(0,ceiling-player.r);
   const youth=age<=20?2.7:age<=23?1.9:age<=25?1.2:age<=27?.65:.35;
-  const development=age<declineAge&&games?
+  const rawDevelopment=age<declineAge&&games?
     Math.min(gap,(youth*(1+.37*performance)+training*Math.max(0,(29-age)/11))*(.38+.62*Math.min(1,gap/8))*Math.min(1,games/8)):0;
+  // 상위권일수록 성장이 느리다: 한 시즌에 확 크지 않고 여러 시즌에 걸쳐 오른다.
+  const highDamp=player.r>=95?.35:player.r>=92?.5:player.r>=88?.7:1;
+  const development=Math.min(rawDevelopment*highDamp,player.r>=90?1.2:2.5);
   const aging=age<declineAge?0:(age<=29?.65:age===30?1.4:age<=32?2.5:3.6)
     *resilience*(1-.35*performance);
   const form=age>=24&&age<declineAge&&games?Math.min(0,performance)*.45:0;
