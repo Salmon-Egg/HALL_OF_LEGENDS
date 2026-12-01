@@ -575,3 +575,13 @@ html body #matchModal #draftConfirm{border:0;background:#b3262f!important;color:
 html body #matchModal #draftConfirm:hover:not(:disabled){background:#c30010!important}
 html body #matchModal #draftAuto{border-color:#3a4c5a}
 html body #matchModal .hol-draft-notes,html body #matchModal .hol-draft-source{border-top-color:#2a3943}
+
+/* hol-v5-39 블루 왼쪽·레드 오른쪽 통일, 다전제 승수 */
+@media (min-width:1000px){
+html body #matchModal .hol-live[data-our=red] #liveOurLineup{grid-area:theirs!important}
+html body #matchModal .hol-live[data-our=red] #liveTheirLineup{grid-area:ours!important}
+}
+html body #matchModal .hol-live-series{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#fff;color:#20232A;font:800 13px/1.3 inherit;font-style:normal;vertical-align:middle}
+html body #matchModal .hol-live-series[hidden]{display:none}
+html body #matchModal [data-color=red] .hol-live-series{background:#c30010;color:#fff}
+html body #matchModal [data-color=blue] .hol-live-series{background:#2b6cd6;color:#fff}
