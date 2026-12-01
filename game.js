@@ -4251,12 +4251,14 @@ function holAiTeamRating(name,season){
   });
  };}
 
-/* ===== V5.38: 아카이브 팀 추가·보강 (2012 CJ 엔투스 프로스트, 2014 KT 애로우즈, 2022 JDG, 2024 LNG, 2019 G2·2020 쑤닝 대표픽/사진) =====
+/* ===== V5.38: 아카이브 팀 추가·보강 (2012 CJ 엔투스 프로스트, 2014 KT 애로우즈, 2022 JDG, 2024 LNG, 2023 TES, 2021 FPX, 2019 G2·2020 쑤닝 대표픽/사진) =====
    대표픽: Leaguepedia ScoreboardPlayers 해당 연도 팀 경기 기록(경기수/승률). 사진·로고: Leaguepedia(static.wikia.nocookie.net). */
 for(const [pos,name,team,year,r,ach] of [
  ["TOP","Shy","CJ Entus Frost",2012,91,"월즈 준우승"],["JUG","CloudTemplar","CJ Entus Frost",2012,92,"월즈 준우승"],["MID","RapidStar","CJ Entus Frost",2012,90,"월즈 준우승"],["ADC","Woong","CJ Entus Frost",2012,89,"월즈 준우승"],["SUP","MadLife","CJ Entus Frost",2012,95,"월즈 준우승"],
  ["TOP","369","JD Gaming",2022,93,"LPL 우승"],["JUG","Kanavi","JD Gaming",2022,96,"LPL 우승"],["MID","Yagao","JD Gaming",2022,91,"LPL 우승"],["ADC","Hope","JD Gaming",2022,92,"LPL 우승"],["SUP","Missing","JD Gaming",2022,93,"LPL 우승"],
  ["TOP","Zika","LNG Esports",2024,90,"월즈 진출"],["JUG","Weiwei","LNG Esports",2024,91,"월즈 진출"],["MID","Scout","LNG Esports",2024,95,"월즈 진출"],["ADC","GALA","LNG Esports",2024,94,"월즈 진출"],["SUP","Hang","LNG Esports",2024,91,"월즈 진출"],
+ ["TOP","Wayward","Top Esports",2023,90,"월즈 진출"],["JUG","Tian","Top Esports",2023,94,"월즈 진출"],["MID","Rookie","Top Esports",2023,95,"월즈 진출"],["ADC","JackeyLove","Top Esports",2023,95,"월즈 진출"],["SUP","Mark","Top Esports",2023,92,"월즈 진출"],
+ ["TOP","Nuguri","FunPlus Phoenix",2021,93,"LPL 2021"],["JUG","Tian","FunPlus Phoenix",2021,92,"LPL 2021"],["MID","Doinb","FunPlus Phoenix",2021,94,"LPL 2021"],["ADC","Lwx","FunPlus Phoenix",2021,91,"LPL 2021"],["SUP","Crisp","FunPlus Phoenix",2021,92,"LPL 2021"],
  ["TOP","Ssumday","KT Rolster Arrows",2014,91,"LCK 우승"],["JUG","KaKAO","KT Rolster Arrows",2014,94,"LCK 우승"],["MID","Rookie","KT Rolster Arrows",2014,93,"LCK 우승"],["ADC","Arrow","KT Rolster Arrows",2014,92,"LCK 우승"],["SUP","Hachani","KT Rolster Arrows",2014,90,"LCK 우승"]
 ]){
  addHistoricSeasonCard(pos,name,team,year,r);
@@ -4296,9 +4298,20 @@ for(const [pos,name,team,year,r,ach] of [
   scout:[2024,[["Azir",14,8],["Corki",13,8],["Yone",12,8],["Tristana",11,7],["Ahri",8,5]]],
   gala:[2024,[["Senna",15,9],["Ezreal",13,8],["Varus",13,7],["Jhin",9,6],["KaiSa",8,5]]],
   hang:[2024,[["Nautilus",18,12],["Rakan",16,8],["Leona",10,8],["Rell",10,7],["Alistar",7,2]]],
+  "tian#2023":[2023,[["Sejuani",26,13],["MonkeyKing",19,9],["Vi",18,13],["Maokai",17,13],["LeeSin",7,4]]],
+  "rookie#2023":[2023,[["Jayce",20,15],["Ahri",19,13],["Azir",15,8],["Annie",7,3],["LeBlanc",7,4]]],
+  "jackeylove#2023":[2023,[["Varus",17,10],["Xayah",17,6],["Lucian",14,10],["Zeri",12,5],["Aphelios",10,5]]],
+  "nuguri#2021":[2021,[["Jayce",24,15],["Gnar",19,13],["Kennen",10,8],["Renekton",8,7],["Irelia",7,5]]],
+  "tian#2021":[2021,[["Viego",15,13],["Volibear",10,6],["Hecarim",8,6],["Olaf",8,6],["Diana",7,5]]],
+  "doinb#2021":[2021,[["Orianna",14,12],["Viktor",12,7],["Kled",10,6],["Akali",7,6],["Rumble",7,3]]],
+  "lwx#2021":[2021,[["KaiSa",30,21],["Aphelios",21,14],["Tristana",15,10],["Varus",11,7],["Senna",7,5]]],
+  "crisp#2021":[2021,[["Rell",26,18],["Leona",14,7],["Thresh",13,10],["Alistar",12,8],["Rakan",10,9]]],
+  wayward:[2023,[["KSante",20,14],["Gragas",9,6],["Gnar",8,4],["Ornn",7,5],["Renekton",7,2]]],
+  mark:[2023,[["Nautilus",26,15],["Nami",13,9],["Lulu",10,6],["Rakan",10,3],["Milio",7,4]]],
   swordart:[2020,[["Leona",25,18],["Nautilus",20,11],["Bard",17,11],["TahmKench",13,5],["Thresh",12,6]]]
  };
- for(const [key,[year,list]] of Object.entries(rows)){
+ for(const [rawKey,[year,list]] of Object.entries(rows)){
+  const key=rawKey.split("#")[0];
   FM_SIGNATURE_CATALOG[key]=FM_SIGNATURE_CATALOG[key]||{};
   if(!FM_SIGNATURE_CATALOG[key][String(year)])FM_SIGNATURE_CATALOG[key][String(year)]=sig(year,lp,list);
  }
@@ -4315,6 +4328,12 @@ for(const [pos,name,team,year,r,ach] of [
   ["bin","2/26/SN_Bin_2020_WC.png",2020,"Suning"],["sofm","8/83/SN_SofM_2020_WC.png",2020,"Suning"],
   ["angel","e/e4/SN_Angel_2020_WC.png",2020,"Suning"],["huanfeng","4/46/SN_huanfeng_2020_WC.png",2020,"Suning"],
   ["swordart","1/18/SN_SwordArt_2020_WC.png",2020,"Suning"],
+  ["wayward","6/6b/TES_Wayward_2023_Split_2.png",2023,"Top Esports"],["tian","b/b4/TES_Tian_2023_Split_2.png",2023,"Top Esports"],
+  ["rookie","e/e4/TES_Rookie_2023_Split_1.png",2023,"Top Esports"],["jackeylove","1/1c/TES_JackeyLove_2023_Split_2.png",2023,"Top Esports"],
+  ["mark","d/d8/TES_Mark_2023_Split_2.png",2023,"Top Esports"],
+  ["nuguri","9/94/FPX_Nuguri_2021_WC.png",2021,"FunPlus Phoenix"],["tian","9/9e/FPX_Tian_2021_WC.png",2021,"FunPlus Phoenix"],
+  ["doinb","f/ff/FPX_Doinb_2021_WC.png",2021,"FunPlus Phoenix"],["lwx","3/3e/FPX_Lwx_2021_WC.png",2021,"FunPlus Phoenix"],
+  ["crisp","2/22/FPX_Crisp_2021_WC.png",2021,"FunPlus Phoenix"],
   ["369","b/bc/JDG_369_2022_Worlds.png",2022,"JD Gaming"],["kanavi","b/bb/JDG_Kanavi_2022_Worlds.png",2022,"JD Gaming"],
   ["yagao","0/0e/JDG_Yagao_2022_Worlds.png",2022,"JD Gaming"],["hope","2/22/JDG_Hope_2022_Worlds.png",2022,"JD Gaming"],
   ["missing","a/af/JDG_Missing_2022_Worlds.png",2022,"JD Gaming"],
