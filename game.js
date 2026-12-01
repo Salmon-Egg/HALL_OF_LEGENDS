@@ -2369,9 +2369,13 @@ function chooseDraftCandidate(d,side,kind){
  };
  const pickCount=ownPicks.length;
  if(kind==="ban"){
+  // 2차 밴은 아직 픽이 남은 라인만 노린다(holBanFocusRoles 참고).
+  const enemyOpen=holBanFocusRoles(d,side);
   const scored=pool.map(c=>{
+   if(!championRoleHints(c.id).some(r=>enemyOpen.has(r)))return {c,score:-999};
    let playerThreat=0,metaThreat=0;
    POS.forEach((role,i)=>{
+    if(!enemyOpen.has(role))return;
     const player=enemyByRole[role];
     const pref=proChampionPreference(player,c,role);
     const mastery=getChampionMastery(player,c,role,88);
@@ -2389,7 +2393,7 @@ function chooseDraftCandidate(d,side,kind){
    return {c,score:playerThreat+metaThreat+directThreat+roleTarget+contestedThreat+banReal+Math.min(0,usable)*.3+Math.random()*10};
   }).sort((a,b)=>b.score-a.score);
   // Choose from several credible threats, not the same top ban every game.
-  const shortlist=scored.slice(0,Math.min(7,scored.length));
+  const viableBans=scored.filter(x=>x.score>-900),shortlist=(viableBans.length?viableBans:scored).slice(0,7);
   return shortlist[Math.floor(Math.random()*shortlist.length)]?.c||scored[0]?.c||pool[0];
  }
  const currentPlan=rolePlanForPartialPicks(ownPicks,roster);
@@ -4684,7 +4688,7 @@ function holNormalizeCareerLeague(){
  }
  function compute(d){
   const enemy=d.side==="blue"?"red":"blue",names=opponentRosterForDraft(d),season=Number(state?.season)||2027;
-  const open=openEnemyRoles(d,enemy),w=holProMetaWeight();
+  const open=holBanFocusRoles(d,d.side),w=holProMetaWeight();
   const out=[];
   for(const c of d.champions){
    if(d.used.includes(c.id))continue;
@@ -4833,3 +4837,27 @@ function holSeriesNextSide(prevResult){return prevResult?.win?"red":"blue"}
  add("gorilla",2017,["Thresh","Rakan","Braum","Taric","Karma"]);
  add("life",2023,["Nautilus","Rakan","Rell","Alistar"]);
 }
+
+/* V5.47: 2차 밴 대상 라인. 상대가 이미 채운 라인 챔피언은 밴해도 의미가 없고,
+   우리가 아직 뽑을 라인(예: 봇 듀오)이 상대에게도 비어 있으면 그 라인을 먼저 노린다(맞라인 견제·카운터 차단). */
+function holOpenRoles(picks,names){
+ if(!picks?.length)return new Set(POS);
+ try{const plan=rolePlanForPartialPicks(picks,(names||[]).map(n=>({n:n?.n||n})));const taken=new Set((plan?.assign||[]).filter(Boolean).map(x=>x.role));return new Set(POS.filter(r=>!taken.has(r)))}catch(e){return new Set(POS)}
+}
+function holBanFocusRoles(d,side){
+ const enemy=side==="blue"?"red":"blue",ours=side===d.side;
+ const ownNames=ours?state.roster.map(p=>p.n):opponentRosterForDraft(d),enemyNames=ours?opponentRosterForDraft(d):state.roster.map(p=>p.n);
+ const enemyOpen=holOpenRoles(d.picks[enemy],enemyNames),ownOpen=holOpenRoles(d.picks[side],ownNames);
+ const both=new Set([...enemyOpen].filter(r=>ownOpen.has(r)));
+ return both.size?both:enemyOpen;
+}
+/* V5.47: 포지션 표를 2026 프로 픽 기록으로 넓힌다. 한 라인에서 프로 경기 3판 이상 나온 챔피언은 그 라인을 정석으로 본다
+   (미드 레넥톤처럼 실제로 쓰이는 플렉스 픽이 오프롤로 잡히던 문제). 기존 주 포지션 순서는 그대로 두고 뒤에 붙인다. */
+(function(){
+ const FLEX={Renekton:["MID"],Gragas:["MID","SUP"],Lucian:["MID"],Vladimir:["MID"],Pantheon:["TOP"],Sett:["MID"],Kennen:["MID"],Gnar:["MID"],Sion:["MID","SUP"],Galio:["JUG"],Swain:["TOP"],Neeko:["TOP"],Seraphine:["MID"],Ziggs:["MID"],Ashe:["MID"]};
+ const add=(id,role)=>{const key=Object.keys(CHAMPION_ROLE_MAP).find(k=>k.toLowerCase()===String(id).toLowerCase())||id;const list=CHAMPION_ROLE_MAP[key]||(CHAMPION_ROLE_MAP[key]=[]);if(!list.includes(role))list.push(role)};
+ for(const [role,table] of Object.entries(HOL_PRO_DRAFT_2026.role)){
+  Object.entries(table).sort((a,b)=>b[1]-a[1]).forEach(([id,n])=>{if(n>=3)add(id,role)});
+ }
+ for(const [id,roles] of Object.entries(FLEX))roles.forEach(r=>add(id,r));
+})();
