@@ -4,8 +4,20 @@ const HOL_CAREER_ATTRIBUTES = ["laning", "mechanics", "teamfight", "macro", "con
 const HOL_BIRTH_YEARS = {
   faker:1996, peanut:1998, deft:1996, theshy:1999, ning:1998, rookie:1997, jackeylove:2000, baolan:1999,
   zeus:2004, oner:2002, gumayusi:2002, keria:2002, doran:2000, chovy:2001, ruler:1998, canyon:2001,
-  kiin:1999, peyz:2005, showmaker:2000, beryl:1997, impact:1995, caps:1999, rekkles:1996, diable:2007, viper:2000, kanavi:2000, siwoo:2007
+  kiin:1999, peyz:2005, showmaker:2000, beryl:1997, impact:1995, caps:1999, rekkles:1996, diable:2007, viper:2000, kanavi:2000, siwoo:2007,
+  // 2026-12-01 추가분(기억 기반, Liquipedia 대조 필요). 여기 없는 선수는 추정 나이로 표시된다.
+  uzi:1997, jankos:1995, perkz:1998, mata:1994, khan:1995, knight:2000, bin:2003, smeb:1995, wunder:1998, score:1992,
+  bdd:1999, mikyx:1998, marin:1994, scout:1998, zeka:2002, doinb:1996, pray:1994, delight:2002, bengi:1993, dandy:1993,
+  insec:1995, pawn:1997, imp:1996, bang:1996, lehends:1998, meiko:1998, corejj:1994, wolf:1996, gorilla:1994, swordart:1994,
+  kingen:2000, duke:1994, xpeke:1990, toyz:1993, crown:1995, piglet:1995, ghost:1998, looper:1994, pyosik:2000, kuro:1995,
+  xiaohu:1998, ming:1998, yagao:1998, rascal:1996, clid:2000, teddy:1998, brokenblade:2000, blaber:2000, zven:1997, aiming:2000,
+  cuzz:1999, ambition:1992, flandre:1998, cuvee:1995, sofm:1998, morgan:2000, canna:2000, "hans sama":1999, razork:2000,
+  elyoya:2000, inspired:2002, vulcan:1998
 };
+// 이 연도보다 앞선 카드는 "그 시즌의 기량을 담은 과거 카드"로 보고 더 성장하지 않는다(나이에 따른 하락만 적용).
+const HOL_CURRENT_CARD_YEAR = 2026;
+// 어떤 카드도 이 능력치를 넘지 않는다.
+const HOL_CAREER_MAX_OVERALL = 99;
 const HOL_AGING_PROFILES = {faker:[30,.57], peanut:[29,.68], deft:[30,.66]};
 const HOL_CAREER_TIER_FLOORS = {"S+":95, S:92, "A+":89, A:86, B:82, C:78, "유망주":68};
 const HOL_TRAINING_PLANS = [
@@ -77,7 +89,8 @@ function holInitCareerRoster() {
       const offset=original-holCareerOverall(abilities);
       for(const key of ["laning","teamfight","macro"])abilities[key]+=offset;
       const prospectRoll=82+Math.round((hash%16+(hash>>>8)%16+(hash>>>16)%16)/3);
-      const potential=prospect?Math.max(original,prospectRoll):original+3+hash%13;
+      const historic=!prospect&&holCardYear(player)<HOL_CURRENT_CARD_YEAR;
+      const potential=Math.min(HOL_CAREER_MAX_OVERALL,Math.max(original,historic?original:prospect?Math.max(original,prospectRoll):original+3+hash%13));
       const longevity=HOL_AGING_PROFILES[holCareerKey(player)]||
         [28+((longevityHash>>>20)%5===0?1:0),.87+(longevityHash>>>24)%27/100];
       const pastSeasons=legacy?Math.max(0,(Number(player.contractSeasons)||0)-
@@ -103,7 +116,10 @@ function holCareerPerformance(games, average, mvps, titleBonus) {
 function holGrowPlayer(player, performance, games=0, training=0) {
   const data=player.career, age=data.age+1, hash=holCareerHash(holCareerKey(player));
   const [declineAge,resilience]=data.longevity;
-  const gap=Math.max(0,data.potential-player.r);
+  // 기존 세이브의 과거 카드도 여기서 성장을 막고, 모든 카드는 상한 99를 넘지 않게 한다.
+  const historic=!data.prospect&&holCardYear(player)<HOL_CURRENT_CARD_YEAR;
+  const ceiling=Math.min(HOL_CAREER_MAX_OVERALL,historic?Math.min(data.potential,Math.max(player.r,Number(data.peak)||player.r)):data.potential);
+  const gap=Math.max(0,ceiling-player.r);
   const youth=age<=20?2.7:age<=23?1.9:age<=25?1.2:age<=27?.65:.35;
   const development=age<declineAge&&games?
     Math.min(gap,(youth*(1+.37*performance)+training*Math.max(0,(29-age)/11))*(.38+.62*Math.min(1,gap/8))*Math.min(1,games/8)):0;
@@ -119,11 +135,12 @@ function holGrowPlayer(player, performance, games=0, training=0) {
       aging*(strengths[i]+variation)+form),3);
   }
   const overall=holCareerOverall(next);
-  if(overall>data.potential){
-    const excess=overall-data.potential;
+  const cap=Math.max(ceiling,Math.min(HOL_CAREER_MAX_OVERALL,player.r));
+  if(overall>cap){
+    const excess=overall-cap;
     for(const key of ["laning","teamfight","macro"])next[key]-=excess;
   }
-  const updated={...player, r:holCareerOverall(next), abilities:{...next}, career:{...data,age,abilities:next}};
+  const updated={...player, r:holCareerOverall(next), abilities:{...next}, career:{...data,age,abilities:next,peak:Math.max(Number(data.peak)||0,Math.min(HOL_CAREER_MAX_OVERALL,player.r))}};
   delete updated.phaseStats;
   return updated;
 }
