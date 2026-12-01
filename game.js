@@ -2848,7 +2848,7 @@ function* simulateMatchSteps(m,live=null){
  const lanes=[0,2,3,4].map(i=>{const my=draft.ours?.[i],en=draft.theirs?.[i],mu=my&&en?lm(normalizeChampionId(my.id),normalizeChampionId(en.id)):0,sk=(buildInGamePhaseStats(myRoster[i],POS[i]).earlyLane||80)-(buildInGamePhaseStats(enemyRoster[i],POS[i]).earlyLane||80);return {i,my,en,mu,sk,eff:mu*2*(sk*mu<0?Math.max(0,1-Math.abs(sk)*.1):1),w:INGAME_PHASES[0].roles[POS[i]]||.2,e:mu*2+sk*.35}});
  const laneEdge=lanes.reduce((v,l)=>v+l.eff*l.w,0)/lanes.reduce((v,l)=>v+l.w,0);
  const keyAt=t=>t<6?"earlyLane":t<10?"firstObjective":t<15?"objectiveTrade":t<21?"midLane":t<28?"objectiveControl":"lateGame";
- const WK=[.9,.7,1.3,1.5,.4],WD=[.8,.9,1.1,1.1,1.2],WA=[.5,1.2,.9,.6,1.8];
+ const WK=[.9,.7,1.3,1.5,.25],WD=[.8,.9,1.1,1.1,1.2],WA=[.5,1.2,.9,.6,1.8];
  const wp=(w,...ex)=>{const ww=w.map((x,i)=>ex.includes(i)?0:x);let r=R()*ww.reduce((a,b)=>a+b,0);for(let i=0;i<ww.length;i++){r-=ww[i];if(r<=0)return i}return ww.length-1};
  const K=[[0,0,0,0,0],[0,0,0,0,0]],D=[[0,0,0,0,0],[0,0,0,0,0]],A=[[0,0,0,0,0],[0,0,0,0,0]],k=[0,0];
  const fight=(s,n)=>{for(let i=0;i<n;i++){const a=wp(WK),d=wp(WD);K[s][a]++;D[1-s][d]++;k[s]++;const a1=wp(WA,a);A[s][a1]++;if(R()<.6)A[s][wp(WA,a,a1)]++}};

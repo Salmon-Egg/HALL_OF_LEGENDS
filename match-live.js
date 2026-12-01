@@ -20,6 +20,8 @@ function holLiveChampImage(champion){
  image.onerror=()=>{image.onerror=null;image.src=DD_PLACEHOLDER;};
  image.src=champion?.img||DD_PLACEHOLDER;return image;
 }
+// 포지션별 딜 비중(평균 1). 모든 포지션이 같은 딜을 넣어 서포터가 킬 1위가 되던 문제를 막는다. 프로 경기 딜 비중을 참고.
+const HOL_ROLE_DAMAGE={TOP:1.09,JUG:.82,MID:1.3,ADC:1.41,SUP:.38};
 class HolLiveWorld{
  constructor(duration=34+Math.floor(Math.random()*7)){this.duration=duration;this.time=0;this.gold=[2500,2500];this.dragons=[0,0];this.minions=[];this.events=[];this.firstBlood=false;this.winner=null;this.buffs=[0,0];this.rift="base";this.dragonCount=0;this.dragonOrder=["infernal","mountain","ocean","cloud","hextech","chemtech"];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this.dragonOrder[i],this.dragonOrder[j]]=[this.dragonOrder[j],this.dragonOrder[i]];}}
  bind(data){
@@ -76,6 +78,8 @@ class HolLiveWorld{
   return holLanePoint(unit.lane,progress);
  }
  kill(victim,killer){
+  // 서포터는 실제 경기처럼 막타를 양보한다: 3초 안에 함께 때린 다른 아군이 있으면 40% 확률로 그 선수에게 킬을 준다.
+  if(killer.pos==="SUP"&&Math.random()<.4){const ally=this.units.filter(u=>u.side===killer.side&&u!==killer&&u.pos!=="SUP"&&this.time-(victim.hits.get(u.side+":"+u.i)??-Infinity)<=3).sort((a,b)=>victim.hits.get(b.side+":"+b.i)-victim.hits.get(a.side+":"+a.i))[0];if(ally)killer=ally;}
   victim.hp=0;victim.deadUntil=this.time+Math.min(80,12+Math.floor(this.time/45));victim.recall=0;
   this.K[killer.side][killer.i]++;this.D[victim.side][victim.i]++;this.k[killer.side]++;
   this.gold[killer.side]+=this.firstBlood?300:400;
@@ -110,7 +114,7 @@ class HolLiveWorld{
     if(!holRiftClear(u,enemy,this.rift)){holLiveMove(u,enemy,2.2);continue;}
     u.recall=0;const phase=INGAME_PHASES[Math.min(5,time<300?0:time<600?1:time<840?2:time<1200?3:time<1800?4:5)].key;
     const items=1+this.gold[u.side]/22000;
-    const damage=(12+Math.random()*12)*u.strength*items*(u.stats[phase]||80)/85*(this.buffs[u.side]>time?1.18:1);
+    const damage=(12+Math.random()*12)*u.strength*items*(u.stats[phase]||80)/85*(this.buffs[u.side]>time?1.18:1)*(HOL_ROLE_DAMAGE[u.pos]||1);
     enemy.hits.set(u.side+":"+u.i,time);enemy.hp-=damage;u.damage+=damage;if(enemy.hp<=0)this.kill(enemy,u);
    }else{
     holLiveMove(u,this.target(u),2.2+(u.pos==="JUG"?.15:0));u.hp=Math.min(u.maxHp,u.hp+2);
