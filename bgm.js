@@ -12,10 +12,10 @@ const TRACKS={
  pickdone:"assets/audio/bgm-pickdone-v1.m4a", // 밴픽 확정(라인 배정·밴픽 완료): Crossroads (사용자 제공)
  live:"assets/audio/bgm-live-v1.m4a",        // 실시간 경기: Summoner's Rift (사용자 제공, 3분 7초)
  // 시작화면·메인(홈 등 나머지 화면): 여러 곡을 무작위 순서로 계속 재생
- menu:["assets/audio/bgm-menu1-v1.m4a","assets/audio/bgm-menu2-v1.m4a","assets/audio/bgm-menu3-v1.m4a","assets/audio/bgm-menu4-v1.m4a"]
+ menu:["assets/audio/bgm-menu1-v1.m4a","assets/audio/bgm-menu2-v1.m4a","assets/audio/bgm-menu3-v1.m4a","assets/audio/bgm-menu4-v1.m4a","assets/audio/bgm-menu5-v1.m4a","assets/audio/bgm-menu6-v1.m4a","assets/audio/bgm-menu7-v1.m4a"]
  ,result:"assets/audio/bgm-result-v1.m4a"     // 경기 결과(평점·골드 그래프): We Are Stars (사용자 제공)
 };
-const NAMES={"bgm-menu1-v1.m4a":"Awakening Legends","bgm-menu2-v1.m4a":"Legends Reborn","bgm-menu3-v1.m4a":"Faster Than a Bullet","bgm-menu4-v1.m4a":"Lights, Chaos and Karma","bgm-draft-v1.m4a":"Prelude To Battle","bgm-pickdone-v1.m4a":"Crossroads","bgm-live-v1.m4a":"Summoner's Rift","bgm-result-v1.m4a":"We Are Stars"};
+const NAMES={"bgm-menu1-v1.m4a":"Awakening Legends","bgm-menu2-v1.m4a":"Legends Reborn","bgm-menu3-v1.m4a":"Faster Than a Bullet","bgm-menu4-v1.m4a":"Lights, Chaos and Karma","bgm-menu5-v1.m4a":"2021 LCK Ending - Greatest Weakness","bgm-menu6-v1.m4a":"2022 LCK Ending","bgm-menu7-v1.m4a":"2022 LCK Opening","bgm-draft-v1.m4a":"Prelude To Battle","bgm-pickdone-v1.m4a":"Crossroads","bgm-live-v1.m4a":"Summoner's Rift","bgm-result-v1.m4a":"We Are Stars"};
 const trackName=src=>NAMES[String(src||"").split("/").pop()]||"";
 let onTrack=()=>{};
 const FADE=1.2;        // 장면 전환 페이드(초)
