@@ -373,3 +373,72 @@ html body #matchModal[data-mode=draft] #matchModalTitle,html body #matchModal[da
  #matchModal .hol-bc-dmg-row{gap:10px}
  #matchModal .hol-bc-dmg-side>img,#matchModal .hol-bc-dmg-side>i{width:26px;height:26px;flex-basis:26px}
 }
+/* 결과 화면 밝은 테마: 홈 화면과 통일. 포인트 색은 기본 빨강(#c30010) */
+html body #matchModal[data-mode=result]{background:#F2F3F5!important;border:1px solid #E0E2E6!important;color:#20232A!important;box-shadow:0 -20px 70px #0004}
+html body #matchModal[data-mode=result] .modal-head{background:#F2F3F5;border-color:#E0E2E6}
+html body #matchModal[data-mode=result] #matchModalTitle{color:#20232A!important}
+html body #matchModal[data-mode=result] #resultContinue{background:#b3262f!important;color:#fff!important;border:1px solid #9d1f28!important;border-radius:14px}
+html body #matchModal[data-mode=result] #resultContinue:focus-visible{outline:2px solid #20232A}
+#matchModal .hol-bc{--blue:#2f6fd6;--red:#d6334d;--panel:#fff;--line:#E0E2E6;color:#20232A}
+#matchModal .hol-bc .hol-bc-score,#matchModal .hol-bc .hol-bc-panel,#matchModal .hol-bc .hol-result-team,#matchModal .hol-bc .hol-result-details{background:#fff;border:1px solid #E0E2E6;border-radius:18px;overflow:hidden;box-shadow:0 6px 18px #20232a0d}
+#matchModal .hol-bc .hol-bc-score{border-top:3px solid #c30010}
+#matchModal .hol-bc .hol-bc-team.ours.is-win{background:linear-gradient(90deg,color-mix(in srgb,var(--our) 16%,#fff),#fff)}
+#matchModal .hol-bc .hol-bc-team.theirs.is-win{background:linear-gradient(270deg,color-mix(in srgb,var(--their) 16%,#fff),#fff)}
+#matchModal .hol-bc .hol-bc-team strong,#matchModal .hol-bc .hol-bc-team b{color:#20232A}
+#matchModal .hol-bc .hol-bc-team.is-loss strong,#matchModal .hol-bc .hol-bc-team.is-loss b,#matchModal .hol-bc .hol-bc-team.is-loss span{color:#9a9ea6}
+#matchModal .hol-bc .hol-bc-team span{color:#20232A;border-color:#20232a33;border-radius:999px}
+#matchModal .hol-bc .hol-bc-team.is-win span{background:#20232A;color:#fff;border-color:#20232A}
+#matchModal .hol-bc .hol-bc-time{border-color:#E0E2E6}
+#matchModal .hol-bc .hol-bc-time small{color:#737780}
+#matchModal .hol-bc .hol-bc-time strong{color:#b3262f}
+#matchModal .hol-bc .hol-bc-pog{background:linear-gradient(100deg,color-mix(in srgb,#c30010 9%,#fff),#fff 65%);border:1px solid color-mix(in srgb,#c30010 35%,#E0E2E6);border-left:4px solid #c30010;border-radius:18px;box-shadow:0 6px 18px #20232a0d}
+#matchModal .hol-bc .hol-bc-pog-photo{background:#F2F3F5;border-color:#c30010}
+#matchModal .hol-bc .hol-bc-pog-info>span{color:#737780}
+#matchModal .hol-bc .hol-bc-pog-info>strong{color:#20232A}
+#matchModal .hol-bc .hol-bc-pog-info>small,#matchModal .hol-bc .hol-bc-pog-info p{color:#737780}
+#matchModal .hol-bc .hol-bc-pog-info p b{color:#20232A}
+#matchModal .hol-bc .hol-bc-pog-rating span{color:#737780}
+#matchModal .hol-bc .hol-bc-pog-rating strong{color:#b3262f}
+#matchModal .hol-bc .hol-bc-tabs button{background:#fff!important;border:1px solid #E0E2E6!important;border-radius:14px!important;color:#20232A!important;box-shadow:none!important}
+#matchModal .hol-bc .hol-bc-tabs button span{color:#737780}
+#matchModal .hol-bc .hol-bc-tabs button[aria-pressed=true]{background:color-mix(in srgb,#c30010 9%,#fff)!important;border-color:#c30010!important;box-shadow:inset 0 -3px 0 #c30010!important}
+#matchModal .hol-bc .hol-bc-panel h3{color:#20232A}
+#matchModal .hol-bc .hol-bc-stat-head b{color:#737780}
+#matchModal .hol-bc .hol-bc-stat{border-color:#EDEEF0}
+#matchModal .hol-bc .hol-bc-stat>b{color:#737780}
+#matchModal .hol-bc .hol-bc-stat .l,#matchModal .hol-bc .hol-bc-stat .r{color:#20232A}
+#matchModal .hol-bc .hol-bc-stat .l b,#matchModal .hol-bc .hol-bc-stat .r b{color:#a7abb3}
+#matchModal .hol-bc .hol-bc-stat img{background:#20232A;border-radius:50%;padding:2px}
+#matchModal .hol-bc .hol-bc-dmg-side strong{color:#4a4e57}
+#matchModal .hol-bc .hol-bc-dmg-side b{color:#20232A}
+#matchModal .hol-bc .hol-bc-dmg-side>img,#matchModal .hol-bc .hol-bc-dmg-side>i,#matchModal .hol-bc .hol-bc-dmg-side>div>i{background:#EDEEF0}
+#matchModal .hol-bc .hol-bc-dmg-side>div>i{border-radius:4px;overflow:hidden}
+#matchModal .hol-bc .hol-bc-gold-chart .ours{fill:color-mix(in srgb,var(--our) 55%,transparent)}
+#matchModal .hol-bc .hol-bc-gold-chart .theirs{fill:color-mix(in srgb,var(--their) 55%,transparent)}
+#matchModal .hol-bc .hol-bc-gold-chart .edge{stroke:#20232A;opacity:.45}
+#matchModal .hol-bc .hol-bc-gold-chart .zero{stroke:#a7abb3}
+#matchModal .hol-bc .hol-bc-gold-chart .grid line{stroke:#20232a14}
+#matchModal .hol-bc .hol-bc-gold-chart text{fill:#737780}
+#matchModal .hol-bc .hol-result-team>header{background:#F7F8F9;border-color:#E0E2E6;border-left:4px solid var(--our)}
+#matchModal .hol-bc .hol-result-team.theirs>header{border-left-color:var(--their)}
+#matchModal .hol-bc .hol-result-team[data-color=red]>header{background:#F7F8F9}
+#matchModal .hol-bc .hol-result-team>header>strong{color:#20232A}
+#matchModal .hol-bc .hol-result-team>header>span:last-child{color:#737780}
+#matchModal .hol-bc .hol-result-team th{color:#737780;border-color:#E0E2E6}
+#matchModal .hol-bc .hol-result-team td{color:#20232A;border-color:#EDEEF0}
+#matchModal .hol-bc .hol-result-player strong{color:#20232A}
+#matchModal .hol-bc .hol-result-player small{color:#737780}
+#matchModal .hol-bc .hol-result-player em{background:#c30010;color:#fff}
+#matchModal .hol-bc .hol-result-team .is-mvp{background:color-mix(in srgb,#c30010 9%,#fff)}
+#matchModal .hol-bc .hol-result-kda b{color:#20232A}
+#matchModal .hol-bc .hol-result-kda>span{color:#a7abb3}
+#matchModal .hol-bc .hol-result-team .hol-result-rating{color:#b3262f}
+#matchModal .hol-bc .hol-result-details{margin-top:12px}
+#matchModal .hol-bc .hol-result-details>summary{color:#20232A}
+#matchModal .hol-bc .hol-result-details>p,#matchModal .hol-bc .hol-result-phase-head{color:#737780}
+#matchModal .hol-bc .hol-result-phase-head,#matchModal .hol-bc .hol-result-phase-row{border-color:#EDEEF0}
+#matchModal .hol-bc .hol-result-phase-row>b{color:#737780}
+#matchModal .hol-bc .hol-result-highlights article{background:#F7F8F9;border:1px solid #E0E2E6;border-radius:12px}
+#matchModal .hol-bc .hol-result-highlights article>header{color:#737780}
+#matchModal .hol-bc .hol-result-highlights p,#matchModal .hol-bc .hol-result-highlights strong{color:#20232A}
+#matchModal .hol-bc .hol-result-highlights small,#matchModal .hol-bc .hol-result-highlights span{color:#737780}

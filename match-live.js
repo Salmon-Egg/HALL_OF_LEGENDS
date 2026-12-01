@@ -87,6 +87,8 @@ class HolLiveWorld{
   const taken=kind=>[0,1].map(side=>this.events.filter(e=>e.kind==="objective"&&e.objective===kind&&e.side===side));
   return {towers:[0,1].map(side=>this.towers.filter(t=>t.side!==this.mapSide(side)&&t.hp<=0).length),dragons:taken("dragon").map(list=>list.map(e=>e.element)),grubs:taken("grubs").map(list=>list.length),heralds:taken("herald").map(list=>list.length),barons:taken("baron").map(list=>list.length),elders:taken("elder").map(list=>list.length),damage:[0,1].map(side=>this.units.filter(u=>u.side===side).map(u=>Math.round(u.damage))),goldHistory:[...this.goldHistory,this.gold[0]-this.gold[1]],gold:[...this.gold]};
  }
+ // 결정 시간 이후에는 건물이 점점 빨리 무너져 접전도 늘어지지 않게 한다.
+ lateSiege(time){const over=time-this.duration*60;return over<=0?1:Math.min(3,1+over/300);}
  siegeTarget(side){
   const enemyMapSide=this.mapSide(side)^1;
   const laneTower=this.towers.filter(t=>t.side===enemyMapSide&&t.lane===1&&t.tier>=0&&t.hp>0).sort((a,b)=>b.tier-a.tier)[0];
@@ -116,7 +118,7 @@ class HolLiveWorld{
  kill(victim,killer){
   // 서포터는 실제 경기처럼 막타를 양보한다: 3초 안에 함께 때린 다른 아군이 있으면 40% 확률로 그 선수에게 킬을 준다.
   if(killer.pos==="SUP"&&Math.random()<.4){const ally=this.units.filter(u=>u.side===killer.side&&u!==killer&&u.pos!=="SUP"&&this.time-(victim.hits.get(u.side+":"+u.i)??-Infinity)<=3).sort((a,b)=>victim.hits.get(b.side+":"+b.i)-victim.hits.get(a.side+":"+a.i))[0];if(ally)killer=ally;}
-  victim.hp=0;victim.deadUntil=this.time+Math.min(80,12+Math.floor(this.time/45));victim.recall=0;
+  victim.hp=0;victim.deadUntil=this.time+Math.min(this.time>=this.duration*60?110:80,12+Math.floor(this.time/40));victim.recall=0;
   this.K[killer.side][killer.i]++;this.D[victim.side][victim.i]++;this.k[killer.side]++;
   this.gold[killer.side]+=this.firstBlood?300:400;
   const assists=this.units.filter(u=>u.side===killer.side&&u!==killer&&this.time-(victim.hits.get(u.side+":"+u.i)??-Infinity)<=10);
@@ -145,7 +147,9 @@ class HolLiveWorld{
     continue;
    }
    const style=u.side===0?this.ctx.combat:"teamfight";
-   if(u.hp<u.maxHp*(style==="aggressive"?.15:style==="avoid"?.3:.2)&&!u.recall)u.recall=time+8;
+   // 결정 시간이 지나면 후퇴 없이 끝까지 싸워 경기가 늘어지지 않게 한다.
+   const allIn=time>=this.duration*60-180;
+   if(!allIn&&u.hp<u.maxHp*(style==="aggressive"?.15:style==="avoid"?.3:.2)&&!u.recall)u.recall=time+8;
    if(u.recall){
     // 체력이 낮으면 먼저 빠진 뒤 귀환한다. 적이 가까이 있으면 귀환을 끊고 계속 후퇴한다.
     if(this.units.some(v=>v.side!==u.side&&this.alive(v)&&holLiveDistance(u,v)<12)){u.recall=time+8;holLiveMove(u,this.home(u.side),2.4);continue;}
@@ -190,7 +194,7 @@ class HolLiveWorld{
    const blocked=this.towerProtected(tower);
    if(wave)wave.hp-=55;
    else if(enemies.length){enemies[0].hp-=95;if(enemies[0].hp<=0){const victim=enemies[0],last=this.units.filter(u=>u.side!==victim.side&&time-(victim.hits.get(u.side+":"+u.i)??-Infinity)<=10).sort((a,b)=>victim.hits.get(b.side+":"+b.i)-victim.hits.get(a.side+":"+a.i))[0];if(last)this.kill(victim,last);else{victim.hp=0;victim.deadUntil=time+30;this.D[victim.side][victim.i]++;this.emit("towerkill",enemySide^1,`${victim.name} 포탑에 처형`,{player:victim.i});}}}
-   if(!blocked)tower.hp-=enemies.reduce((sum,u)=>sum+45*u.strength*(1+this.gold[u.side]/22000)*(wave?1:.4),0);
+   if(!blocked)tower.hp-=enemies.reduce((sum,u)=>sum+45*u.strength*(1+this.gold[u.side]/22000)*(wave?1:.4),0)*this.lateSiege(time);
    if(blocked)tower.hp=Math.max(1,tower.hp);
    if(tower.hp<=0){tower.destroyed=true;this.gold[enemySide]+=550;this.emit("tower",enemySide,"포탑 파괴",{x:tower.x,y:tower.y});}
   }
@@ -198,7 +202,7 @@ class HolLiveWorld{
    if(inhibitor.hp<=0){if(time>=inhibitor.upAt){inhibitor.hp=inhibitor.maxHp;this.emit("inhibitorRespawn",inhibitor.side^this.ourSide,"억제기 재생");}continue;}
    if(this.towers.some(t=>t.side===inhibitor.side&&t.lane===inhibitor.lane&&t.tier===0&&t.hp>0))continue;
    const side=inhibitor.side^this.ourSide^1;
-   inhibitor.hp-=this.units.filter(u=>u.side===side&&this.alive(u)&&!u.recall&&holLiveDistance(u,inhibitor)<7).reduce((sum,u)=>sum+45*u.strength,0);
+   inhibitor.hp-=this.units.filter(u=>u.side===side&&this.alive(u)&&!u.recall&&holLiveDistance(u,inhibitor)<7).reduce((sum,u)=>sum+45*u.strength,0)*this.lateSiege(time);
    if(inhibitor.hp<=0){inhibitor.upAt=time+300;this.gold[side]+=250;this.emit("inhibitor",side,"억제기 파괴",{lane:inhibitor.lane});}
   }
   for(const nexus of this.nexuses){
@@ -206,7 +210,7 @@ class HolLiveWorld{
    const defended=this.towers.some(t=>t.side===this.mapSide(nexus.side)&&t.hp>0&&t.tier===-1)||this.inhibitors.filter(t=>t.side===this.mapSide(nexus.side)).every(t=>t.hp>0);
    if(defended)continue;
    const attackers=this.units.filter(u=>u.side===side&&this.alive(u)&&!u.recall&&holLiveDistance(u,nexus)<8);
-   nexus.hp-=attackers.reduce((sum,u)=>sum+65*u.strength,0);
+   nexus.hp-=attackers.reduce((sum,u)=>sum+65*u.strength,0)*this.lateSiege(time);
    if(nexus.hp<=0){this.winner=side;this.emit("nexus",side,`${this.teams[side]} 넥서스 파괴 · 세트 승리`);break;}
   }
   for(const o of this.objectives){
