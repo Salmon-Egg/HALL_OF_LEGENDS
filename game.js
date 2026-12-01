@@ -1786,7 +1786,8 @@ function simulateOtherLeagueMatches(){
  for(const [a,b] of otherGames){
   const pa=teamRating(a),pb=teamRating(b);
   const formA=(Math.random()-.5)*2.4,formB=(Math.random()-.5)*2.4;
-  const winA=Math.random()<(1/(1+Math.exp(-((pa+formA)-(pb+formB))/8.5)));
+  // 정규시즌 다른 팀 경기도 Bo3로 계산(한 판 확률만 쓰면 강팀 순위가 너무 흔들림).
+  let gw=0,gl=0;const pg=1/(1+Math.exp(-((pa+formA)-(pb+formB))/8.5));while(gw<2&&gl<2){if(Math.random()<pg)gw++;else gl++}const winA=gw===2;
   updateTable(a,winA);updateTable(b,!winA);
  }
 }
@@ -2347,7 +2348,9 @@ function chooseDraftCandidate(d,side,kind){
  const enemyByRole=Object.fromEntries(POS.map((r,i)=>[r,enemyRoster[i]||""]));
  // Every match gets a different tactical identity. This prevents auto-drafts from repeating one fixed script.
  const styles=["teamfight","pick","poke","dive","scaling","flex"];
- if(!d.aiStyle)d.aiStyle={blue:styles[Math.floor(Math.random()*styles.length)],red:styles[Math.floor(Math.random()*styles.length)]};
+ const holOpp=d?.match?.opponent||d?.opponent||d?.matchOpponent||"";
+ const holTeamFor=sd=>sd===d.side?state.club:holOpp;
+ if(!d.aiStyle)d.aiStyle=typeof holTeamDraftStyle==="function"?{blue:holTeamDraftStyle(holTeamFor("blue")),red:holTeamDraftStyle(holTeamFor("red"))}:{blue:styles[Math.floor(Math.random()*styles.length)],red:styles[Math.floor(Math.random()*styles.length)]};
  const style=d.aiStyle[side];
  const styleBonus={
   teamfight:["Ornn","Rumble","Orianna","MissFortune","Alistar","Sejuani","Rakan","Wukong","Yone"],
@@ -2372,7 +2375,10 @@ function chooseDraftCandidate(d,side,kind){
    const roleTarget=POS.some((r,i)=>championRoleHints(c.id).includes(r)&&proChampionPreference(enemyByRole[r],c,r)>8)?5:0;
    const signal=proDraftSignal(c,championRoleHints(c.id)[0]||"MID");
    const contestedThreat=signal.presence*.12+signal.region*.07;
-   return {c,score:playerThreat+metaThreat+directThreat+roleTarget+contestedThreat+Math.random()*10};
+   const banReal=typeof holProBanRealism==="function"?holProBanRealism(c):0;
+   // 상대가 실제로 쓸 수 없는 라인 픽은 밴 가치도 낮게.
+   const usable=typeof holProRoleRealism==="function"?Math.max(...POS.map(r=>championRoleHints(c.id).includes(r)?holProRoleRealism(c,r,enemyByRole[r]):-40)):0;
+   return {c,score:playerThreat+metaThreat+directThreat+roleTarget+contestedThreat+banReal+Math.min(0,usable)*.3+Math.random()*10};
   }).sort((a,b)=>b.score-a.score);
   // Choose from several credible threats, not the same top ban every game.
   const shortlist=scored.slice(0,Math.min(7,scored.length));
@@ -2401,7 +2407,8 @@ function chooseDraftCandidate(d,side,kind){
   const styleFit=styleBonus[style]?.includes(c.id)?7:0;
   const enemyTarget=enemyPicks.some(e=>counterPickScore(c,e,role)>0)?4:0;
   // Player-specific champion pool and opponent tendencies are meaningful, but not deterministic.
-  const score=plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
+  const proReal=typeof holProRoleRealism==="function"?holProRoleRealism(c,role,player)+holProDuoRealism(c,role,ownPicks,plan):0;
+  const score=proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
   return {c,score,role};
  }).sort((a,b)=>b.score-a.score);
  // Weighted choice among the strongest viable options produces varied, still coherent drafts.
@@ -2585,7 +2592,7 @@ function finalizeDraft(d,ours,theirs){
 }
 function compositionAnalysis(picks){
  // 그룹 비교는 소문자 키로 한다(Wukong/MonkeyKing, Corki처럼 표기가 갈리는 챔피언도 같은 챔피언으로 인식).
- const key=x=>{const k=String(normalizeChampionId(x?.id||x)||"").toLowerCase().replace(/[^a-z0-9]/g,"");return k==="wukong"?"monkeyking":k};
+ const key=x=>{const k=String(normalizeChampionId(x?.id||x)||"").toLowerCase().replace(/[^a-z0-9]/g,"");return k==="wukong"?"monkeyking":k==="renata"?"renataglasc":k};
  const ids=picks.map(key);
  const groups={
   frontline:["Ornn","Sejuani","Rell","Alistar","Nautilus","Maokai","Malphite","Sion","Poppy","TahmKench","Zac","Gragas","DrMundo","ChoGath","Shen","Volibear","Udyr","Ambessa","Sett","Galio","Rumble","Braum","Leona","Amumu","Skarner","KSante","Gnar","Renekton","Aatrox","Kled","Zaahen","Olaf","Jax","Trundle","Illaoi","Mordekaiser","Garen","Swain","Thresh","Hecarim","Yorick"],
@@ -3018,7 +3025,10 @@ function applyPlayerMatchStats(r){
 function applyMatchResult(r){matchBusy=false;state.currentDraft=null;const leaguePhase=state.phase===0||state.phase===2;state.results.push(r);if(r.win)state.record.w++;else state.record.l++;if(leaguePhase){updateTable(state.club,r.win);updateTable(r.opponent,!r.win);simulateOtherLeagueMatches()}applyPlayerMatchStats(r);state.round++;if(state.round>=phaseMatches()){state.phase++;state.round=0;if(state.phase===2)initLeagueTable();if(state.phase===4){state.finished=true;save();renderDashboard();finishSeason();return}}save();renderDashboard()}
 let quickMode=false;
 const rateOf=n=>teamRating(n);
-const simWin=(a,b)=>Math.random()<1/(1+Math.exp(-(rateOf(a)-rateOf(b))/9));
+// 한 판 승률(전력차/9 로지스틱)을 세트 수만큼 반복한다. 예전에는 Bo5도 한 판 확률로 끝나서 약팀 업셋이 너무 잦았다.
+const holGameWinP=(a,b)=>1/(1+Math.exp(-(rateOf(a)-rateOf(b))/9));
+const holSeriesWin=(p,bo)=>{const need=Math.floor((bo||1)/2)+1;let w=0,l=0;while(w<need&&l<need){if(Math.random()<p)w++;else l++}return w===need};
+const simWin=(a,b,bo=1)=>holSeriesWin(holGameWinP(a,b),bo);
 const holKoRoundName=I=>{const names=(I.koSize||8)>=8?["8강","4강","결승"]:["4강","결승"];return names[I.koR]||"결승"};
 const iact=(I,t)=>I.rec[t].w<(I.winTarget||3)&&I.rec[t].l<(I.lossTarget||3);
 function ensureIntl(){if(!state.intl||state.intl.ph!==state.phase)initIntl();return state.intl}
@@ -3048,7 +3058,7 @@ function holMsiChampion(){
  if(state.msiChampion?.season===state.season)return state.msiChampion.team;
  // 내 팀이 MSI에 못 나간 해: 나머지 출전팀으로 MSI를 따로 시뮬레이션한다.
  let field=holMsiField().filter(n=>n!==state.club).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);
- while(field.length>1){const nx=[];for(let i=0;i<field.length;i+=2){const a=field[i],b=field[field.length-1-i];if(i>=field.length-1-i){if(i===field.length-1-i)nx.push(a);break}nx.push(simWin(a,b)?a:b)}field=nx}
+ while(field.length>1){const nx=[];for(let i=0;i<field.length;i+=2){const a=field[i],b=field[field.length-1-i];if(i>=field.length-1-i){if(i===field.length-1-i)nx.push(a);break}nx.push(simWin(a,b,5)?a:b)}field=nx}
  state.msiChampion={season:state.season,team:field[0]};
  return field[0];
 }
@@ -3093,7 +3103,7 @@ function mkPairs(I){
 function setPairs(I){I.pairs=mkPairs(I);const p=I.pairs.find(x=>x.includes(state.club));I.opp=p?p.find(t=>t!==state.club):null}
 function playPairs(I,pairs,me){
  if(I.bye&&iact(I,I.bye)){I.rec[I.bye].w++;I.bye=null;}
- pairs.forEach(([a,b])=>{const aw=me!=null&&a===state.club?me:me!=null&&b===state.club?!me:simWin(a,b);I.rec[aw?a:b].w++;I.rec[aw?b:a].l++});
+ pairs.forEach(([a,b])=>{const aw=me!=null&&a===state.club?me:me!=null&&b===state.club?!me:simWin(a,b,3);I.rec[aw?a:b].w++;I.rec[aw?b:a].l++});
 }
 function advanceIntl(win){const I=ensureIntl();if(I.done)return;
  if(I.stage==="swiss"){playPairs(I,I.pairs,win);I.sw++;if(iact(I,state.club)){setPairs(I);return}
@@ -3101,7 +3111,7 @@ function advanceIntl(win){const I=ensureIntl();if(I.done)return;
  koRound(I,win)}
 function startKO(I){const W=I.winTarget||3,N=I.koSize||8;const rank=(a,b)=>I.rec[b].w-I.rec[a].w||I.rec[a].l-I.rec[b].l||rateOf(b)-rateOf(a);const seeds=I.teams.filter(t=>I.rec[t].w>=W).sort(rank);const bracketSeeds=seeds.slice(0,N);if(bracketSeeds.length<N)I.teams.filter(t=>!bracketSeeds.includes(t)).sort(rank).forEach(t=>{if(bracketSeeds.length<N)bracketSeeds.push(t)});I.out=I.teams.filter(t=>!bracketSeeds.includes(t)).sort(rank);I.ko=bracketSeeds.length===8?[0,7,3,4,1,6,2,5].map(i=>bracketSeeds[i]):bracketSeeds.length===4?[0,3,1,2].map(i=>bracketSeeds[i]):bracketSeeds;I.stage="ko";I.koR=0;
  if(I.ko.length<2){I.done=true;I.fin=[...I.ko,...I.out];return}if(I.ko.includes(state.club))I.opp=I.ko[I.ko.indexOf(state.club)^1];else while(I.ko.length>1)koRound(I,null)}
-function koRound(I,me){const nx=[],lo=[];for(let i=0;i<I.ko.length;i+=2){const a=I.ko[i],b=I.ko[i+1];const aw=me!=null&&a===state.club?me:me!=null&&b===state.club?!me:simWin(a,b);nx.push(aw?a:b);lo.push(aw?b:a)}
+function koRound(I,me){const nx=[],lo=[];for(let i=0;i<I.ko.length;i+=2){const a=I.ko[i],b=I.ko[i+1];const aw=me!=null&&a===state.club?me:me!=null&&b===state.club?!me:simWin(a,b,5);nx.push(aw?a:b);lo.push(aw?b:a)}
  I.koL.push(lo.sort((x,y)=>rateOf(y)-rateOf(x)));I.ko=nx;I.koR++;
  if(nx.length===1){I.done=true;I.fin=[nx[0],...[...I.koL].reverse().flat(),...I.out];return}
  if(nx.includes(state.club))I.opp=nx[nx.indexOf(state.club)^1];else while(I.ko.length>1)koRound(I,null)}
@@ -4220,7 +4230,8 @@ function holAiTeamRating(name,season){
  const found=holAiTeamRoster(name,season);let value=null;
  if(found){
   const cards=POS.map((pos,i)=>holAiCard(pos,found.names[i],season));
-  const ovrs=cards.map(c=>Number(c?.r)||HOL_EMPTY_SLOT_OVR);
+  // 카드가 없는 실존 선수는 빈자리(78) 대신 리그 기본값으로 본다.
+  const ovrs=cards.map((c,i)=>Number(c?.r)||((found.names[i]&&!/미정|공석/.test(found.names[i]))?(HOL_UNKNOWN_CARD_OVR[found.league]||80):HOL_EMPTY_SLOT_OVR));
   // 내 팀(teamPower)과 같은 기준: 함께 우승한 경력 등 팀 케미·시너지도 더한다.
   let bonus=0;try{const real=cards.filter(Boolean);if(real.length===5&&typeof holTeamChemistry==="function"){const c=holTeamChemistry(real.map((p,i)=>({...p,pos:POS[i]})));bonus=(Number(c.chemistry)||0)+(Number(c.synergy)||0)}}catch(e){}
   value=Math.round((ovrs.reduce((a,b)=>a+b,0)/ovrs.length+bonus+(HOL_REGION_OFFSET[found.league]||0))*10)/10;
@@ -4350,4 +4361,46 @@ for(const [pos,name,team,year,r,ach] of [
   "KT Rolster Arrows":wikia("c/c6/KT_Rolster_Arrowslogo_square.png",128)
  });
  Object.assign(TEAM_ACCENTS,{"CJ Entus Frost":"#2E7DD7","KT Rolster Arrows":"#E1251B"});
+}
+
+/* ===== V5.39 자동밴픽 현실화: 2026 실제 대회 픽·밴·바텀 듀오 빈도 반영 =====
+   출처: Leaguepedia ScoreboardGames, 2026-03~11 LCK·LPL·LEC·LCS·LCP·MSI·월즈 1,500경기(팀 3,000개).
+   라인별로 실제 대회에서 거의 안 나오는 픽(애니·갈리오 서폿 등)은 선수 대표픽이 아니면 크게 감점,
+   자주 나오는 픽·밴과 실제 바텀 듀오는 가점. 양쪽 자동밴픽에 똑같이 적용되므로 동전력 승률에는 영향 없음. */
+const HOL_PRO_DRAFT_2026={
+ role:{
+  TOP:{Rumble:392,Ambessa:307,KSante:293,Olaf:250,Gnar:247,Jayce:244,Renekton:151,Jax:92,Yorick:92,Camille:86,Sion:85,Ornn:64,Zaahen:62,Gwen:50,Galio:50,Vayne:46,Aatrox:46,DrMundo:39,Kled:38,Varus:37,Shen:35,Gragas:24,TwistedFate:21,Kennen:19,Malphite:19,Aurora:18,Trundle:18,Anivia:17,Volibear:14,Fiora:13,Irelia:11,Tristana:11,Yasuo:9,ChoGath:9,Yone:8,Poppy:8,Mordekaiser:8,Akali:7,Nasus:7,Gangplank:5},
+  JUG:{JarvanIV:389,LeeSin:352,Vi:269,Naafiri:257,Pantheon:237,MonkeyKing:229,XinZhao:228,Nocturne:178,Qiyana:167,Skarner:166,Trundle:133,Maokai:57,ChoGath:49,Sejuani:39,Poppy:38,Hecarim:22,Shyvana:18,Olaf:18,Aatrox:17,Jayce:16,Nidalee:12,Khazix:11,Viego:10,Lillia:10,Zaahen:9,Malphite:8,RekSai:6,Graves:6,Nasus:6,Sylas:5,Kindred:5,Zed:5,Ivern:4,DrMundo:4,Ambessa:4},
+  MID:{Ryze:377,Orianna:317,Syndra:310,Cassiopeia:221,Viktor:215,Akali:178,Ahri:172,Locke:161,Annie:127,Galio:127,Sylas:109,Taliyah:97,Anivia:97,Aurora:96,Yone:64,TwistedFate:62,LeBlanc:41,Lissandra:39,Azir:31,Hwei:26,Jayce:14,Tristana:13,Mel:13,Vex:7,Zoe:7,Diana:6,Ekko:5,Rumble:5,Swain:4,KogMaw:4,Corki:4,Ziggs:4,Xerath:3,Velkoz:3,Fizz:3,Yasuo:3,KSante:3},
+  ADC:{Ezreal:366,Lucian:289,Jhin:283,Yunara:245,Caitlyn:215,Ashe:178,Kalista:160,Corki:134,Xayah:133,KaiSa:130,Varus:128,Sivir:122,Ziggs:118,MissFortune:72,Aphelios:64,Zeri:60,Tristana:39,Viktor:35,Mel:32,Cassiopeia:27,Jinx:25,Syndra:21,Senna:21,Taliyah:19,KogMaw:13,Xerath:13,Draven:12,Samira:7,Seraphine:6,Vladimir:5,Locke:4,Vayne:3,Twitch:3,Yasuo:3,Akali:3},
+  SUP:{Nautilus:290,Milio:264,Lulu:263,Bard:243,Karma:240,Seraphine:218,Alistar:215,Rakan:173,RenataGlasc:166,Rell:154,Shen:150,Leona:119,Camille:110,Neeko:88,Thresh:45,Braum:34,Yuumi:34,Nami:31,Poppy:31,Blitzcrank:28,Pyke:27,Lux:26,Elise:13,TahmKench:7,Skarner:5,Pantheon:4,Amumu:3,Morgana:3}
+ },
+ ban:{Nocturne:949,Cassiopeia:820,Vi:777,Orianna:597,Poppy:588,Akali:493,Lucian:426,Ezreal:413,Locke:413,Olaf:403,JarvanIV:380,LeeSin:377,Jayce:372,Nautilus:356,Syndra:349,Vayne:327,Bard:322,Caitlyn:298,Camille:242,Rumble:236,Lulu:231,Karma:195,Varus:195,Seraphine:193,Pantheon:190,Qiyana:187,Naafiri:176,Gnar:173,Ryze:170,KSante:165,Renekton:148,Galio:144,Viktor:137,XinZhao:127,MonkeyKing:126,Trundle:125,Ambessa:124,Kalista:121,Annie:119,Ziggs:116,RenataGlasc:114,Sylas:108,Skarner:107,Anivia:106,Shen:102,Jhin:99,KaiSa:95,Ahri:93,TwistedFate:91,Sivir:90},
+ duo:{"Lucian+Milio":250,"Yunara+Lulu":206,"Ashe+Seraphine":156,"Kalista+RenataGlasc":153,"Ezreal+Karma":117,"Xayah+Rakan":107,"Caitlyn+Bard":88,"Caitlyn+Karma":52,"Jhin+Bard":48,"Jhin+Alistar":46,"Jhin+Nautilus":42,"Ezreal+Bard":39,"Ezreal+Seraphine":38,"Aphelios+Thresh":35,"KaiSa+Nautilus":34,"Ziggs+Camille":32,"Sivir+Karma":32,"Ezreal+Leona":31,"Zeri+Yuumi":29,"Varus+Nautilus":29,"Ezreal+Alistar":28,"Corki+Nautilus":28,"Ezreal+Nautilus":28,"Jhin+Shen":27,"Jhin+Karma":26,"Ziggs+Shen":26,"Caitlyn+Lux":26,"Corki+Alistar":24,"MissFortune+Nautilus":22,"Ezreal+Neeko":22,"Jhin+Leona":20,"Sivir+Alistar":20,"KaiSa+Alistar":19,"Corki+Rell":19,"Jhin+Rell":19,"Ziggs+Nautilus":18,"Sivir+Bard":17,"Varus+Bard":16,"KaiSa+Rell":15,"Varus+Alistar":15,"Lucian+Nami":14,"KaiSa+Shen":14,"MissFortune+Neeko":13,"MissFortune+Rell":13,"Ezreal+Rell":13,"KaiSa+Neeko":13,"Senna+Nautilus":13,"Corki+Nami":12,"Varus+Rell":12,"Caitlyn+Neeko":12,"KogMaw+Lulu":12,"Corki+Shen":12,"Ziggs+Alistar":12,"Jhin+Camille":12,"Ziggs+Rell":12,"Sivir+Shen":12,"Ezreal+Camille":12,"Ezreal+Shen":12,"Varus+Neeko":11,"KaiSa+Leona":10}
+};
+function holProKey(id){const k=normalizeChampionId(id),l=String(k).toLowerCase();return l==="wukong"?"MonkeyKing":l==="corki"?"Corki":l==="renata"?"RenataGlasc":k}
+// 최신 메타 가중치: 2025 이후 시즌은 그대로, 옛 시즌은 라인 정석만 약하게 본다(당시엔 챔피언·메타가 달랐음).
+function holProMetaWeight(){const y=Number(state?.season)||2027;return y>=2025?1:.35}
+function holProRoleRealism(c,role,player){
+ const id=holProKey(c.id),w=holProMetaWeight(),n=HOL_PRO_DRAFT_2026.role[role]?.[id]||0;
+ const signature=player?(proChampionPreference(player,c,role)||0):0;
+ // 그 선수의 대표픽이면 비주류 라인이라도 인정(예: 특정 선수의 시그니처 서폿).
+ if(n===0)return signature>=12?-4*w:-60*w;
+ if(n<10)return (signature>=12?2:-20)*w;
+ return Math.log1p(n)*4.2*w; // 10판≈10점, 100판≈19점, 390판≈25점
+}
+function holProDuoRealism(c,role,ownPicks,plan){
+ if(role!=="ADC"&&role!=="SUP")return 0;
+ const other=(plan?.assign||[]).find(x=>x&&x.role===(role==="ADC"?"SUP":"ADC")&&x.champ.id!==c.id)?.champ;if(!other)return 0;
+ const adc=holProKey(role==="ADC"?c.id:other.id),sup=holProKey(role==="SUP"?c.id:other.id);
+ const n=HOL_PRO_DRAFT_2026.duo[adc+"+"+sup]||0,w=holProMetaWeight();
+ return n?Math.log1p(n)*4.5*w:-9*w;
+}
+function holProBanRealism(c){const n=HOL_PRO_DRAFT_2026.ban[holProKey(c.id)]||0;return Math.log1p(n)*2.6*holProMetaWeight()}
+// 팀 컬러: 팀마다 고정된 주 성향(70%) + 가끔 다른 성향(30%).
+function holTeamDraftStyle(team){
+ const styles=["teamfight","pick","poke","dive","scaling","flex"];
+ const fixed={"T1":"teamfight","Gen.G":"scaling","Hanwha Life Esports":"dive","Dplus KIA":"pick","KIWOOM DRX":"teamfight","KT Rolster":"dive","Bilibili Gaming":"dive","Anyone's Legend":"pick","Invictus Gaming":"dive","Top Esports":"teamfight","G2 Esports":"pick","Karmine Corp":"dive","Fnatic":"teamfight","Cloud9":"scaling","Team Liquid":"scaling"};
+ const base=fixed[team]||styles[[...String(team||"")].reduce((v,ch)=>v+ch.charCodeAt(0),0)%styles.length];
+ return Math.random()<.7?base:styles[Math.floor(Math.random()*styles.length)];
 }
