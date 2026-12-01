@@ -2861,13 +2861,15 @@ function* simulateMatchSteps(m,live=null){
  const masteryAdj=(Array.isArray(draft.masteryRows)?draft.masteryRows:[]).reduce((v,x)=>v+(Number(x?.score||70)-70)*.035,0);
  // 밴: 상대 선수가 잘 다루는 챔피언을 밴할수록 우리 쪽 이득, 반대면 손해
  const banEdge=(()=>{try{const b=draft.bans||{},s=draft.side||"blue",o=s==="blue"?"red":"blue";const val=(list,ros)=>(list||[]).reduce((t,c)=>t+Math.max(0,...ros.map((p,i)=>getChampionMastery(p.n,c,POS[i],p.r||85)-72)),0)*.03;return val(b[s],enemyRoster)-val(b[o],myRoster)}catch(e){return 0}})();
- // draft.bonus에는 조합·메타·숙련·포지션·프로데이터가 이미 합산돼 있으므로 한 번만 반영
- const draftEdge=Math.max(-10,Math.min(10,Number(draft.bonus)||0))*.5;
+ // draft.bonus에는 조합·메타·숙련·포지션·프로데이터가 이미 합산돼 있으므로 한 번만 반영. 같은 전력에서 최상 드래프트 승률이 약 70%가 되도록 맞춘 비중.
+ const draftEdge=Math.max(-10,Math.min(10,Number(draft.bonus)||0))*.2;
  // 경기별 컨디션 변수: 전력 차가 몇 점만 나도 승률이 100%에 가까워지던 문제를 막는다.
  // 표준편차 HOL_MATCH_FORM_SD 점의 정규분포. 전력 차 4점이면 약 70%, 8점이면 약 85%, 15점이면 약 97%.
  const form=(()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)*(typeof HOL_MATCH_FORM_SD==="number"?HOL_MATCH_FORM_SD:7)})();
  let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge)*.4;
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
+ // 조합 속도(초반·오브젝트·후반) 차이의 영향. 1.0이면 최상 드래프트가 같은 전력 상대로 80%를 넘겨 0.6으로 낮췄다.
+ for(const key in mod)mod[key]*=.6;
  const LT={B:["Renekton","Olaf","Ambessa","Jayce","Lucian","Draven","Kalista","Akali","Qiyana","Pantheon","Rumble","Camille","Riven","Irelia","Darius","Nautilus","Leona","Blitzcrank","Pyke"],S:["Kassadin","Kayle","Jinx","Aphelios","KogMaw","Zeri","Azir","Viktor","Ryze","Cassiopeia","Vayne","Smolder","Senna"],P:["Gnar","Ezreal","Varus","Xerath","Ziggs","Corki","Syndra","Orianna","Ahri","Vex","Hwei","Caitlyn","Jhin","Karma","Lux","Zyra"],T:["Ornn","KSante","Malphite","Poppy","Sion","Maokai","Galio","Gragas","Shen","Alistar","Rell","Braum","Taric","Thresh"],E:["Nautilus","Leona","Alistar","Rell","Rakan","Blitzcrank","Pyke","Thresh","Braum"],C:["Lulu","Renata","Nami","Janna","Karma","Milio","Yuumi","Soraka","Sona","Seraphine"]};
  const MX={B:{S:1.6,P:.6,T:-.6},P:{T:.8,S:.4,B:-.6},T:{B:.6,P:-.8,S:.4},S:{B:-1.6,P:-.4,T:-.4},E:{C:.9},C:{E:-.9}};
  const tg=id=>Object.keys(LT).filter(x=>LT[x].includes(id));
@@ -2905,7 +2907,7 @@ function* simulateMatchSteps(m,live=null){
    continue;
   }
   const key=keyAt(t),snow=Math.max(-4,Math.min(4,G/1500));
-  const a=base+((mine[key]||80)-(theirs[key]||80))*.22+(mod[key]||0)+laneEdge*.9*(t<6?1:t<15?.6:t<21?.3:0)+snow*(t<20?.3:.15),pw=sg(a/6);
+  const a=base+((mine[key]||80)-(theirs[key]||80))*.22+(mod[key]||0)+laneEdge*.6*(t<6?1:t<15?.6:t<21?.3:0)+snow*(t<20?.3:.15),pw=sg(a/6);
   G+=a*30+(R()-.5)*260;gh.push(Math.round(G));
   let fought=-1;
   if(R()<Math.min(.85,(t<4?.12:t<12?.4:.55)*ctx.fightRate)){const w=R()<pw?0:1,big=t>=14&&R()<ctx.bigFight,n=big?2+Math.floor(R()*4):1+(R()<.3?1:0);fight(w,n);G+=(w?-1:1)*n*320;fought=w;
