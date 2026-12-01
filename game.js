@@ -2893,7 +2893,8 @@ function* simulateMatchSteps(m,live=null){
  const ev=[],add=(mi,x)=>ev.push({minute:Math.floor(mi),text:x}),nm=i=>i===0?myLabel:oppLabel;
  let G=0,t=0,fb=0,ended=-1,nextDrg=5,nextBaron=20,herald=0,soul=-1,soulT=0,elder=0,firstTower=0;
  const drg=[0,0],tw=[0,0],buff=[0,0],bar=[0,0],eld=[0,0],hd=[0,0],gh=[0];
- if(live)live.bind({ctx,myRoster,enemyRoster,draft,mine,theirs,base,K,D,A,k,events:ev,teams:[myLabel,oppLabel]});
+ // 실시간 경기는 밴픽 영향이 빠른 경기보다 약하게 나와 이전 비중(.5)만큼 보정한다.
+ if(live)live.bind({ctx,myRoster,enemyRoster,draft,mine,theirs,base:base+Math.max(-10,Math.min(10,Number(draft.bonus)||0))*.12,K,D,A,k,events:ev,teams:[myLabel,oppLabel]});
  for(t=1;(live||t<=52)&&ended<0;t++){
   if(live){
    for(let second=0;second<60;second++){
