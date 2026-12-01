@@ -186,9 +186,9 @@ Object.assign(HOL_EXTRA_PORTRAITS,{
 Object.assign(TEAM_LOGOS,{
  "Longzhu Gaming":"https://image.pngaaa.com/456/2277456-middle.png",
  "Longzhu":"https://image.pngaaa.com/456/2277456-middle.png",
- "ROX Tigers":"https://liquipedia.net/commons/images/c/cb/ROX_Tigers_2017_allmode.png",
- "KOO Tigers":"https://liquipedia.net/commons/images/c/cb/ROX_Tigers_2017_allmode.png",
- "Taipei Assassins":"https://liquipedia.net/commons/images/9/94/Taipei_Assassins_Logo.png",
+ "ROX Tigers":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/f/fa/ROX_Tigerslogo_square.png/revision/latest/scale-to-width-down/128?cb=20180523175451",
+ "KOO Tigers":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/f/fa/ROX_Tigerslogo_square.png/revision/latest/scale-to-width-down/128?cb=20180523175451",
+ "Taipei Assassins":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/a/af/Taipei_Assassinslogo_square.png/revision/latest/scale-to-width-down/128?cb=20260202174927",
  "Samsung Galaxy":"https://image.pngaaa.com/754/11754-middle.png",
  "Samsung White":"https://cdn.pandascore.co/images/team/image/13/Samsung_Whitelogo_square.png",
  "hyFresh Blade":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/5/5d/Brion_Bladelogo_square.png/revision/latest?cb=20210313015207",
@@ -310,8 +310,8 @@ function holPortraitValidate(img){if(!img)return;if(img.naturalWidth<32||img.nat
 const holPortraitMarkupV518=playerAvatarMarkup;
 playerAvatarMarkup=function(player){const markup=holPortraitMarkupV518(player);return typeof markup==="string"&&markup.startsWith("<img")?markup.replace('onerror="holPortraitLoadFallback(this)"','onload="holPortraitValidate(this)" onerror="holPortraitLoadFallback(this)"'):markup};
 Object.assign(HOL_TEAM_LOGO_ALTERNATES,{
- "ROX Tigers":["https://w7.pngwing.com/pngs/219/68/png-transparent-2016-league-of-legends-world-championship-2016-summer-league-of-legends-champions-korea-rox-tigers-2015-league-of-legends-world-championship-league-of-legends-tiger-team-logo.png","https://liquipedia.net/commons/images/thumb/c/cb/ROX_Tigers_2017_allmode.png/600px-ROX_Tigers_2017_allmode.png"],
- "KOO Tigers":["https://w7.pngwing.com/pngs/219/68/png-transparent-2016-league-of-legends-world-championship-2016-summer-league-of-legends-champions-korea-rox-tigers-2015-league-of-legends-world-championship-league-of-legends-tiger-team-logo.png","https://liquipedia.net/commons/images/thumb/c/cb/ROX_Tigers_2017_allmode.png/600px-ROX_Tigers_2017_allmode.png"]
+ "ROX Tigers":["https://w7.pngwing.com/pngs/219/68/png-transparent-2016-league-of-legends-world-championship-2016-summer-league-of-legends-champions-korea-rox-tigers-2015-league-of-legends-world-championship-league-of-legends-tiger-team-logo.png","https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/f/fa/ROX_Tigerslogo_square.png/revision/latest/scale-to-width-down/128?cb=20180523175451"],
+ "KOO Tigers":["https://w7.pngwing.com/pngs/219/68/png-transparent-2016-league-of-legends-world-championship-2016-summer-league-of-legends-champions-korea-rox-tigers-2015-league-of-legends-world-championship-league-of-legends-tiger-team-logo.png","https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/f/fa/ROX_Tigerslogo_square.png/revision/latest/scale-to-width-down/128?cb=20180523175451"]
 });
 function holTeamBadgeMarkupV518(team){
  if(team==="자천모게이밍")return holTeamBadgeMarkupV517(team);

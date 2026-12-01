@@ -803,12 +803,12 @@ const FM_PLAYER_PORTRAITS={
   "artemis":[["https://static.lolesports.com/players/1769231486961_Artemis.png",2026,"GAM Esports"]],
   "assum":[["https://static.lolesports.com/players/1768347811166_assum.png",2026,"Invictus Gaming"]],
   "bang":[["https://i0.wp.com/riot-web-cdn.s3-us-west-1.amazonaws.com/lolesports/s3fs-public/styles/featured_top_right/public/SKT-Bang-2015lck.jpg",2015,"SK Telecom T1"]],
-  "baolan":[["https://liquipedia.net/commons/images/8/84/IG_Baolan_2019MSI.jpg",2019,"Invictus Gaming"]],
+  "baolan":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/3/39/IG_Baolan_2019_WC.png/revision/latest/scale-to-width-down/320?cb=20191011112635",2019,"Invictus Gaming"]],
   "bdd":[["https://static.lolesports.com/players/1769088894551_LCK_KT_Bdd_F.PNG",2026,"KT Rolster"]],
-  "bebe":[["https://liquipedia.net/commons/images/f/f6/Taipei_Assassins_BeBe_Worlds_2014.jpg",2014,"Taipei Assassins"]],
+  "bebe":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/1/11/TPA_bebe_2014_WCS.png/revision/latest/scale-to-width-down/320?cb=20250410162654",2014,"Taipei Assassins"]],
   "bengi":[["https://cdn.mos.cms.futurecdn.net/de7fde12558c0a660a76088a18fa2046.jpg",0,"SK Telecom T1"]],
   "berserker":[["https://static.lolesports.com/players/1769752644164_berserker.png",2026,"LYON"]],
-  "beryl":[["https://liquipedia.net/commons/images/archive/6/63/20221127005857%21BeryL_Worlds_2022.jpg",2022,"DRX"]],
+  "beryl":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/1/17/DRX_BeryL_2022_Split_2.png/revision/latest/scale-to-width-down/320?cb=20220619002148",2022,"DRX"]],
   "bie":[["https://static.lolesports.com/players/1775221988811_Bie.png",2026,"Team Secret Whales"]],
   "bin":[["https://static.lolesports.com/players/1768347827679_bin.png",2026,"Bilibili Gaming"]],
   "blaber":[["https://static.lolesports.com/players/1769149391904_AME_LCS26S1_C9_BLABER.png",2026,"Cloud9"]],
@@ -817,7 +817,7 @@ const FM_PLAYER_PORTRAITS={
   "brokenblade":[["https://static.lolesports.com/players/1768550002850_BrokenBlade-01.png",2026,"G2 Esports"]],
   "burdol":[["https://static.lolesports.com/players/1775225525681_burdol.png",2026,"LGD Gaming"]],
   "calix":[["https://static.lolesports.com/players/1769088332489_LCK_NS_Calix_F.png",2026,"Nongshim RedForce"]],
-  "canyon":[["https://static.lolesports.com/players/1778842984822_LCK_GEN_Canyon_F.PNG",2026,"Gen.G"],["https://liquipedia.net/commons/images/thumb/7/73/Gen.G_Canyon_Worlds_2024.jpg/844px-Gen.G_Canyon_Worlds_2024.jpg",2024,"Gen.G"]],
+  "canyon":[["https://static.lolesports.com/players/1778842984822_LCK_GEN_Canyon_F.PNG",2026,"Gen.G"],["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/3/38/GEN_Canyon_2024_Split_1.png/revision/latest/scale-to-width-down/320?cb=20240305182159",2024,"Gen.G"]],
   "caps":[["https://static.lolesports.com/players/1768549998426_Caps-01.png",2026,"G2 Esports"]],
   "career":[["https://static.lolesports.com/players/1778842708132_LCK_DK_Career_F.PNG",2026,"DWG KIA"]],
   "chovy":[["https://static.lolesports.com/players/1778842975847_LCK_GEN_Chovy_F.png",2026,"Gen.G"]],
@@ -831,10 +831,10 @@ const FM_PLAYER_PORTRAITS={
   "crown":[["https://static.invenglobal.com/upload/image/2017/10/29/i1509278626618599.jpeg",2017,"Samsung Galaxy"]],
   "cryogen":[["https://static.lolesports.com/players/1769149918320_AME_LCS26S1_FLY_CRYOGEN.png",2026,"FlyQuest"]],
   "cube":[["https://static.lolesports.com/players/1768347927566_cube.png",2026,"Team WE"]],
-  "cuvee":[["https://liquipedia.net/commons/images/5/55/SSG_CuVee_Worlds_2017.jpg",2017,"Samsung Galaxy"]],
+  "cuvee":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/1/19/SSG_CuVee_2017_Summer.png/revision/latest/scale-to-width-down/320?cb=20170828201830",2017,"Samsung Galaxy"]],
   "cuzz":[["https://static.lolesports.com/players/1769088880566_LCK_KT_Cuzz_F.PNG",2026,"KT Rolster"]],
-  "cyanide":[["https://liquipedia.net/commons/images/a/ac/FNC_Cyanide_Worlds_2014.jpg",2014,"Fnatic"]],
-  "dandy":[["https://liquipedia.net/commons/images/thumb/5/50/SSW_DanDy_Worlds_2014.jpg/900px-SSW_DanDy_Worlds_2014.jpg",2014,"Samsung White"]],
+  "cyanide":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/4/46/FNC_Cyanide_Worlds_2014.png/revision/latest/scale-to-width-down/320?cb=20250421134650",2014,"Fnatic"]],
+  "dandy":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/b/b1/SSW_DanDy_2014_WCS.png/revision/latest/scale-to-width-down/320?cb=20250421135112",2014,"Samsung White"]],
   "deft":[["https://prod.assets.earlygamecdn.com/images/Best-LoL-players-of-all-tiem-Kim-Deft-Hyuk-kyu-DragonX.jpg?transform=Article+Webp&x=0.5&y=0.5",0,"DRX"]],
   "delight":[["https://static.lolesports.com/players/1769089417110_LCK_HLE_Delight_F.PNG",2026,"Hanwha Life Esports"]],
   "deokdam":[["https://static.lolesports.com/players/1769090748726_LCK_DNS_deokdam_F.PNG",2026,"DN SOOPers"]],
@@ -846,7 +846,7 @@ const FM_PLAYER_PORTRAITS={
   "doran":[["https://static.lolesports.com/players/1769087520664_LCK_T1_Doran_F.PNG",2026,"T1"]],
   "draktharr":[["https://static.lolesports.com/players/1769231353199_Draktharr.png",2026,"GAM Esports"]],
   "dudu":[["https://static.lolesports.com/players/1769090757762_LCK_DNS_DuDu_F.PNG",2026,"DN SOOPers"]],
-  "duke":[["https://liquipedia.net/commons/images/thumb/8/81/IG_Duke_2018Worlds.jpg/600px-IG_Duke_2018Worlds.jpg",2018,"Invictus Gaming"]],
+  "duke":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/3/3a/IG_Duke_2018_Split_2.png/revision/latest/scale-to-width-down/320?cb=20180813083610",2018,"Invictus Gaming"]],
   "duro":[["https://static.lolesports.com/players/1778842969792_LCK_GEN_Duro_F.PNG",2026,"Gen.G"]],
   "eddie":[["https://static.lolesports.com/players/1775221984176_Eddie.png",2026,"Team Secret Whales"]],
   "effort":[["https://static.lolesports.com/players/1769085556949_image6-2026-01-22T133848.159.png",2026,"KT Rolster"]],
@@ -872,7 +872,7 @@ const FM_PLAYER_PORTRAITS={
   "inspired":[["https://static.lolesports.com/players/1769150137024_AME_LCS26S1_LYON_INSPIRED.png",2026,"LYON"]],
   "isles":[["https://static.lolesports.com/players/1769150180651_AME_LCS26S1_LYON_ISLES.png",2026,"LYON"]],
   "jackeylove":[["https://static.lolesports.com/players/1768348354504_jackeylove.png",2026,"Top Esports"]],
-  "jiejie":[["https://liquipedia.net/commons/images/a/a2/JieJie_Worlds_2022.jpg",2022,"EDward Gaming"]],
+  "jiejie":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/5/54/EDG_Jiejie_2022_Worlds.png/revision/latest/scale-to-width-down/320?cb=20220928002017",2022,"EDward Gaming"]],
   "jiwoo":[["https://static.lolesports.com/players/1778842819812_LCK_DRX_Jiwoo_F.PNG",2026,"KT Rolster"]],
   "josedeodo":[["https://static.lolesports.com/players/1769150518581_AME_LCS26S1_TL_JOSEDEODO.png",2026,"Team Liquid"]],
   "junjia":[["https://static.lolesports.com/players/1768348461257_junjia.png",2026,"JD Gaming"]],
@@ -890,16 +890,16 @@ const FM_PLAYER_PORTRAITS={
   "labrov":[["https://static.lolesports.com/players/1768549989298_Labrov-01.png",2026,"G2 Esports"]],
   "lehends":[["https://static.lolesports.com/players/1769088308486_LCK_NS_Lehends_F.PNG",2026,"Nongshim RedForce"]],
   "loki":[["https://static.lolesports.com/players/1790204959636_loki.png",2026,"Cloud9"]],
-  "looper":[["https://liquipedia.net/commons/images/1/1b/Echo_Fox_Looper_2017_NA_LCS_Spring.jpg",2017,"Echo Fox"]],
+  "looper":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/0/06/FOX_Looper_2017_Spring.png/revision/latest/scale-to-width-down/320?cb=20170801214529",2017,"Echo Fox"]],
   "lucid":[["https://static.lolesports.com/players/1778842716183_LCK_DK_Lucid_F.PNG",2026,"DWG KIA"]],
-  "lwx":[["https://liquipedia.net/commons/images/6/69/FPX_Lwx_Worlds2021.JPG",2021,"FunPlus Phoenix"]],
+  "lwx":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/a/a1/FPX_Lwx_2021_Split_2.png/revision/latest/scale-to-width-down/320?cb=20210604172310",2021,"FunPlus Phoenix"]],
   "marin":[["https://cdn.exp.gg/2018/11/marin-league.png",0,""]],
   "massu":[["https://static.lolesports.com/players/1769150023296_AME_LCS26S1_FLY_MASSU.png",2026,"FlyQuest"]],
   "mata":[["https://genk.mediacdn.vn/k%3A2014/mata-1417684941188/lien-minh-huyen-thoai-ai-moi-la-cao-thu-thresh-so-1-the-gioi.jpg",2014,"Samsung White"]],
   "meiko":[["https://static.lolesports.com/players/1775225723214_meiko.png",2026,"Invictus Gaming"]],
-  "ming":[["https://liquipedia.net/commons/images/b/bd/RNG_Ming_2018MSI.jpg",2018,"Royal Never Give Up"]],
+  "ming":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/0/06/RNG_Ming_2018_Split_2.png/revision/latest/scale-to-width-down/320?cb=20180901110135",2018,"Royal Never Give Up"]],
   "missing":[["https://static.lolesports.com/players/1768348695392_missing.png",2026,"LNG Esports"]],
-  "mistake":[["https://liquipedia.net/commons/images/thumb/7/7a/Taipei_Assassins_MiSTakE_at_IEM_Singapore_2013.jpg/600px-Taipei_Assassins_MiSTakE_at_IEM_Singapore_2013.jpg",2013,"Taipei Assassins"]],
+  "mistake":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/d/dc/TPA_MiSTakE_2012_WC.png/revision/latest?cb=20230108110949",2013,"Taipei Assassins"]],
   "momo":[["https://static.lolesports.com/players/1775222047156_Momo.png",2026,"DetonatioN FocusMe"]],
   "monki":[["https://static.lolesports.com/players/1768348759598_monki.png",2026,"Team WE"]],
   "morgan":[["https://static.lolesports.com/players/1769752562927_morgan.png",2026,"Team Liquid"]],
@@ -908,12 +908,12 @@ const FM_PLAYER_PORTRAITS={
   "nuguri":[["https://media.trackingthepros.com/profile/p567.png",0,""]],
   "on":[["https://static.lolesports.com/players/1768348897219_on.png",2026,"Bilibili Gaming"]],
   "oner":[["https://static.lolesports.com/players/1769087509929_LCK_T1_Oner_F.PNG",2026,"T1"]],
-  "pawn":[["https://liquipedia.net/commons/images/thumb/7/7c/KZ_PawN_2019LCK.jpg/600px-KZ_PawN_2019LCK.jpg",2019,"Kingzone DragonX"]],
+  "pawn":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/d/de/SSW_PawN_2014_WCS.png/revision/latest/scale-to-width-down/320?cb=20250421135157",2019,"Kingzone DragonX"]],
   "peanut":[["https://rft.gg/_next/image?q=100&url=https%3A%2F%2Fuploads.rft.gg%2Fimages%2Fesport%2Fplayers%2Fpeanut.webp&w=3840",0,""]],
   "perfect":[["https://static.lolesports.com/players/1769088904650_LCK_KT_PerfecT_F.png",2026,"KT Rolster"]],
   "peter":[["https://static.lolesports.com/players/1769090762247_LCK_DNS_Peter_F.PNG",2026,"DN SOOPers"]],
   "peyz":[["https://static.lolesports.com/players/1769087491906_LCK_T1_Peyz_F.PNG",2026,"T1"]],
-  "piglet":[["https://liquipedia.net/commons/images/5/56/CG_Piglet_2019LCS.jpg",2019,"Clutch Gaming"]],
+  "piglet":[["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/6/6d/CG_Piglet_2019_Split_1.png/revision/latest/scale-to-width-down/320?cb=20190701081706",2019,"Clutch Gaming"]],
   "poohmandu":[["https://patchwiki.biligame.com/images/lol/0/03/tpkz1y8gocs151f8uhx5vby4m5zqaoe.png",0,""]],
   "pout":[["https://static.lolesports.com/players/1785926070523_POUT.png",2026,"CTBC Flying Oyster"]],
   "pun":[["https://static.lolesports.com/players/1775221968161_Pun.png",2026,"Team Secret Whales"]],
@@ -3022,7 +3022,48 @@ function holMsiField(){
  if(teams.length<10)GLOBAL_OPPONENTS.filter(n=>!teams.includes(n)).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,10-teams.length).forEach(x=>teams.push(x[0]));
  return teams;
 }
-function initIntl(){const msi=state.phase===1;const pool=msi?holMsiField().slice(1):GLOBAL_OPPONENTS.filter(n=>n!==state.club).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,15).map(x=>x[0]);const I=state.intl={ph:state.phase,teams:[state.club,...pool],rec:{},sw:0,stage:"swiss",koR:0,koL:[],done:false,winTarget:msi?2:3,lossTarget:msi?2:3,koSize:msi?4:8};I.teams.forEach(t=>I.rec[t]={w:0,l:0});setPairs(I)}
+// 월즈 16팀: 리그별 3장 + 그해 MSI 우승팀 리그 1장 추가(4장). 내 리그는 서머 순위, 다른 리그는 전력 + 변수 순.
+function holLeagueOfTeam(team){
+ if(team===state.club)return Object.keys(OPPONENTS).find(lg=>lg===state.league)||Object.keys(OPPONENTS).find(lg=>OPPONENTS[lg].includes(state.club));
+ return Object.keys(OPPONENTS).find(lg=>OPPONENTS[lg].includes(team));
+}
+function holMsiChampion(){
+ const sum=(state.summaries||[]).find(x=>x.ph===1);
+ if(sum?.order?.[0])return sum.order[0];
+ if(state.msiChampion?.season===state.season)return state.msiChampion.team;
+ // 내 팀이 MSI에 못 나간 해: 나머지 출전팀으로 MSI를 따로 시뮬레이션한다.
+ let field=holMsiField().filter(n=>n!==state.club).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);
+ while(field.length>1){const nx=[];for(let i=0;i<field.length;i+=2){const a=field[i],b=field[field.length-1-i];if(i>=field.length-1-i){if(i===field.length-1-i)nx.push(a);break}nx.push(simWin(a,b)?a:b)}field=nx}
+ state.msiChampion={season:state.season,team:field[0]};
+ return field[0];
+}
+function holWorldsQuota(){
+ const q={LCK:3,LPL:3,LEC:3,LCS:3,LCP:3};
+ const lg=holLeagueOfTeam(holMsiChampion());
+ if(lg&&q[lg]!=null)q[lg]++;else q.LCK++;
+ return q;
+}
+function holWorldsField(){
+ const teams=[state.club];
+ const ownLeague=Object.keys(OPPONENTS).find(lg=>lg===state.league)||Object.keys(OPPONENTS).find(lg=>OPPONENTS[lg].includes(state.club));
+ const QUOTA=holWorldsQuota();
+ for(const lg of Object.keys(QUOTA)){
+  let quota=QUOTA[lg];
+  if(lg===ownLeague){
+   quota--;
+   // 서머 플레이오프 최종 순위(없으면 정규 리그 순위)로 진출팀을 정한다.
+   let order=((state.summaries||[]).find(x=>x.ph===12&&x.kind==="playoff")?.order)||[];
+   if(!order.length)try{order=leagueFinal(2).order}catch(e){}
+   if(!order.length)order=(state.leagueTable||[]).slice().sort(compareLeagueTeams).map(x=>x.n);
+   order.filter(n=>n&&n!==state.club&&!teams.includes(n)).slice(0,quota).forEach(n=>teams.push(n));
+   continue;
+  }
+  (OPPONENTS[lg]||[]).filter(n=>n!==state.club&&!teams.includes(n)).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,quota).forEach(x=>teams.push(x[0]));
+ }
+ if(teams.length<16)GLOBAL_OPPONENTS.filter(n=>!teams.includes(n)).map(n=>[n,rateOf(n)+Math.random()*7]).sort((a,b)=>b[1]-a[1]).slice(0,16-teams.length).forEach(x=>teams.push(x[0]));
+ return teams.slice(0,16);
+}
+function initIntl(){const msi=state.phase===1;const pool=msi?holMsiField().slice(1):holWorldsField().slice(1);const I=state.intl={ph:state.phase,teams:[state.club,...pool],rec:{},sw:0,stage:"swiss",koR:0,koL:[],done:false,winTarget:msi?2:3,lossTarget:msi?2:3,koSize:msi?4:8};I.teams.forEach(t=>I.rec[t]={w:0,l:0});setPairs(I)}
 function mkPairs(I){
  const groups={};I.bye=null;
  I.teams.filter(t=>iact(I,t)).forEach(t=>(groups[I.rec[t].w+"-"+I.rec[t].l]=groups[I.rec[t].w+"-"+I.rec[t].l]||[]).push(t));
@@ -3087,15 +3128,14 @@ const _apply=applyMatchResult;applyMatchResult=function(r){
   const summer=leagueFinal(2);
   state.seasonQualification.summerPlace=summer.place;
   const sp=Number(state.seasonQualification.springPlace||99);
-  state.seasonQualification.worlds=(
-   summer.place===1 ||
-   (sp<=4 && summer.place<=4) ||
-   (sp>=5 && summer.place<=3)
-  );
+  // 월즈: 서머 순위가 리그 쿼터(3장, MSI 우승 리그는 4장) 안이어야 진출.
+  const worldsSlots=holWorldsQuota()[holLeagueOfTeam(state.club)]||3;
+  state.seasonQualification.worldsSlots=worldsSlots;
+  state.seasonQualification.worlds=summer.place<=worldsSlots;
   ensureSummary(2);
   if(!state.seasonQualification.worlds){
    state.phase=4;state.round=0;state.finished=true;save();renderDashboard();finishSeason();
-   toast("월즈 진출 조건 미달: 시즌이 종료되었습니다.");
+   toast(`월즈 진출 실패(리그 ${state.seasonQualification.worldsSlots||3}위 안 필요): 시즌이 종료되었습니다.`);
   }
  }
  const x=ensureSummary(ph)||(state.summaries||[]).find(y=>y.ph===ph);
@@ -3644,7 +3684,7 @@ function v69FinishPlayoffs(){
  holTournamentPrize(summary);
  state.seasonQualification=state.seasonQualification||{};
  if(po.ph===0){state.seasonQualification.springPlace=summary.place;state.seasonQualification.msi=summary.place<=2;}
- if(po.ph===2){state.seasonQualification.summerPlace=summary.place;state.seasonQualification.worlds=summary.place<=3;}
+ if(po.ph===2){const slots=holWorldsQuota()[holLeagueOfTeam(state.club)]||3;state.seasonQualification.summerPlace=summary.place;state.seasonQualification.worldsSlots=slots;state.seasonQualification.worlds=summary.place<=slots;if(!state.seasonQualification.worlds)setTimeout(()=>toast(`서머 플레이오프 ${summary.place}위: 월즈 진출권(${slots}위 안)을 놓쳤습니다.`),400);}
  const next=po.ph+1;
  if(po.ph===0&&!state.seasonQualification.msi){state.phase=2;state.round=0;initLeagueTable();}
  else if(po.ph===2&&!state.seasonQualification.worlds){state.phase=4;state.round=0;state.finished=true;finishSeason();}
@@ -3982,22 +4022,22 @@ const HOL_EXTRA_PORTRAITS={
  "saber":["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/9/9f/UP_Saber_2026_Split_1.png/revision/latest/scale-to-width-down/320?cb=20260325171447"],
  "fengyue":["https://static.gosugamers.net/6b/e6/b3/e5c409668a6f79f588c7fe9f53fee282d804727b246e57a16484b54119.webp","https://assets.sheepesports.com/esports/lol/players/Fengyue.png"]
 };
-function holPortraitSources(player){const name=String(player?.n||""),key=name.toLowerCase(),options=FM_PLAYER_PORTRAITS[key]||[],urls=options.map(x=>x[0]).filter(Boolean),chosen=fmPlayerPortrait(player).url,slug=key.replace(/[^a-z0-9]/g,""),extra=(HOL_EXTRA_PORTRAITS[key]||[]).slice();if(slug)extra.push(`https://uploads.rft.gg/images/esport/players/${encodeURIComponent(slug)}.webp`,`https://assets.sheepesports.com/esports/lol/players/${encodeURIComponent(name)}.png`);return [...new Set([chosen,...urls,...extra].filter(Boolean))]}
+function holPortraitSources(player){const name=String(player?.n||""),key=name.toLowerCase(),options=FM_PLAYER_PORTRAITS[key]||[],urls=options.map(x=>x[0]).filter(Boolean),chosen=fmPlayerPortrait(player).url,slug=key.replace(/[^a-z0-9]/g,""),extra=(HOL_EXTRA_PORTRAITS[key]||[]).slice();if(slug)extra.push(`https://uploads.rft.gg/images/esport/players/${encodeURIComponent(slug)}.webp`,`https://assets.sheepesports.com/esports/lol/players/${encodeURIComponent(name)}.png`);return [...new Set([chosen,...urls,...extra].filter(u=>u&&!/liquipedia\.net\//.test(u)))]}
 function holMissingPortraitMarkup(player){const label=fmSafeText(String(player?.n||"선수")),initial=label.trim().charAt(0)||"?";return `<span class="hol-missing-portrait" role="img" aria-label="${label} 선수 사진 대체 아바타"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="22" r="13"/><path d="M8 61c1-15 10-23 24-23s23 8 24 23"/></svg><b>${initial}</b></span>`}
 const holOriginalPlayerAvatarMarkup=playerAvatarMarkup;
 playerAvatarMarkup=function(player){if(!player)return "?";const sources=holPortraitSources(player),photo=sources[0];if(!photo)return holMissingPortraitMarkup(player);return `<img src="${fmSafeText(photo)}" alt="" aria-label="${fmSafeText(player.n||"선수")}" data-portrait-sources="${fmSafeText(JSON.stringify(sources))}" data-portrait-index="0" loading="lazy" decoding="async" onerror="holPortraitLoadFallback(this)">`};
 const holMissingTeamAccents={"CTBC Flying Oyster":"#12A8B5","Deep Cross Gaming":"#5A79C9","DetonatioN FocusMe":"#D9313E","Fukuoka SoftBank HAWKS gaming":"#B69700","GAM Esports":"#D82F3E","Ground Zero Gaming":"#719A27","LYON":"#5B81E8","MVK Esports":"#C73A4A","Natus Vincere":"#B89721","OpTic Gaming":"#6B9E31","Sentinels":"#D8313E","Shifters":"#46957F","Team Secret Whales":"#2F74CB"};
 Object.assign(TEAM_ACCENTS,holMissingTeamAccents);
 Object.assign(TEAM_LOGOS,{
- "CTBC Flying Oyster":"https://liquipedia.net/commons/images/8/86/CTBC_Flying_Oyster_2022_allmode.png",
+ "CTBC Flying Oyster":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/b/bb/CTBC_Flying_Oysterlogo_square.png/revision/latest/scale-to-width-down/128?cb=20221014011338",
  "Deep Cross Gaming":"https://s-qwer.op.gg/images/lol/teams/707_1672192680836.png",
  "DetonatioN FocusMe":"https://polymarket-upload.s3.us-east-2.amazonaws.com/team_logos/esports/lol/league-of-legends_detonation%20focusme_89.png",
  "Fukuoka SoftBank HAWKS gaming":"https://kalshi-public-docs.s3.us-east-1.amazonaws.com/structured_targets/ESPORTS_LOL_SHG.webp",
  "GAM Esports":"https://static.lolesports.com/teams/1643263093448_GAMyellow.png",
  "Ground Zero Gaming":"https://static.lolesports.com/teams/1673515171227_Ground_Zero_Logo_2019.png",
  "LYON":"https://static.lolesports.com/teams/1743717443673_isotypelyon-03.png",
- "MVK Esports":"https://liquipedia.net/commons/images/7/7f/MVK_Esports_full_allmode.png",
- "Natus Vincere":"https://liquipedia.net/commons/images/3/3f/Natus_Vincere_2021_lightmode.png",
+ "MVK Esports":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/1/1f/MVK_Esportslogo_square.png/revision/latest/scale-to-width-down/128?cb=20260114112326",
+ "Natus Vincere":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/e/ef/Natus_Vincerelogo_square.png/revision/latest/scale-to-width-down/128?cb=20250519222608",
  "OpTic Gaming":"https://s-qwer.op.gg/images/lol/teams/446_1672191442596.png",
  "Sentinels":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/5/59/Sentinelslogo_square.png/revision/latest/scale-to-width-down/128?cb=20251229071353",
  "Disguised":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/7/73/Disguisedlogo_square.png/revision/latest/scale-to-width-down/128?cb=20231215200457",
@@ -4153,19 +4193,21 @@ function holAiTeamRoster(name,season){
  for(const book of books)for(const [league,teams] of Object.entries(book))if(teams[name])return {league,names:teams[name]};
  return null;
 }
-function holAiCardOvr(pos,n,season){
+function holAiCard(pos,n,season){
  if(!n||n==="미정"||n==="공석")return null;
  const cards=(PLAYERS[pos]||[]).filter(p=>p.n===n&&!p.hiddenTeam);
  if(!cards.length)return null;
- const pick=cards.filter(p=>Number(p.season)<=season).sort((a,b)=>Number(b.season)-Number(a.season))[0]||cards.sort((a,b)=>Number(a.season)-Number(b.season))[0];
- return Number(pick.r)||null;
+ return cards.filter(p=>Number(p.season)<=season).sort((a,b)=>Number(b.season)-Number(a.season))[0]||cards.sort((a,b)=>Number(a.season)-Number(b.season))[0];
 }
 function holAiTeamRating(name,season){
  const key=name+"|"+season;if(holTeamRatingCache.has(key))return holTeamRatingCache.get(key);
  const found=holAiTeamRoster(name,season);let value=null;
  if(found){
-  const ovrs=POS.map((pos,i)=>holAiCardOvr(pos,found.names[i],season)??HOL_EMPTY_SLOT_OVR);
-  value=Math.round((ovrs.reduce((a,b)=>a+b,0)/ovrs.length+(HOL_REGION_OFFSET[found.league]||0))*10)/10;
+  const cards=POS.map((pos,i)=>holAiCard(pos,found.names[i],season));
+  const ovrs=cards.map(c=>Number(c?.r)||HOL_EMPTY_SLOT_OVR);
+  // 내 팀(teamPower)과 같은 기준: 함께 우승한 경력 등 팀 케미·시너지도 더한다.
+  let bonus=0;try{const real=cards.filter(Boolean);if(real.length===5&&typeof holTeamChemistry==="function"){const c=holTeamChemistry(real.map((p,i)=>({...p,pos:POS[i]})));bonus=(Number(c.chemistry)||0)+(Number(c.synergy)||0)}}catch(e){}
+  value=Math.round((ovrs.reduce((a,b)=>a+b,0)/ovrs.length+bonus+(HOL_REGION_OFFSET[found.league]||0))*10)/10;
  }
  holTeamRatingCache.set(key,value);return value;
 }
