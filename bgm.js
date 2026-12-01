@@ -15,6 +15,9 @@ const TRACKS={
  menu:["assets/audio/bgm-menu1-v1.m4a","assets/audio/bgm-menu2-v1.m4a","assets/audio/bgm-menu3-v1.m4a","assets/audio/bgm-menu4-v1.m4a"]
  ,result:"assets/audio/bgm-result-v1.m4a"     // 경기 결과(평점·골드 그래프): We Are Stars (사용자 제공)
 };
+const NAMES={"bgm-menu1-v1.m4a":"Awakening Legends","bgm-menu2-v1.m4a":"Legends Reborn","bgm-menu3-v1.m4a":"Faster Than a Bullet","bgm-menu4-v1.m4a":"Lights, Chaos and Karma","bgm-draft-v1.m4a":"Prelude To Battle","bgm-pickdone-v1.m4a":"Crossroads","bgm-live-v1.m4a":"Summoner's Rift","bgm-result-v1.m4a":"We Are Stars"};
+const trackName=src=>NAMES[String(src||"").split("/").pop()]||"";
+let onTrack=()=>{};
 const FADE=1.2;        // 장면 전환 페이드(초)
 const LOOP_XF=2.5;     // 반복 시 겹치는 시간(초)
 const KEY="hol-bgm";
@@ -94,7 +97,7 @@ function kill(v){
 function tryPlay(v){const p=v.el.play();if(p&&p.catch)p.catch(()=>{v.blocked=true})}
 function startVoice(key,fadeIn){
  const v=makeVoice(key);tryPlay(v);
- fadeTo(v,1,fadeIn,false);return v;
+ fadeTo(v,1,fadeIn,false);onTrack();return v;
 }
 function live(){return voices.filter(v=>!v.dead&&v.level>0)}
 function sync(){
@@ -127,6 +130,12 @@ function watch(){
  onDom();
 }
 
+/* 다음 곡(목록 곡인 화면에서만: 시작화면·메인) */
+function skip(){
+ if(!want||!Array.isArray(TRACKS[want]))return;
+ live().forEach(v=>{if(v.key===want)fadeTo(v,0,.5,true)});startVoice(want,.5);
+}
+function nowPlaying(){const v=live().filter(v=>v.key===want).pop();return v?trackName(v.src):""}
 /* 클릭/터치/키 입력마다: 오디오 잠금 해제, 막혔던 재생 재시도(한 번 막혀도 다음 클릭에 다시 나오게) */
 function kick(){
  const first=!unlocked;unlocked=true;setupCtx();makeChans();unlockChans();
@@ -146,7 +155,11 @@ function ui(){
 #holBgm.off #holBgmBtn{color:#9aa3af}
 #holBgmPop{position:absolute;z-index:70;font-size:12px;left:0;bottom:46px;background:#fff;border:1px solid #d8dce2;border-radius:12px;box-shadow:0 8px 24px rgba(30,38,50,.18);padding:10px 12px;display:flex;align-items:center;gap:10px;white-space:nowrap;color:#303640}
 #holBgmPop[hidden]{display:none}
-#holBgmPop input{width:120px;accent-color:#b3262f}
+#holBgmPop{flex-wrap:wrap;max-width:min(300px,calc(100vw - 24px))}
+#holBgmNow{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #eceef1;padding-top:8px}
+#holBgmNow[hidden]{display:none}
+#holBgmNow small{color:#6b7380;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#holBgmPop input{width:auto;flex:1 1 70px;min-width:60px;accent-color:#b3262f}
 #holBgmPop button{border:1px solid #d8dce2!important;background:#f5f5f3!important;border-radius:8px!important;padding:6px 10px!important;font:inherit;font-size:12px!important;color:#303640!important;cursor:pointer;min-height:0!important;box-shadow:none!important;width:auto!important}
 #holBgm[hidden]{display:none}
 #holBgm.in-head{position:relative!important;left:auto!important;bottom:auto!important;top:auto!important;right:auto!important;z-index:5;margin-left:auto;margin-right:10px;flex:0 0 auto}
@@ -161,16 +174,18 @@ body.has-side-nav #holBgm{left:calc(10px + env(safe-area-inset-left))}
  const on=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
  const off=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><path d="M3 3l18 18"/></svg>`;
  const box=document.createElement("div");box.id="holBgm";
- box.innerHTML=`<div id="holBgmPop" hidden><span>배경음악</span><input type="range" min="0" max="100" step="1" aria-label="배경음악 볼륨"><button type="button" id="holBgmMute"></button></div><button type="button" id="holBgmBtn" aria-haspopup="true" aria-expanded="false"></button>`;
+ box.innerHTML=`<div id="holBgmPop" hidden><span>배경음악</span><input type="range" min="0" max="100" step="1" aria-label="배경음악 볼륨"><button type="button" id="holBgmMute"></button><div id="holBgmNow"><small></small><button type="button" id="holBgmNext" aria-label="다음 곡">다음 곡 ⏭</button></div></div><button type="button" id="holBgmBtn" aria-haspopup="true" aria-expanded="false"></button>`;
  document.body.appendChild(box);
- const btn=box.querySelector("#holBgmBtn"),pop=box.querySelector("#holBgmPop"),rng=pop.querySelector("input"),mute=pop.querySelector("#holBgmMute");
+ const btn=box.querySelector("#holBgmBtn"),pop=box.querySelector("#holBgmPop"),rng=pop.querySelector("input"),mute=pop.querySelector("#holBgmMute"),now=pop.querySelector("#holBgmNow"),nowT=now.querySelector("small"),next=pop.querySelector("#holBgmNext");
+ const paintNow=()=>{const list=Array.isArray(TRACKS[scene]);now.hidden=!list||!want;nowT.textContent=nowPlaying()?"♪ "+nowPlaying():""};onTrack=()=>setTimeout(paintNow,0);
+ next.addEventListener("click",e=>{e.stopPropagation();skip();paintNow()});
  const paint=()=>{const isOff=cfg.muted||cfg.vol<=0;box.classList.toggle("off",isOff);btn.innerHTML=isOff?off:on;btn.setAttribute("aria-label",isOff?"배경음악 꺼짐":"배경음악 켜짐");mute.textContent=cfg.muted?"켜기":"끄기";rng.value=Math.round(cfg.vol*100)};
  paint();place();
- btn.addEventListener("click",e=>{e.stopPropagation();pop.hidden=!pop.hidden;btn.setAttribute("aria-expanded",String(!pop.hidden))});
+ btn.addEventListener("click",e=>{e.stopPropagation();paintNow();pop.hidden=!pop.hidden;btn.setAttribute("aria-expanded",String(!pop.hidden))});
  mute.addEventListener("click",()=>{cfg.muted=!cfg.muted;if(!cfg.muted&&cfg.vol<=0)cfg.vol=.55;saveCfg();paint();applyMaster();sync()});
  rng.addEventListener("input",()=>{cfg.vol=rng.value/100;if(cfg.vol>0&&cfg.muted)cfg.muted=false;saveCfg();paint();applyMaster();sync()});
  document.addEventListener("click",e=>{if(!pop.hidden&&!box.contains(e.target)){pop.hidden=true;btn.setAttribute("aria-expanded","false")}});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{ui();watch()});else{ui();watch()}
-window.holBgm={get scene(){return scene},get voices(){return voices.map(v=>({src:v.src,t:+v.el.currentTime.toFixed(1),lvl:v.level,paused:v.el.paused,webaudio:!!v.c.gain,_el:v.el}))},get ctx(){return ctx&&ctx.state},get cfg(){return cfg},tracks:TRACKS};
+window.holBgm={skip,get scene(){return scene},get voices(){return voices.map(v=>({src:v.src,t:+v.el.currentTime.toFixed(1),lvl:v.level,paused:v.el.paused,webaudio:!!v.c.gain,_el:v.el}))},get ctx(){return ctx&&ctx.state},get cfg(){return cfg},tracks:TRACKS};
 })();
