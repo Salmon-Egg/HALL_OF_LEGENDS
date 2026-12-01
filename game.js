@@ -3964,9 +3964,11 @@ const HOL_EXTRA_PORTRAITS={
  "namgung":["https://geng.gg/cdn/shop/files/Namgungg_GenG_Challengers.png?v=1716459197&width=3000","https://assets.sheepesports.com/esports/lol/players/Namgung.png"],
  "roamer":["https://media.trackingthepros.com/profile/p1357.png","https://assets.sheepesports.com/esports/lol/players/Roamer.png"],
  "shiauc":["https://assets.sheepesports.com/esports/lol/players/ShiauC.png"],
+ "zest":["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/4/47/LOS_Zest_2026_Split_2.png/revision/latest/scale-to-width-down/320?cb=20260729213929"],
+ "saber":["https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/9/9f/UP_Saber_2026_Split_1.png/revision/latest/scale-to-width-down/320?cb=20260325171447"],
  "fengyue":["https://static.gosugamers.net/6b/e6/b3/e5c409668a6f79f588c7fe9f53fee282d804727b246e57a16484b54119.webp","https://assets.sheepesports.com/esports/lol/players/Fengyue.png"]
 };
-function holPortraitSources(player){const name=String(player?.n||""),key=name.toLowerCase(),options=FM_PLAYER_PORTRAITS[key]||[],urls=options.map(x=>x[0]).filter(Boolean),chosen=fmPlayerPortrait(player).url,slug=key.replace(/[^a-z0-9]/g,""),extra=(HOL_EXTRA_PORTRAITS[key]||[]).slice();if(slug)extra.push(`https://assets.sheepesports.com/players/${encodeURIComponent(name)}.png`,`https://uploads.rft.gg/images/esport/players/${encodeURIComponent(slug)}.webp`);return [...new Set([chosen,...urls,...extra].filter(Boolean))]}
+function holPortraitSources(player){const name=String(player?.n||""),key=name.toLowerCase(),options=FM_PLAYER_PORTRAITS[key]||[],urls=options.map(x=>x[0]).filter(Boolean),chosen=fmPlayerPortrait(player).url,slug=key.replace(/[^a-z0-9]/g,""),extra=(HOL_EXTRA_PORTRAITS[key]||[]).slice();if(slug)extra.push(`https://uploads.rft.gg/images/esport/players/${encodeURIComponent(slug)}.webp`,`https://assets.sheepesports.com/esports/lol/players/${encodeURIComponent(name)}.png`);return [...new Set([chosen,...urls,...extra].filter(Boolean))]}
 function holMissingPortraitMarkup(player){const label=fmSafeText(String(player?.n||"선수")),initial=label.trim().charAt(0)||"?";return `<span class="hol-missing-portrait" role="img" aria-label="${label} 선수 사진 대체 아바타"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="22" r="13"/><path d="M8 61c1-15 10-23 24-23s23 8 24 23"/></svg><b>${initial}</b></span>`}
 const holOriginalPlayerAvatarMarkup=playerAvatarMarkup;
 playerAvatarMarkup=function(player){if(!player)return "?";const sources=holPortraitSources(player),photo=sources[0];if(!photo)return holMissingPortraitMarkup(player);return `<img src="${fmSafeText(photo)}" alt="" aria-label="${fmSafeText(player.n||"선수")}" data-portrait-sources="${fmSafeText(JSON.stringify(sources))}" data-portrait-index="0" loading="lazy" decoding="async" onerror="holPortraitLoadFallback(this)">`};
@@ -3983,7 +3985,10 @@ Object.assign(TEAM_LOGOS,{
  "MVK Esports":"https://liquipedia.net/commons/images/7/7f/MVK_Esports_full_allmode.png",
  "Natus Vincere":"https://liquipedia.net/commons/images/3/3f/Natus_Vincere_2021_lightmode.png",
  "OpTic Gaming":"https://s-qwer.op.gg/images/lol/teams/446_1672191442596.png",
- "Sentinels":"https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Sentinels_logo.svg/512px-Sentinels_logo.svg.png",
+ "Sentinels":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/5/59/Sentinelslogo_square.png/revision/latest/scale-to-width-down/128?cb=20251229071353",
+ "Disguised":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/7/73/Disguisedlogo_square.png/revision/latest/scale-to-width-down/128?cb=20231215200457",
+ "Griffin":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/8/8c/Griffin_%28Korean_Team%29logo_square.png/revision/latest/scale-to-width-down/128?cb=20230512035736",
+ "Suning":"https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/3/31/Suninglogo_square.png/revision/latest/scale-to-width-down/128?cb=20211024152132",
  "Shifters":"https://polymarket-upload.s3.us-east-2.amazonaws.com/ewc-emea-shifters-d896963d04.png",
  "Team Secret Whales":"https://static.lolesports.com/teams/1774598000328_White_EyeText_600p.png"
 });
