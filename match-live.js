@@ -22,8 +22,9 @@ function holLiveChampImage(champion){
 }
 // 포지션별 딜 비중(평균 1). 모든 포지션이 같은 딜을 넣어 서포터가 킬 1위가 되던 문제를 막는다. 프로 경기 딜 비중을 참고.
 const HOL_ROLE_DAMAGE={TOP:1.09,JUG:.82,MID:1.3,ADC:1.41,SUP:.38};
+const HOL_SIEGE_LEAD=8000;
 class HolLiveWorld{
- constructor(duration=34+Math.floor(Math.random()*7)){this.duration=duration;this.time=0;this.gold=[2500,2500];this.dragons=[0,0];this.minions=[];this.events=[];this.firstBlood=false;this.winner=null;this.buffs=[0,0];this.rift="base";this.dragonCount=0;this.dragonOrder=["infernal","mountain","ocean","cloud","hextech","chemtech"];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this.dragonOrder[i],this.dragonOrder[j]]=[this.dragonOrder[j],this.dragonOrder[i]];}}
+ constructor(duration=34+Math.floor(Math.random()*7)){this.duration=duration;this.time=0;this.gold=[2500,2500];this.dragons=[0,0];this.minions=[];this.events=[];this.firstBlood=false;this.winner=null;this.buffs=[0,0];this.siege=[false,false];this.rift="base";this.dragonCount=0;this.dragonOrder=["infernal","mountain","ocean","cloud","hextech","chemtech"];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this.dragonOrder[i],this.dragonOrder[j]]=[this.dragonOrder[j],this.dragonOrder[i]];}}
  bind(data){
   Object.assign(this,data);this.ourSide=this.draft.side==="red"?1:0;
   this.ctx=this.ctx||{earlyEdge:0,lateEdge:0,gankEdge:0,gankLane:null,combat:"teamfight",laneEdges:[0,0,0,0,0],tempoShift:0};
@@ -59,12 +60,8 @@ class HolLiveWorld{
  target(unit){
   const home=this.home(unit.side),focus=this.focus(),phase=this.time/60;
   if(unit.recall)return home;
-  if(this.time>=this.duration*60-180){
-   const enemyMapSide=this.mapSide(unit.side)^1;
-   const laneTower=this.towers.filter(t=>t.side===enemyMapSide&&t.lane===1&&t.tier>=0&&t.hp>0).sort((a,b)=>b.tier-a.tier)[0];
-   const inhibitor=this.inhibitors.find(t=>t.side===enemyMapSide&&t.lane===1&&t.hp>0);
-   return laneTower||inhibitor||this.towers.find(t=>t.side===enemyMapSide&&t.tier===-1&&t.hp>0)||this.nexuses[unit.side^1];
-  }
+  // 앞선 팀은 시간 제한을 기다리지 않고 진격하고, 밀리는 팀은 그 건물을 지키러 모인다.
+  if(this.siege[unit.side])return this.siegeTarget(unit.side);
   const rotate=unit.pos==="JUG"||unit.pos==="SUP"||unit.pos==="MID"||focus?.kind==="dragon"&&unit.pos==="ADC"||phase>=(unit.side!==0?20:this.ctx.combat==="teamfight"?15:this.ctx.combat==="avoid"?24:20)&&this.time%240<100;
   if(focus&&rotate){
    return {x:focus.x+(this.mapSide(unit.side)?4:-4)+(unit.i%2)*2,y:focus.y+(this.mapSide(unit.side)?-4:4)};
@@ -84,6 +81,22 @@ class HolLiveWorld{
   const front=waves.length?waves.reduce((a,b)=>direction*a.progress>direction*b.progress?a:b).progress:(direction>0?.42:.58);
   const progress=Math.max(.03,Math.min(.97,front-direction*.005));
   return holLanePoint(unit.lane,progress);
+ }
+ siegeTarget(side){
+  const enemyMapSide=this.mapSide(side)^1;
+  const laneTower=this.towers.filter(t=>t.side===enemyMapSide&&t.lane===1&&t.tier>=0&&t.hp>0).sort((a,b)=>b.tier-a.tier)[0];
+  const inhibitor=this.inhibitors.find(t=>t.side===enemyMapSide&&t.lane===1&&t.hp>0);
+  return laneTower||inhibitor||this.towers.find(t=>t.side===enemyMapSide&&t.tier===-1&&t.hp>0)||this.nexuses[side^1];
+ }
+ // 골드 우위·바론·인원 우위가 있으면 진격한다. 필요한 골드 차이는 시간이 갈수록 줄어든다.
+ shouldSiege(side){
+  const t=this.time;if(t>=this.duration*60-180)return true;
+  if(t<900)return false;
+  if(this.buffs[side]>t)return true;
+  const lead=this.gold[side]-this.gold[side^1],need=Math.max(3000,HOL_SIEGE_LEAD-(t-840)/60*350);
+  if(lead>=need)return true;
+  const dead=s=>this.units.filter(u=>u.side===s&&!this.alive(u)).length;
+  return t>=1080&&dead(side^1)>=3&&dead(side^1)-dead(side)>=2;
  }
  // 전술·라인 상성 보정. 우리 팀(side 0) 기준 값이라 상대 유닛은 반대로 적용한다.
  edgeFactor(u,enemy,time,style){
@@ -116,6 +129,7 @@ class HolLiveWorld{
    }
   }
   this.gold[0]+=10;this.gold[1]+=10;
+  this.siege=[0,1].map(side=>this.shouldSiege(side));
   this.camps.filter(c=>c.side===2&&c.upAt<=time).forEach(c=>{const offset=Math.sin(time/17)*1.7;Object.assign(c,holRiftNearest({x:c.spawn.x+offset,y:c.spawn.y+offset},this.rift));});
   const turn=time%2?this.units:[...this.units].reverse();
   for(const u of turn){
@@ -126,14 +140,18 @@ class HolLiveWorld{
    }
    const style=u.side===0?this.ctx.combat:"teamfight";
    if(u.hp<u.maxHp*(style==="aggressive"?.15:style==="avoid"?.3:.2)&&!u.recall)u.recall=time+8;
-   if(u.recall){if(time>=u.recall){Object.assign(u,this.home(u.side));u.hp=u.maxHp;u.recall=0;u.hits.clear();}continue;}
+   if(u.recall){
+    // 체력이 낮으면 먼저 빠진 뒤 귀환한다. 적이 가까이 있으면 귀환을 끊고 계속 후퇴한다.
+    if(this.units.some(v=>v.side!==u.side&&this.alive(v)&&holLiveDistance(u,v)<12)){u.recall=time+8;holLiveMove(u,this.home(u.side),2.4);continue;}
+    if(time>=u.recall){Object.assign(u,this.home(u.side));u.hp=u.maxHp;u.recall=0;u.hits.clear();}continue;
+   }
    const reach=style==="aggressive"?19:style==="pick"?17:style==="avoid"?12:16;
-   const enemy=this.units.filter(v=>v.side!==u.side&&this.alive(v)&&holLiveDistance(u,v)<reach).sort((a,b)=>holLiveDistance(u,a)-holLiveDistance(u,b))[0];
+   const enemy=this.units.filter(v=>v.side!==u.side&&this.alive(v)&&holLiveDistance(u,v)<(v.recall?7:reach)).sort((a,b)=>holLiveDistance(u,a)-holLiveDistance(u,b))[0];
    if(enemy){
     if(holLiveDistance(u,enemy)>6){holLiveMove(u,enemy,2.2);continue;}
     if(!holRiftClear(u,enemy,this.rift)){holLiveMove(u,enemy,2.2);continue;}
     u.recall=0;const phase=INGAME_PHASES[Math.min(5,time<300?0:time<600?1:time<840?2:time<1200?3:time<1800?4:5)].key;
-    const items=1+this.gold[u.side]/22000;
+    const items=1+this.gold[u.side]/22000+Math.min(.3,Math.max(0,this.gold[u.side]-this.gold[u.side^1])/1000*.025);
     const damage=(12+Math.random()*12)*u.strength*items*(u.stats[phase]||80)/85*(this.buffs[u.side]>time?1.18:1)*(HOL_ROLE_DAMAGE[u.pos]||1)*this.edgeFactor(u,enemy,time,style);
     enemy.hits.set(u.side+":"+u.i,time);enemy.hp-=damage;u.damage+=damage;if(enemy.hp<=0)this.kill(enemy,u);
    }else{
