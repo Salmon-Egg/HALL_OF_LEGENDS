@@ -2818,6 +2818,7 @@ function simulateMatch(m){
  while(!next.done)next=steps.next();
  return next.value;
 }
+const HOL_MATCH_FORM_SD=9;
 function* simulateMatchSteps(m,live=null){
  const sg=x=>1/(1+Math.exp(-x)),R=Math.random;
  const avg=Number.isFinite(teamPower())?teamPower():85,oppRating=Number.isFinite(teamRating(m?.opponent))?teamRating(m?.opponent):85;
@@ -2833,7 +2834,10 @@ function* simulateMatchSteps(m,live=null){
  const banEdge=(()=>{try{const b=draft.bans||{},s=draft.side||"blue",o=s==="blue"?"red":"blue";const val=(list,ros)=>(list||[]).reduce((t,c)=>t+Math.max(0,...ros.map((p,i)=>getChampionMastery(p.n,c,POS[i],p.r||85)-72)),0)*.03;return val(b[s],enemyRoster)-val(b[o],myRoster)}catch(e){return 0}})();
  // draft.bonus에는 조합·메타·숙련·포지션·프로데이터가 이미 합산돼 있으므로 한 번만 반영
  const draftEdge=Math.max(-10,Math.min(10,Number(draft.bonus)||0))*.5;
- const base=(avg-oppRating-(R()-.5)*2.2+draftEdge+masteryAdj+banEdge)*.4;
+ // 경기별 컨디션 변수: 전력 차가 몇 점만 나도 승률이 100%에 가까워지던 문제를 막는다.
+ // 표준편차 HOL_MATCH_FORM_SD 점의 정규분포. 전력 차 4점이면 약 70%, 8점이면 약 85%, 15점이면 약 97%.
+ const form=(()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)*(typeof HOL_MATCH_FORM_SD==="number"?HOL_MATCH_FORM_SD:7)})();
+ const base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge)*.4;
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
  const LT={B:["Renekton","Olaf","Ambessa","Jayce","Lucian","Draven","Kalista","Akali","Qiyana","Pantheon","Rumble","Camille","Riven","Irelia","Darius","Nautilus","Leona","Blitzcrank","Pyke"],S:["Kassadin","Kayle","Jinx","Aphelios","KogMaw","Zeri","Azir","Viktor","Ryze","Cassiopeia","Vayne","Smolder","Senna"],P:["Gnar","Ezreal","Varus","Xerath","Ziggs","Corki","Syndra","Orianna","Ahri","Vex","Hwei","Caitlyn","Jhin","Karma","Lux","Zyra"],T:["Ornn","KSante","Malphite","Poppy","Sion","Maokai","Galio","Gragas","Shen","Alistar","Rell","Braum","Taric","Thresh"],E:["Nautilus","Leona","Alistar","Rell","Rakan","Blitzcrank","Pyke","Thresh","Braum"],C:["Lulu","Renata","Nami","Janna","Karma","Milio","Yuumi","Soraka","Sona","Seraphine"]};
  const MX={B:{S:1.6,P:.6,T:-.6},P:{T:.8,S:.4,B:-.6},T:{B:.6,P:-.8,S:.4},S:{B:-1.6,P:-.4,T:-.4},E:{C:.9},C:{E:-.9}};
