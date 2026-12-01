@@ -193,6 +193,8 @@ function holSettleCareerSeason() {
   holCareerTransaction("income",sponsor.base,sponsor.name+" 계약금","sponsor");
   holCareerTransaction("income",sponsorBonus,sponsor.name+" 성적 보너스","sponsor");
   holCareerTransaction("expense",state.roster.reduce((sum,p)=>sum+p.salary,0),"선수단 시즌 연봉","salary");
+  const seasonPayroll=state.roster.reduce((sum,p)=>sum+(Number(p.salary)||0),0);
+  holCareerTransaction("expense",holLuxuryTax(seasonPayroll),"사치세 (총연봉 "+HOL_LUXURY_TAX_LINE+"억 초과분의 "+Math.round(HOL_LUXURY_TAX_RATE*100)+"%)","tax");
   for(const item of HOL_OPERATING_COSTS)holCareerTransaction("expense",item.amount,item.label,"operating");
   const training=HOL_TRAINING_PLANS[finance.training]||HOL_TRAINING_PLANS[0];
   holCareerTransaction("expense",training.price,training.name,"training");
@@ -455,3 +457,47 @@ function holMakeCareerSigning(player) {
     stats:{games:0,w:0,l:0,k:0,d:0,a:0,mvp:0,rating:0}};
 }
 
+
+/* 2026-12-01 경제 밸런스: 우승팀만 비용이 커지도록 시장가 재계약 + 사치세, 그리고 가용 금액 계산. */
+const HOL_LUXURY_TAX_LINE = 80;     // 선수단 총연봉 기준선(억)
+const HOL_LUXURY_TAX_RATE = .5;     // 기준선 초과분에 매기는 세율
+const HOL_SEASON_FIXED_COST = HOL_OPERATING_COSTS.reduce((sum,item)=>sum+item.amount,0);
+function holPayroll(roster) {
+  return holRoundCareer((roster||state?.roster||[]).reduce((sum,p)=>sum+(Number(p.salary)||holCareerPrice(p).salary||0),0));
+}
+function holLuxuryTax(payroll) {
+  return holRoundCareer(Math.max(0,payroll-HOL_LUXURY_TAX_LINE)*HOL_LUXURY_TAX_RATE);
+}
+function holTrainingCost() {
+  try{return (HOL_TRAINING_PLANS[holCareerFinance().training]||HOL_TRAINING_PLANS[0]).price}catch(e){return 0}
+}
+// 다음 시즌 정산 때 확정적으로 나가는 돈과, 성적과 상관없이 확정적으로 들어오는 돈.
+function holSeasonOutlook(roster) {
+  const payroll=holPayroll(roster), tax=holLuxuryTax(payroll), fixed=holRoundCareer(HOL_SEASON_FIXED_COST+holTrainingCost());
+  const sponsorBase=holSponsorOffers(state?.careerSystems?.lastPlacements||{})[0].base;
+  const guaranteed=holRoundCareer((Number(state?.seasonIncome)||90)+sponsorBase);
+  const cash=Number(state?.cash)||0;
+  return {cash,payroll,tax,fixed,guaranteed,spend:holRoundCareer(payroll+tax+fixed),
+    available:holRoundCareer(cash+guaranteed-payroll-tax-fixed)};
+}
+// 이 선수를 영입(같은 포지션 선수와 교체)했을 때의 가용 금액.
+function holAvailableAfterSigning(player, replaceIndex) {
+  const roster=(state?.roster||[]).slice();
+  let index=replaceIndex;
+  if(index==null||index<0)index=roster.length>=5?roster.findIndex(x=>x.pos===player.pos):-1;
+  if(index>=0)roster.splice(index,1);
+  roster.push({...player,salary:holCareerPrice(player).salary});
+  return holRoundCareer(holSeasonOutlook(roster).available-holCareerCandidateFee(player));
+}
+// 재계약 요구 연봉: 시장가 + 지난 시즌 팀 성적 프리미엄(상위 등급일수록 크게, 최대 +40%).
+function holRenewalSalary(player) {
+  const base=holCareerPrice(player).salary, last=state?.careerSystems?.lastPlacements||{};
+  const weight={"S+":1,"S":1,"A+":.7,"A":.5,"B":.25}[holPlayerTier(player)]||0;
+  const titles=(Number(last.leagueTitles)||0)*.1+(last.msi===1?.1:0)+(last.worlds===1?.2:0)+((player.stats?.mvp||0)>0?.05:0);
+  const premium=Math.min(.4,titles)*weight;
+  return holRoundCareer(Math.max(Number(player.salary)||0,base*(1+premium)));
+}
+function holMoneyText(value) {
+  const n=Number(value)||0;
+  return (n<0?"−":"")+Math.abs(n).toFixed(1)+"억";
+}

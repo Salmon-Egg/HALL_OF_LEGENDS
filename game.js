@@ -3476,12 +3476,12 @@ function openDock(tab){applyTeamTheme();const overlay=$("dockOverlay"),title=$("
   const income=ledger.filter(x=>x.type==="income").reduce((s,x)=>s+Number(x.amount||0),0);
   const expense=ledger.filter(x=>x.type==="expense").reduce((s,x)=>s+Number(x.amount||0),0);
   const payroll=(state.roster||[]).reduce((s,p)=>s+Number(p.salary||HOL_TIER_SALARY[holTier(p.r)]||1),0);
-  const recent=ledger.slice(-10);
+  const recent=ledger.slice(-15);
   const operating=ledger.filter(x=>x.category==="operating").reduce((sum,x)=>sum+Number(x.amount||0),0);const operatingSummary=operating?`누적 ${operating.toFixed(1)}억`:`예상 8.0억 / 시즌`;
   const chartRows=recent.length?recent:[{type:"income",amount:Number(state.seasonIncome)||90,label:"기본 시즌 수입"},{type:"expense",amount:payroll,label:"예상 선수단 연봉"},{type:"expense",amount:8,label:"예상 구단 운영비",category:"operating"}];
-  body.innerHTML=`<section class="hol-finance-summary"><div><small>현재 보유 자금</small><b>${Number(state.cash).toFixed(1)}억</b></div><div><small>영입 가능 예산</small><b>${Number(state.transferBudget).toFixed(1)}억</b></div><div><small>예상 연봉 총액</small><b>${payroll.toFixed(1)}억</b></div><div><small>시즌 구단 운영비</small><b>8.0억</b></div></section>
+  body.innerHTML=`<section class="hol-finance-panel"><h3>이번 시즌 자금 계획</h3>${holOutlookMarkup()}</section>
    <section class="hol-finance-panel"><h3>수입 · 지출 누계</h3><div class="hol-finance-kpis"><div><small>누적 수입</small><b class="fin-income">+${income.toFixed(1)}억</b></div><div><small>누적 지출</small><b class="fin-expense">-${expense.toFixed(1)}억</b></div><div><small>순현금 흐름</small><b>${(income-expense)>=0?"+":""}${(income-expense).toFixed(1)}억</b></div></div>
-   <div class="hol-finance-chart"><div class="fin-chart-title">수입 · 지출 누적 추이</div>${financeTrendSvg(recent)}</div><div class="operating-cost-summary"><b>구단 운영비</b><span>전기세 · 임대료 · 선수단 식비 등 <strong>${operatingSummary}</strong></span><small>시즌 전환 시 전기세 1.5억, 임대료 5억, 선수단 식비 1.5억을 지출 내역에 반영합니다.</small></div></section>
+   <div class="hol-finance-chart"><div class="fin-chart-title">시즌별 수입 · 지출 · 보유 자금</div>${holFinanceSeasonSvg(ledger)}</div><div class="operating-cost-summary"><b>구단 운영비</b><span>전기세 · 임대료 · 선수단 식비 등 <strong>${operatingSummary}</strong></span><small>시즌 전환 시 전기세 1.5억, 임대료 5억, 선수단 식비 1.5억을 지출 내역에 반영합니다.</small></div></section>
    <section class="hol-finance-panel"><h3>수입 · 지출 내역</h3>${recent.slice().reverse().map(x=>`<div class="hol-finance-entry"><span><b>${fmSafeText(x.label||"거래")}</b><small>${fmSafeText(x.date||"시즌 "+state.season)}</small></span><strong class="${x.type==="income"?"fin-income":"fin-expense"}">${x.type==="income"?"+":"−"}${Number(x.amount||0).toFixed(1)}억</strong></div>`).join("")||'<p class="tiny">거래 내역이 없습니다.</p>'}</section>
    <p class="tiny">금액 단위는 억 원입니다. 시즌 운영비에는 전기세, 시설 임대료, 선수단 식비가 포함되며 지출 내역에서 항목별로 확인할 수 있습니다.</p>`;
   holRenderCareerFinance(body);
@@ -3718,6 +3718,37 @@ function holAllowedTier(player){
  const max=[2,3,4,6][level-1]||6;
  return rank[tier]<=max;
 }
+// 시즌별 막대(수입·지출) + 시즌 말 보유 자금 선. 예전 그래프는 최근 거래 10건을 0부터 다시 누적해서 실제 흐름과 맞지 않았다.
+function holFinanceSeasonSvg(ledger){
+ const bySeason=new Map();
+ (ledger||[]).forEach(x=>{const y=Number(String(x.date||"").match(/\d{4}/)?.[0])||Number(state.season)||0;const row=bySeason.get(y)||{y,income:0,expense:0};if(x.type==="income")row.income+=Number(x.amount)||0;else row.expense+=Number(x.amount)||0;bySeason.set(y,row)});
+ const rows=[...bySeason.values()].sort((a,b)=>a.y-b.y).slice(-6);
+ if(!rows.length)return '<p class="tiny">시즌이 끝나면 시즌별 수입과 지출이 여기에 표시돼요.</p>';
+ // 시즌 말 잔액은 현재 보유 자금에서 거꾸로 계산한다.
+ let bal=Number(state.cash)||0;const balances=[];
+ for(let i=[...bySeason.values()].length-1,all=[...bySeason.values()].sort((a,b)=>a.y-b.y);i>=0;i--){balances[i]=bal;bal-=all[i].income-all[i].expense}
+ const allSorted=[...bySeason.values()].sort((a,b)=>a.y-b.y),offset=allSorted.length-rows.length;
+ const cash=rows.map((r,i)=>balances[offset+i]);
+ const W=640,H=190,L=40,B=150,T=18;
+ const max=Math.max(10,...rows.map(r=>Math.max(r.income,r.expense)),...cash.map(v=>Math.abs(v)))*1.1;
+ const min=Math.min(0,...cash);const span=max-min;
+ const y=v=>B-((v-min)/span)*(B-T);
+ const slot=(W-L-10)/rows.length,bw=Math.min(34,slot/3);
+ const cx=i=>L+slot*i+slot/2;
+ const grid=[min,0,max/2,max].filter((v,i,a)=>a.indexOf(v)===i).map(v=>`<line x1="${L}" y1="${y(v)}" x2="${W-10}" y2="${y(v)}" stroke="${v===0?"#C9CED6":"#E8EBEF"}" stroke-width="1"/><text x="${L-6}" y="${y(v)+3}" text-anchor="end" fill="#858C96" font-size="10">${Math.round(v)}</text>`).join("");
+ const bars=rows.map((r,i)=>`<rect x="${cx(i)-bw-2}" y="${y(r.income)}" width="${bw}" height="${Math.max(0,y(0)-y(r.income))}" rx="3" fill="#1B9A59"><title>${r.y} 수입 ${r.income.toFixed(1)}억</title></rect><rect x="${cx(i)+2}" y="${y(r.expense)}" width="${bw}" height="${Math.max(0,y(0)-y(r.expense))}" rx="3" fill="#D64545"><title>${r.y} 지출 ${r.expense.toFixed(1)}억</title></rect><text x="${cx(i)}" y="${H-22}" text-anchor="middle" fill="#535B66" font-size="11">${r.y}</text><text x="${cx(i)}" y="${H-8}" text-anchor="middle" fill="${r.income-r.expense>=0?"#1B9A59":"#D64545"}" font-size="10">${r.income-r.expense>=0?"+":""}${(r.income-r.expense).toFixed(0)}</text>`).join("");
+ const line=cash.length>1?`<polyline points="${cash.map((v,i)=>`${cx(i)},${y(v)}`).join(" ")}" fill="none" stroke="#2F5DA8" stroke-width="2.5"/>`:"";
+ const dots=cash.map((v,i)=>`<circle cx="${cx(i)}" cy="${y(v)}" r="3.5" fill="#2F5DA8"><title>${rows[i].y} 시즌 말 보유 자금 ${v.toFixed(1)}억</title></circle>`).join("");
+ return `<div class="finance-trend-legend"><span><i class="income-dot"></i>수입</span><span><i class="expense-dot"></i>지출</span><span><i class="income-dot" style="background:#2F5DA8"></i>시즌 말 보유 자금</span><small>억 원 · 아래 숫자는 시즌 순이익</small></div><svg class="finance-trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="시즌별 수입과 지출 막대, 보유 자금 선 그래프">${grid}${bars}${line}${dots}</svg>`;
+}
+function holOutlookMarkup(){
+ const o=holSeasonOutlook();
+ return `<div class="hol-finance-grid hol-outlook"><div><small>보유 자금</small><b>${holMoneyText(o.cash)}</b></div><div><small>다음 시즌 연봉</small><b>${holMoneyText(o.payroll)}</b></div><div><small>사치세 예상</small><b>${holMoneyText(o.tax)}</b></div><div><small>운영비·훈련</small><b>${holMoneyText(o.fixed)}</b></div><div><small>보장 수입</small><b>${holMoneyText(o.guaranteed)}</b></div><div class="hol-outlook-available ${o.available<0?"is-negative":""}"><small>가용 금액</small><b>${holMoneyText(o.available)}</b></div></div><p class="tiny">가용 금액 = 보유 자금 + 보장 수입(중계·굿즈 기본·스폰서 보장) − 연봉 − 사치세 − 운영비. 상금과 성적 보너스는 빼고 계산한 안전한 금액이에요. 총연봉이 ${HOL_LUXURY_TAX_LINE}억을 넘으면 초과분의 ${Math.round(HOL_LUXURY_TAX_RATE*100)}%가 사치세로 나가요.</p>`;
+}
+function holMarketCostMarkup(p,replaceIndex){
+ const fee=holCareerCandidateFee(p),salary=holCareerPrice(p).salary,after=holAvailableAfterSigning(p,replaceIndex);
+ return `<span class="hol-market-cost"><span>이적료 <b>${fee}억</b></span><span>연봉 <b>${salary}억</b>/시즌</span><span class="${after<0?"is-negative":""}">영입 후 가용 <b>${holMoneyText(after)}</b></span></span>`;
+}
 function holRenderMarket(){
  holEnsureEconomy();
  const root=$("stoveCandidate");if(!root)return;
@@ -3728,8 +3759,8 @@ function holRenderMarket(){
   <div class="hol-market-head"><div><b>TRANSFER MARKET</b><small style="display:block;opacity:.7">현역 · 역대 선수 통합 영입 시장</small></div><span class="hol-tier">LEVEL ${holPerformanceTier()}</span></div>
   <div class="hol-market-search"><input id="holMarketSearch" type="search" placeholder="선수 이름 검색..." autocomplete="off"><span id="holMarketCount">${allCandidates.length}명</span></div>
   <div class="hol-market-filters"><select id="holMarketPosition"><option value="">전체 포지션</option><option value="TOP">TOP</option><option value="JUG">JUG</option><option value="MID">MID</option><option value="ADC">ADC</option><option value="SUP">SUP</option></select><select id="holMarketEra"><option value="">전체 선수</option><option value="historic">역대 선수</option><option value="current">현역·최근 선수</option></select></div>
-  <div id="holMarketGroups">${tierOrder.map(t=>`<details class="hol-tier-group" data-tier="${t}"><summary><span><b>${t}급</b><small>${grouped[t].length}명</small></span><i>⌄</i></summary><div class="hol-tier-list">${grouped[t].map(p=>{const fee=holCareerCandidateFee(p),season=p.season?`${p.season} 시즌`:"최근 데이터",team=p.team||p.currentTeam||"FA";return `<article class="hol-market-card" data-name="${fmSafeText(p.n).toLowerCase()}" data-pos="${p.pos}" data-era="${p.historyCard||p.season?"historic":"current"}" data-season="${p.season||""}" data-team="${fmSafeText(team)}"><div class="hol-market-player"><b>${p.pos} · ${fmSafeText(p.n)}</b><small>${fmSafeText(team)} · ${season} · OVR ${p.r} · 연봉 ${holCareerPrice(p).salary}억 · ${holCardAge(p).age}세</small></div><button type="button" data-hol-sign="${allCandidates.indexOf(p)}" ${holCanAffordCandidate(p)?"":"disabled"}>${fee?`${fee}억 영입`:"아카데미 콜업"}</button></article>`}).join("")||'<p class="tiny hol-empty-tier">해당 등급의 영입 가능 선수가 없습니다.</p>'}</div></details>`).join("")}</div>
- </section><aside class="hol-market-panel"><b>구단 재정</b><div class="hol-finance-grid"><div><small>보유 자금</small><b>${Number(state.cash).toFixed(1)}억</b></div><div><small>영입 예산</small><b>${Number(state.transferBudget).toFixed(1)}억</b></div><div><small>기본 시즌 수입</small><b>${Number(state.seasonIncome)||90}억</b></div></div><p class="tiny" style="margin-top:12px">선수 영입 비용과 연봉은 별도입니다. 스폰서, 리그 분배금, 굿즈, 대회 상금은 구단 수입에 반영됩니다.</p><div class="hol-market-head" style="margin-top:14px"><b>영입 기준</b></div><p class="tiny">대회 성적에 따라 영입 등급이 확장됩니다. LEVEL 4부터 S+ 등급까지 영입할 수 있으며, 처음 영입하는 역대 선수는 카드 시즌의 능력치로 시작합니다.</p></aside></div>`;
+  <div id="holMarketGroups">${tierOrder.map(t=>`<details class="hol-tier-group" data-tier="${t}"><summary><span><b>${t}급</b><small>${grouped[t].length}명</small></span><i>⌄</i></summary><div class="hol-tier-list">${grouped[t].map(p=>{const fee=holCareerCandidateFee(p),season=p.season?`${p.season} 시즌`:"최근 데이터",team=p.team||p.currentTeam||"FA";return `<article class="hol-market-card" data-name="${fmSafeText(p.n).toLowerCase()}" data-pos="${p.pos}" data-era="${p.historyCard||p.season?"historic":"current"}" data-season="${p.season||""}" data-team="${fmSafeText(team)}"><div class="hol-market-player"><b>${p.pos} · ${fmSafeText(p.n)}</b><small>${fmSafeText(team)} · ${season} · OVR ${p.r} · ${holCardAge(p).age}세</small>${holMarketCostMarkup(p)}</div><button type="button" data-hol-sign="${allCandidates.indexOf(p)}" ${holCanAffordCandidate(p)?"":"disabled"}>${fee?`${fee}억 영입`:"아카데미 콜업"}</button></article>`}).join("")||'<p class="tiny hol-empty-tier">해당 등급의 영입 가능 선수가 없습니다.</p>'}</div></details>`).join("")}</div>
+ </section><aside class="hol-market-panel"><b>구단 재정</b>${holOutlookMarkup()}<p class="tiny" style="margin-top:12px">영입하면 이적료는 바로 나가고, 연봉은 시즌이 끝날 때 정산돼요. 각 선수 카드의 "영입 후 가용"은 같은 포지션 선수와 교체했을 때 기준이에요.</p><div class="hol-market-head" style="margin-top:14px"><b>영입 기준</b></div><p class="tiny">대회 성적에 따라 영입 등급이 확장됩니다. LEVEL 4부터 S+ 등급까지 영입할 수 있으며, 처음 영입하는 역대 선수는 카드 시즌의 능력치로 시작합니다.</p></aside></div>`;
  const search=$("holMarketSearch"),posFilter=$("holMarketPosition"),eraFilter=$("holMarketEra");
  const applyFilters=()=>{
   const q=(search.value||"").trim().toLowerCase(),pos=posFilter.value,era=eraFilter.value;let visible=0;
@@ -3758,7 +3789,7 @@ function holRenderPositionCandidates(oldIndex){
  const candidates=holMarketCandidates().filter(p=>p.pos===old.pos&&holAllowedTier(p));
  const tiers=["S+","S","A+","A","B","C","유망주"];
  const groups=tiers.map(t=>({tier:t,players:candidates.filter(p=>holPlayerTier(p)===t)})).filter(g=>g.players.length);
- root.innerHTML=`<div class="hol-market-panel"><div class="hol-market-head"><div><b>${old.pos} 포지션 영입 후보</b><small style="display:block;opacity:.7">${fmSafeText(old.n)} 선수 대신 영입할 수 있는 선수</small></div><span class="hol-tier">${candidates.length}명</span></div>${groups.map(g=>`<details class="hol-tier-group"><summary><span><b>${g.tier}급</b><small>${g.players.length}명</small></span><i>⌄</i></summary><div class="hol-tier-list">${g.players.map(p=>{const fee=holCareerCandidateFee(p),team=p.team||p.currentTeam||"FA",season=p.season?`${p.season} 시즌`:"최근 데이터";return `<article class="hol-market-card"><div class="hol-market-player"><b>${fmSafeText(p.n)}</b><small>${fmSafeText(team)} · ${season} · OVR ${p.r} · 연봉 ${holCareerPrice(p).salary}억 · ${holCardAge(p).age}세</small></div><button type="button" data-hol-replace="${fmSafeText(p.n)}|${fmSafeText(p.pos)}|${fmSafeText(p.season||"")}|${fmSafeText(team)}" ${holCanAffordCandidate(p)?"":"disabled"}>${fee}억 영입</button></article>`}).join("")}</div></details>`).join("")||'<p class="tiny">현재 구단 성적으로 영입할 수 있는 해당 포지션 선수가 없습니다.</p>'}</div>`;
+ root.innerHTML=`<div class="hol-market-panel"><div class="hol-market-head"><div><b>${old.pos} 포지션 영입 후보</b><small style="display:block;opacity:.7">${fmSafeText(old.n)} 선수 대신 영입할 수 있는 선수</small></div><span class="hol-tier">${candidates.length}명</span></div>${groups.map(g=>`<details class="hol-tier-group"><summary><span><b>${g.tier}급</b><small>${g.players.length}명</small></span><i>⌄</i></summary><div class="hol-tier-list">${g.players.map(p=>{const fee=holCareerCandidateFee(p),team=p.team||p.currentTeam||"FA",season=p.season?`${p.season} 시즌`:"최근 데이터";return `<article class="hol-market-card"><div class="hol-market-player"><b>${fmSafeText(p.n)}</b><small>${fmSafeText(team)} · ${season} · OVR ${p.r} · ${holCardAge(p).age}세</small>${holMarketCostMarkup(p,oldIndex)}</div><button type="button" data-hol-replace="${fmSafeText(p.n)}|${fmSafeText(p.pos)}|${fmSafeText(p.season||"")}|${fmSafeText(team)}" ${holCanAffordCandidate(p)?"":"disabled"}>${fee}억 영입</button></article>`}).join("")}</div></details>`).join("")||'<p class="tiny">현재 구단 성적으로 영입할 수 있는 해당 포지션 선수가 없습니다.</p>'}</div>`;
  root.querySelectorAll("[data-hol-replace]").forEach(btn=>btn.onclick=()=>{
   const [name,pos,season,team]=btn.dataset.holReplace.split("|");
   const p=candidates.find(x=>x.n===name&&x.pos===pos&&String(x.season||"")===season&&(x.team||x.currentTeam||"FA")===team);
@@ -3808,8 +3839,8 @@ const holOriginalContractChoices=renderContractChoices;
 renderContractChoices=function(){
  holEnsureEconomy();
  const due=state.roster.map((p,i)=>({...p,_i:i})).filter(p=>(Number(p.contractSeasons)||0)>=2&&((Number(p.contractSeasons)||0)-(Number(p.contractRenewedThrough)||0))>=2);
- $("stoveContracts").innerHTML=due.length?due.map(p=>`<div class="contract-row"><div><b>${p.pos} · ${fmSafeText(p.n)}</b><small>${p.contractSeasons}시즌 · OVR ${p.r} · 기존 연봉 ${Number(p.salary||0).toFixed(1)}억 · 재계약 요구 ${holCareerPrice(p).salary}억</small></div><div class="contract-actions"><button type="button" data-renew="${p._i}">재계약</button><button type="button" class="ghost" data-release="${p._i}">FA 방출</button></div></div>`).join(""):'<p class="tiny">이번 스토브리그 재계약 대상 선수가 없습니다.</p>';
- document.querySelectorAll("[data-renew]").forEach(b=>b.onclick=()=>{const p=state.roster[Number(b.dataset.renew)];if(!p)return;p.salary=holCareerPrice(p).salary;p.contractRenewedThrough=Number(p.contractSeasons)||0;p.contractRenewals=(p.contractRenewals||0)+1;save();renderContractChoices();toast(`${p.n} 선수와 재계약했습니다.`)});
+ $("stoveContracts").innerHTML=due.length?due.map(p=>`<div class="contract-row"><div><b>${p.pos} · ${fmSafeText(p.n)}</b><small>${p.contractSeasons}시즌 · OVR ${p.r} · 연봉 ${Number(p.salary||0).toFixed(1)}억 → 재계약 요구 <b>${holRenewalSalary(p)}억</b> · 재계약 후 가용 ${holMoneyText(holSeasonOutlook(state.roster.map(x=>x.n===p.n&&x.pos===p.pos?{...x,salary:holRenewalSalary(p)}:x)).available)}</small></div><div class="contract-actions"><button type="button" data-renew="${p._i}">재계약</button><button type="button" class="ghost" data-release="${p._i}">FA 방출</button></div></div>`).join(""):'<p class="tiny">이번 스토브리그 재계약 대상 선수가 없습니다.</p>';
+ document.querySelectorAll("[data-renew]").forEach(b=>b.onclick=()=>{const p=state.roster[Number(b.dataset.renew)];if(!p)return;p.salary=holRenewalSalary(p);p.contractRenewedThrough=Number(p.contractSeasons)||0;p.contractRenewals=(p.contractRenewals||0)+1;save();renderContractChoices();toast(`${p.n} 선수와 재계약했습니다.`)});
  document.querySelectorAll("[data-release]").forEach(b=>b.onclick=()=>{const i=Number(b.dataset.release),p=state.roster[i];if(!p)return;stoveVacancyQueue.push(p.pos);state.roster.splice(i,1);normalizeRosterOrder();renderContractChoices();renderStoveRosterAfterChange();updateVacancyUI();save();holRenderMarket();toast(`${p.n} 선수가 FA로 이동했습니다.`)});
 };
 const holOriginalCompleteStove=completeStove;
