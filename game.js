@@ -2890,7 +2890,7 @@ function* simulateMatchSteps(m,live=null){
  const fight=(s,n)=>{for(let i=0;i<n;i++){const a=wp(WK),d=wp(WD);K[s][a]++;D[1-s][d]++;k[s]++;const a1=wp(WA,a);A[s][a1]++;if(R()<.6)A[s][wp(WA,a,a1)]++}};
  const ev=[],add=(mi,x)=>ev.push({minute:Math.floor(mi),text:x}),nm=i=>i===0?myLabel:oppLabel;
  let G=0,t=0,fb=0,ended=-1,nextDrg=5,nextBaron=20,herald=0,soul=-1,soulT=0,elder=0,firstTower=0;
- const drg=[0,0],tw=[0,0],buff=[0,0];
+ const drg=[0,0],tw=[0,0],buff=[0,0],bar=[0,0],eld=[0,0],hd=[0,0],gh=[0];
  if(live)live.bind({ctx,myRoster,enemyRoster,draft,mine,theirs,base,K,D,A,k,events:ev,teams:[myLabel,oppLabel]});
  for(t=1;(live||t<=52)&&ended<0;t++){
   if(live){
@@ -2906,7 +2906,7 @@ function* simulateMatchSteps(m,live=null){
   }
   const key=keyAt(t),snow=Math.max(-4,Math.min(4,G/1500));
   const a=base+((mine[key]||80)-(theirs[key]||80))*.22+(mod[key]||0)+laneEdge*.9*(t<6?1:t<15?.6:t<21?.3:0)+snow*(t<20?.3:.15),pw=sg(a/6);
-  G+=a*30+(R()-.5)*260;
+  G+=a*30+(R()-.5)*260;gh.push(Math.round(G));
   let fought=-1;
   if(R()<Math.min(.85,(t<4?.12:t<12?.4:.55)*ctx.fightRate)){const w=R()<pw?0:1,big=t>=14&&R()<ctx.bigFight,n=big?2+Math.floor(R()*4):1+(R()<.3?1:0);fight(w,n);G+=(w?-1:1)*n*320;fought=w;
    if(!fb){fb=1;add(t,`${nm(w)}이(가) 퍼스트 블러드를 기록했습니다.`)}else if(big)add(t,`${nm(w)}이(가) 한타에서 ${n}킬을 올리며 승리했습니다.`)}
@@ -2914,10 +2914,10 @@ function* simulateMatchSteps(m,live=null){
   if(t>=nextDrg&&drg[0]<4&&drg[1]<4&&soul<0){const s=R()<sg((a+((mine.objectiveTrade||80)-(theirs.objectiveTrade||80))*.3+pd("objective")*1.5)/5)?0:1;
    if(R()<.88){drg[s]++;G+=(s?-1:1)*350;add(t,drg[s]===4?`${nm(s)}이(가) 네 번째 드래곤을 처치하고 드래곤의 영혼을 획득했습니다.`:`${nm(s)}이(가) ${drg[s]}번째 드래곤을 처치했습니다. (누적 ${drg[s]}/4)`);if(drg[s]===4){soul=s;soulT=t}}
    else add(t,`양 팀이 드래곤 둥지에서 대치했지만 어느 쪽도 무리하게 진입하지 않았습니다.`);nextDrg=t+5}
-  if(soul>=0&&!elder&&t>=soulT+6&&R()<.5){elder=1;const s=R()<sg(a/5)?0:1;buff[s]=t+3;G+=(s?-1:1)*900;add(t,`${nm(s)}이(가) 장로 드래곤을 처치하고 강력한 버프를 확보했습니다.`)}
-  if(!herald&&t>=9&&t<=14&&R()<.45){herald=1;const s=R()<sg((a+((mine.firstObjective||80)-(theirs.firstObjective||80))*.2)/5)?0:1;add(t,`${nm(s)}이(가) 협곡의 전령을 처치했습니다.`);if(R()<.65){tw[s]++;G+=(s?-1:1)*300;add(t+1,`${nm(s)}이(가) 전령을 소환해 포탑을 파괴했습니다.`)}}
+  if(soul>=0&&!elder&&t>=soulT+6&&R()<.5){elder=1;const s=R()<sg(a/5)?0:1;buff[s]=t+3;eld[s]++;G+=(s?-1:1)*900;add(t,`${nm(s)}이(가) 장로 드래곤을 처치하고 강력한 버프를 확보했습니다.`)}
+  if(!herald&&t>=9&&t<=14&&R()<.45){herald=1;const s=R()<sg((a+((mine.firstObjective||80)-(theirs.firstObjective||80))*.2)/5)?0:1;hd[s]++;add(t,`${nm(s)}이(가) 협곡의 전령을 처치했습니다.`);if(R()<.65){tw[s]++;G+=(s?-1:1)*300;add(t+1,`${nm(s)}이(가) 전령을 소환해 포탑을 파괴했습니다.`)}}
   if(t>=nextBaron&&buff[0]<t&&buff[1]<t&&R()<.5){const s=R()<sg((a+pd("objective")+((mine.objectiveControl||80)-(theirs.objectiveControl||80))*.3)/5)?0:1;
-   if(R()<.88){buff[s]=t+3;G+=(s?-1:1)*900;add(t,`${nm(s)}이(가) 내셔 남작을 처치하고 바론 버프를 획득했습니다.`);add(t+1,`${nm(s)}이(가) 바론 버프로 억제기 라인을 압박합니다.`)}
+   if(R()<.88){buff[s]=t+3;bar[s]++;G+=(s?-1:1)*900;add(t,`${nm(s)}이(가) 내셔 남작을 처치하고 바론 버프를 획득했습니다.`);add(t+1,`${nm(s)}이(가) 바론 버프로 억제기 라인을 압박합니다.`)}
    else{fight(1-s,2);G+=(s?1:-1)*600;add(t,`${nm(s)}의 바론 시도가 막히며 ${nm(1-s)}이(가) 교전에서 이득을 챙겼습니다.`)}nextBaron=t+6}
   if(t>=8)for(const s of[0,1]){const adv=s?-a:a,p=Math.max(.02,Math.min(.6,.12+(t>14?.1:0)+adv*.05+(buff[s]>=t?.25:0)+ctx.pushBias*.035));
    if(tw[s]<11&&R()<p){tw[s]++;G+=(s?-1:1)*250;if(!firstTower){firstTower=1;add(t,`${nm(s)}이(가) 첫 포탑을 파괴했습니다.`)}}}
@@ -2941,7 +2941,11 @@ function* simulateMatchSteps(m,live=null){
  const mvp=playerRows.slice().sort((x,y)=>y.rating-x.rating)[0];
  const enemyNames=opponentRosterForDraft({...draft,match:{...(draft.match||{}),opponent:m?.opponent}})||[];
  const opponentRows=POS.map((pos,i)=>{const name=enemyNames[i]||`${m.opponent} ${pos}`,enemy=enemyRoster[i]||{n:name,pos,r:oppRating},base0=Number(playerOvr(name)||enemy.r||85),row=mkRow(enemy,pos,i,1,enTA,draft.theirs?.[i]?.name,base0);row.p={n:name,pos,r:base0};return row});
- return {win,score:`${myScore} : ${opScore}`,kills:k[0],deaths:live?D[0].reduce((sum,n)=>sum+n,0):k[1],gold,enemyGold:live?Math.round(live.gold[1]/100)/10:null,events:live?ev.filter(e=>["kill","objective","soul","tower","inhibitor","rift","nexus"].includes(e.kind)).slice(-12):[],duration,lines,playerRows,opponentRows,mvp,opponent:m.opponent,label:m.label,phase:m.phase,draft:state.currentDraft||null,phaseReport:flow.report,phaseEdge:Number(flow.phaseEdge.toFixed(2)),phaseRatings:{ours:mine,theirs},laneReport:lanes.map(l=>({lane:POS[l.i],matchup:+l.mu.toFixed(2),skillGap:Math.round(l.sk)}))};
+ // 결과 화면용 경기 기록. 빠른 경기는 딜량을 포지션 비중·킬 관여로 추정한다.
+ const dmgEst=side=>[1.09,.82,1.3,1.41,.38].map((w,i)=>Math.round(w*duration*(560+R()*160)*(1+K[side][i]*.07+A[side][i]*.025)));
+ const stats=live?live.summary():{towers:tw.slice(),dragons:drg.map(n=>Array(n).fill(null)),grubs:null,heralds:hd,barons:bar,elders:eld,damage:[dmgEst(0),dmgEst(1)],goldHistory:gh,gold:null};
+ const assists=[A[0].reduce((x,y)=>x+y,0),A[1].reduce((x,y)=>x+y,0)];
+ return {stats,assists,win,score:`${myScore} : ${opScore}`,kills:k[0],deaths:live?D[0].reduce((sum,n)=>sum+n,0):k[1],gold,enemyGold:live?Math.round(live.gold[1]/100)/10:null,events:live?ev.filter(e=>["kill","objective","soul","tower","inhibitor","rift","nexus"].includes(e.kind)).slice(-12):[],duration,lines,playerRows,opponentRows,mvp,opponent:m.opponent,label:m.label,phase:m.phase,draft:state.currentDraft||null,phaseReport:flow.report,phaseEdge:Number(flow.phaseEdge.toFixed(2)),phaseRatings:{ours:mine,theirs},laneReport:lanes.map(l=>({lane:POS[l.i],matchup:+l.mu.toFixed(2),skillGap:Math.round(l.sk)}))};
 }
 const ARENA_BG_URL="";/* 실제 롤파크 사진을 쓰려면 이미지 주소를 넣으세요 */
 function setModalMode(mode){

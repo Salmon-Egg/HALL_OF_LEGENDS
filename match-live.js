@@ -24,7 +24,7 @@ function holLiveChampImage(champion){
 const HOL_ROLE_DAMAGE={TOP:1.09,JUG:.82,MID:1.3,ADC:1.41,SUP:.38};
 const HOL_SIEGE_LEAD=8000;
 class HolLiveWorld{
- constructor(duration=34+Math.floor(Math.random()*7)){this.duration=duration;this.time=0;this.gold=[2500,2500];this.dragons=[0,0];this.minions=[];this.events=[];this.firstBlood=false;this.winner=null;this.buffs=[0,0];this.siege=[false,false];this.rift="base";this.dragonCount=0;this.dragonOrder=["infernal","mountain","ocean","cloud","hextech","chemtech"];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this.dragonOrder[i],this.dragonOrder[j]]=[this.dragonOrder[j],this.dragonOrder[i]];}}
+ constructor(duration=34+Math.floor(Math.random()*7)){this.duration=duration;this.time=0;this.gold=[2500,2500];this.dragons=[0,0];this.minions=[];this.events=[];this.firstBlood=false;this.winner=null;this.buffs=[0,0];this.siege=[false,false];this.goldHistory=[0];this.rift="base";this.dragonCount=0;this.dragonOrder=["infernal","mountain","ocean","cloud","hextech","chemtech"];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this.dragonOrder[i],this.dragonOrder[j]]=[this.dragonOrder[j],this.dragonOrder[i]];}}
  bind(data){
   Object.assign(this,data);this.ourSide=this.draft.side==="red"?1:0;
   this.ctx=this.ctx||{earlyEdge:0,lateEdge:0,gankEdge:0,gankLane:null,combat:"teamfight",laneEdges:[0,0,0,0,0],tempoShift:0};
@@ -82,6 +82,11 @@ class HolLiveWorld{
   const progress=Math.max(.03,Math.min(.97,front-direction*.005));
   return holLanePoint(unit.lane,progress);
  }
+ // 결과 화면(LCK 중계 스타일)에 쓰는 세트 기록.
+ summary(){
+  const taken=kind=>[0,1].map(side=>this.events.filter(e=>e.kind==="objective"&&e.objective===kind&&e.side===side));
+  return {towers:[0,1].map(side=>this.towers.filter(t=>t.side!==this.mapSide(side)&&t.hp<=0).length),dragons:taken("dragon").map(list=>list.map(e=>e.element)),grubs:taken("grubs").map(list=>list.length),heralds:taken("herald").map(list=>list.length),barons:taken("baron").map(list=>list.length),elders:taken("elder").map(list=>list.length),damage:[0,1].map(side=>this.units.filter(u=>u.side===side).map(u=>Math.round(u.damage))),goldHistory:[...this.goldHistory,this.gold[0]-this.gold[1]],gold:[...this.gold]};
+ }
  siegeTarget(side){
   const enemyMapSide=this.mapSide(side)^1;
   const laneTower=this.towers.filter(t=>t.side===enemyMapSide&&t.lane===1&&t.tier>=0&&t.hp>0).sort((a,b)=>b.tier-a.tier)[0];
@@ -130,6 +135,7 @@ class HolLiveWorld{
   }
   this.gold[0]+=10;this.gold[1]+=10;
   this.siege=[0,1].map(side=>this.shouldSiege(side));
+  if(time%60===0)this.goldHistory.push(this.gold[0]-this.gold[1]);
   this.camps.filter(c=>c.side===2&&c.upAt<=time).forEach(c=>{const offset=Math.sin(time/17)*1.7;Object.assign(c,holRiftNearest({x:c.spawn.x+offset,y:c.spawn.y+offset},this.rift));});
   const turn=time%2?this.units:[...this.units].reverse();
   for(const u of turn){
@@ -243,7 +249,7 @@ function holLiveSeriesResult(results,m){
   return {...first,k:rows.reduce((v,x)=>v+x.k,0),d:rows.reduce((v,x)=>v+x.d,0),a:rows.reduce((v,x)=>v+x.a,0),rating:rows.reduce((v,x)=>v+x.rating,0)/rows.length,games:results.length,w:key==="playerRows"?wins:losses,l:key==="playerRows"?losses:wins,mvpAwards:results.filter(r=>r.mvp?.p.n===first.p.n&&key==="playerRows").length};
  });
  const playerRows=aggregate("playerRows"),opponentRows=aggregate("opponentRows"),mvp=playerRows.reduce((a,b)=>a.rating>=b.rating?a:b);
- return {...last,win:wins>losses,score:m.playoff?`${wins}-${losses}`:`${wins} : ${losses}`,duration:results.reduce((sum,r)=>sum+r.duration,0),playerRows,opponentRows,mvp,series:results.length>1,sets:results.map((r,i)=>({set:i+1,win:r.win,duration:r.duration,kills:r.kills,deaths:r.deaths})),kills:results.reduce((v,r)=>v+r.kills,0),deaths:results.reduce((v,r)=>v+r.deaths,0),gold:results.reduce((v,r)=>v+r.gold,0),enemyGold:results.every(r=>Number.isFinite(r.enemyGold))?results.reduce((v,r)=>v+r.enemyGold,0):null,events:results.flatMap((r,i)=>(r.events||[]).map(e=>({...e,set:i+1}))),lines:results.flatMap((r,i)=>r.lines.map(line=>`${i+1}세트 · ${line}`)),opponent:m.opponent};
+ return {...last,win:wins>losses,score:m.playoff?`${wins}-${losses}`:`${wins} : ${losses}`,duration:results.reduce((sum,r)=>sum+r.duration,0),playerRows,opponentRows,mvp,series:results.length>1,sets:results.map((r,i)=>({set:i+1,win:r.win,duration:r.duration,kills:r.kills,deaths:r.deaths,assists:r.assists,stats:r.stats,gold:r.gold,enemyGold:r.enemyGold,draft:r.draft})),kills:results.reduce((v,r)=>v+r.kills,0),deaths:results.reduce((v,r)=>v+r.deaths,0),gold:results.reduce((v,r)=>v+r.gold,0),enemyGold:results.every(r=>Number.isFinite(r.enemyGold))?results.reduce((v,r)=>v+r.enemyGold,0):null,events:results.flatMap((r,i)=>(r.events||[]).map(e=>({...e,set:i+1}))),lines:results.flatMap((r,i)=>r.lines.map(line=>`${i+1}세트 · ${line}`)),opponent:m.opponent};
 }
 
 function holMatchResultMarkup(m,r){
@@ -256,9 +262,52 @@ function holMatchResultMarkup(m,r){
  const highlights=(r.events||[]).filter(e=>e.kind!=="nexus").slice(-10);
  const duration=typeof r.duration==="number"?`총 ${r.duration}분`:safe(r.duration||"시간 미기록");
  const score=String(r.score||"—"),myKills=rows.reduce((sum,x)=>sum+(x.k||0),0),enemyKills=enemyRows.reduce((sum,x)=>sum+(x.k||0),0);
- return `<section class="hol-result" aria-label="경기 결과"><header class="hol-result-hero ${r.win?"is-win":"is-loss"}"><div><span>${safe(m.label||"MATCH")} · BO${m.bo||1}</span><h2>${r.win?"승리":"패배"}</h2><p>${safe(r.win?state.club:m.opponent)} 승리 · ${r.sets?.length?r.sets.length+"세트":"경기"} · ${duration}</p></div><div class="hol-result-final-score"><span>${safe(state.club)}</span><strong>${safe(score)}</strong><span>${safe(m.opponent)}</span></div></header><div class="hol-result-summary"><div><span>팀 킬</span><strong>${myKills} <small>vs</small> ${enemyKills}</strong></div><div><span>누적 팀 골드</span><strong>${Number(r.gold||0).toFixed(1)}K <small>vs</small> ${Number.isFinite(r.enemyGold)?Number(r.enemyGold).toFixed(1)+"K":"—"}</strong></div><div><span>우리 팀 MVP</span><strong>${safe(mvp?.p?.n||"—")} <small>${Number(mvp?.rating||0).toFixed(1)}</small></strong></div></div>${r.sets?.length?`<div class="hol-result-sets">${r.sets.map(set=>`<article class="${set.win?"is-win":"is-loss"}"><b>${set.set}세트</b><strong>${set.win?"승리":"패배"}</strong><span>${set.kills} : ${set.deaths} 킬 · ${set.duration}분</span></article>`).join("")}</div>`:""}<div class="hol-result-tables">${teamTable(rows,state.club,true)}${teamTable(enemyRows,m.opponent,false)}</div><details class="hol-result-details"><summary>경기 주요 장면</summary><div class="hol-result-highlights">${highlights.length?highlights.map(event=>`<article><header>${event.set?event.set+"세트 · ":""}${holLiveClock(event.second||0)} · ${event.side===null?"협곡":safe(event.side===0?state.club:m.opponent)}</header>${event.kind==="kill"?holCombatMarkup(event,units):`<p>${safe(event.text)}</p>`}</article>`).join(""):(r.lines||[]).slice(-12).map(line=>`<p>${safe(line)}</p>`).join("")}</div></details>${r.phaseReport?.length?`<details class="hol-result-details"><summary>단계별 능력 비교 · 밴픽 분석</summary><div class="hol-result-phase-head"><span>단계</span><span>${safe(state.club)}</span><span>${safe(m.opponent)}</span></div>${r.phaseReport.map(phase=>`<div class="hol-result-phase-row"><span>${safe(phase.label)}</span><b>${phase.ours}</b><b>${phase.theirs}</b></div>`).join("")}<p>밴픽 전력 보정 ${Number(r.draft?.bonus||0).toFixed(2)} · 조합 ${safe(r.draft?.compScore||"—")} / 10</p></details>`:""}<div class="hol-result-action"><button type="button" id="resultContinue">결과 저장하고 계속하기</button></div></section>`;
+ const ourColor=r.draft?.side==="red"?"red":"blue",theirColor=ourColor==="red"?"blue":"red";
+ const setList=r.sets?.length?r.sets:[{set:1,win:r.win,duration:r.duration,kills:r.kills,deaths:r.deaths,assists:r.assists,stats:r.stats,gold:r.gold,enemyGold:r.enemyGold}];
+ const scoreParts=score.split(/\s*[:\-]\s*/),ourScore=scoreParts[0]??"",theirScore=scoreParts[1]??"";
+ const winnerRows=r.win?rows:enemyRows,pog=winnerRows.reduce((a,b)=>(b?.rating||0)>(a?.rating||0)?b:a,winnerRows[0]),pogIndex=winnerRows.indexOf(pog),pogChampion=(r.win?r.draft?.ours:r.draft?.theirs)?.[pogIndex];
+ const pogPlayer=pog?.p?{...pog.p,pos:pog.p.pos||POS[pogIndex]}:null;
+ const avatar=pogPlayer&&typeof playerAvatarMarkup==="function"?playerAvatarMarkup(pogPlayer):"";
+ const pogMarkup=pog?`<section class="hol-bc-pog" aria-label="경기 MVP"><div class="hol-bc-pog-photo">${avatar}</div><div class="hol-bc-pog-info"><span>경기 MVP</span><strong>${safe(pogPlayer?.n||"선수")}</strong><small>${safe(r.win?state.club:m.opponent)} · ${safe(pogPlayer?.pos||"")}</small><p>${pogChampion?.img?`<img src="${safe(pogChampion.img)}" alt="" onerror="ddImgFix(this)">`:""}<span>${safe(pog.champion||pogChampion?.name||"")}</span><b>${pog.k||0} / ${pog.d||0} / ${pog.a||0}</b></p></div><div class="hol-bc-pog-rating"><span>평점</span><strong>${Number(pog.rating||0).toFixed(1)}</strong></div></section>`:"";
+ const icon=(name,label)=>`<img src="assets/riot-map11/${name}.png" alt="${label}" title="${label}">`;
+ const count=(value,name,label)=>value?Array.from({length:Math.min(value,6)},()=>icon(name,label)).join("")+(value>6?`<b>+${value-6}</b>`:""):"<b>—</b>";
+ const kText=n=>n>=1000?(n/1000).toFixed(1)+"K":String(n);
+ const goldSvg=(history,id)=>{
+  if(!history||history.length<2)return `<p class="hol-bc-empty">골드 기록이 없습니다.</p>`;
+  const W=600,H=200,mid=H/2,peak=Math.max(1000,...history.map(v=>Math.abs(v))),top=Math.ceil(peak/1000)*1000;
+  const x=i=>i/(history.length-1)*W,y=v=>mid-v/top*(mid-8);
+  const line=history.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const area=`0,${mid} ${line} ${W},${mid}`,mins=history.length-1,step=mins>30?10:5;
+  const ticks=[];for(let t=step;t<mins;t+=step)ticks.push(`<line x1="${x(t)}" y1="0" x2="${x(t)}" y2="${H}"/><text x="${x(t)}" y="${H+16}">${t}</text>`);
+  return `<svg class="hol-bc-gold-chart" viewBox="0 -4 ${W} ${H+24}" role="img" aria-label="분당 골드 차이 그래프. 최대 ${kText(top)}"><defs><clipPath id="${id}-up"><rect x="0" y="-4" width="${W}" height="${mid+4}"/></clipPath><clipPath id="${id}-down"><rect x="0" y="${mid}" width="${W}" height="${mid}"/></clipPath></defs><g class="grid">${ticks.join("")}</g><line class="zero" x1="0" y1="${mid}" x2="${W}" y2="${mid}"/><polygon class="ours" clip-path="url(#${id}-up)" points="${area}"/><polygon class="theirs" clip-path="url(#${id}-down)" points="${area}"/><polyline class="edge" points="${line}"/><text class="cap" x="4" y="12">+${kText(top)}</text><text class="cap" x="4" y="${H-4}">-${kText(top)}</text><text class="cap end" x="${W-4}" y="${H+16}">${mins}분</text></svg>`;
+ };
+ const statPanel=(set,index)=>{
+  const st=set.stats||{},ourGold=Number.isFinite(set.gold)?set.gold:null,theirGold=Number.isFinite(set.enemyGold)?set.enemyGold:null;
+  const row=(label,left,right,cls="")=>`<div class="hol-bc-stat ${cls}"><span class="l">${left}</span><b>${label}</b><span class="r">${right}</span></div>`;
+  const dragons=side=>{const list=st.dragons?.[side]||[];if(!list.length)return "<b>—</b>";if(list.every(el=>!el))return `<b>${list.length}</b>`;return list.map(el=>icon("dragon_"+(el||"elder"),(HOL_DRAGON_NAMES[el]||"")+" 드래곤")).join("");};
+  const stats=[row("KDA",`${set.kills??0} / ${set.deaths??0} / ${set.assists?.[0]??"—"}`,`${set.deaths??0} / ${set.kills??0} / ${set.assists?.[1]??"—"}`,"kda"),
+   ourGold!==null?row("골드",ourGold.toFixed(1)+"K",theirGold!==null?theirGold.toFixed(1)+"K":"—"):"",
+   st.towers?row("포탑",st.towers[0],st.towers[1]):"",
+   st.grubs?row("공허 유충",count(st.grubs[0],"grub","공허 유충"),count(st.grubs[1],"grub","공허 유충"),"icons"):"",
+   st.heralds?row("전령",count(st.heralds[0],"riftherald","협곡의 전령"),count(st.heralds[1],"riftherald","협곡의 전령"),"icons"):"",
+   st.dragons?row("드래곤",dragons(0),dragons(1),"icons"):"",
+   st.elders?row("장로",count(st.elders[0],"dragon_elder","장로 드래곤"),count(st.elders[1],"dragon_elder","장로 드래곤"),"icons"):"",
+   st.barons?row("바론",count(st.barons[0],"baron","내셔 남작"),count(st.barons[1],"baron","내셔 남작"),"icons"):""].join("");
+  const dmg=st.damage||[[],[]],maxDmg=Math.max(1,...dmg.flat());
+  const dmgSide=(side,i)=>{const list=side?enemyRows:rows,row=list[i],champ=(side?r.draft?.theirs:r.draft?.ours)?.[i],value=dmg[side]?.[i]||0;return `<div class="hol-bc-dmg-side ${side?"theirs":"ours"}">${champ?.img?`<img src="${safe(champ.img)}" alt="" onerror="ddImgFix(this)">`:"<i></i>"}<div><span><strong>${safe(row?.p?.n||POS[i])}</strong><b>${kText(value)}</b></span><i style="--w:${(value/maxDmg*100).toFixed(1)}%"></i></div></div>`;};
+  const damage=dmg[0]?.length?`<section class="hol-bc-panel hol-bc-damage"><h3>챔피언 딜량</h3>${POS.map((pos,i)=>`<div class="hol-bc-dmg-row">${dmgSide(0,i)}${dmgSide(1,i)}</div>`).join("")}</section>`:"";
+  return `<div class="hol-bc-set" data-result-panel="${index}" ${index===setList.length-1?"":"hidden"}><div class="hol-bc-grid"><section class="hol-bc-panel hol-bc-stats"><h3>경기 기록${setList.length>1?` · ${set.set}세트`:""}</h3><div class="hol-bc-stat-head"><span>${safe(state.club)}</span><b>${set.win?"승리":"패배"} · ${safe(set.duration)}분</b><span>${safe(m.opponent)}</span></div>${stats}</section><div class="hol-bc-side">${damage}<section class="hol-bc-panel hol-bc-gold"><h3>골드 차이</h3><div class="hol-bc-gold-key"><span class="ours">${safe(state.club)} 우세</span><span class="theirs">${safe(m.opponent)} 우세</span></div>${goldSvg(st.goldHistory,"hol-gold-"+index+"-"+Math.floor(Math.random()*1e6))}</section></div></div></div>`;
+ };
+ const tabs=setList.length>1?`<div class="hol-bc-tabs" role="group" aria-label="세트 선택">${setList.map((set,i)=>`<button type="button" data-result-set="${i}" aria-pressed="${i===setList.length-1}" class="${set.win?"is-win":"is-loss"}">${set.set}세트 <span>${set.win?"승":"패"} · ${safe(set.duration)}분</span></button>`).join("")}</div>`:"";
+ return `<section class="hol-result hol-bc" aria-label="경기 결과" data-our="${ourColor}" data-their="${theirColor}"><header class="hol-bc-score"><div class="hol-bc-team ours ${r.win?"is-win":"is-loss"}">${teamBadgeMarkup(state.club)}<strong>${safe(state.club)}</strong><b>${safe(ourScore)}</b><span>${r.win?"WIN":"LOSS"}</span></div><div class="hol-bc-time"><small>${safe(m.label||"MATCH")} · BO${m.bo||1}</small><strong>${safe(duration)}</strong></div><div class="hol-bc-team theirs ${r.win?"is-loss":"is-win"}"><span>${r.win?"LOSS":"WIN"}</span><b>${safe(theirScore)}</b><strong>${safe(m.opponent)}</strong>${teamBadgeMarkup(m.opponent)}</div></header>${pogMarkup}${tabs}${setList.map(statPanel).join("")}<div class="hol-result-tables">${teamTable(rows,state.club,true)}${teamTable(enemyRows,m.opponent,false)}</div><details class="hol-result-details"><summary>경기 주요 장면</summary><div class="hol-result-highlights">${highlights.length?highlights.map(event=>`<article><header>${event.set?event.set+"세트 · ":""}${holLiveClock(event.second||0)} · ${event.side===null?"협곡":safe(event.side===0?state.club:m.opponent)}</header>${event.kind==="kill"?holCombatMarkup(event,units):`<p>${safe(event.text)}</p>`}</article>`).join(""):(r.lines||[]).slice(-12).map(line=>`<p>${safe(line)}</p>`).join("")}</div></details>${r.phaseReport?.length?`<details class="hol-result-details"><summary>단계별 능력 비교 · 밴픽 분석</summary><div class="hol-result-phase-head"><span>단계</span><span>${safe(state.club)}</span><span>${safe(m.opponent)}</span></div>${r.phaseReport.map(phase=>`<div class="hol-result-phase-row"><span>${safe(phase.label)}</span><b>${phase.ours}</b><b>${phase.theirs}</b></div>`).join("")}<p>밴픽 전력 보정 ${Number(r.draft?.bonus||0).toFixed(2)} · 조합 ${safe(r.draft?.compScore||"—")} / 10</p></details>`:""}<div class="hol-result-action"><button type="button" id="resultContinue">결과 저장하고 계속하기</button></div></section>`;
 }
 
+if(typeof document!=="undefined")document.addEventListener("click",event=>{
+ const button=event.target.closest?.("[data-result-set]");if(!button)return;
+ const root=button.closest(".hol-bc"),index=button.dataset.resultSet;
+ root.querySelectorAll("[data-result-set]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+ root.querySelectorAll("[data-result-panel]").forEach(panel=>{panel.hidden=panel.dataset.resultPanel!==index;});
+});
 let holLiveSession=null;
 function showLiveMatch(m){
  if(holLiveSession)return;
