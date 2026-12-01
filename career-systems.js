@@ -140,8 +140,7 @@ function holGrowPlayer(player, performance, games=0, training=0) {
   // 기존 세이브의 과거 카드도 여기서 성장을 막고, 모든 카드는 상한 99를 넘지 않게 한다.
   const historic=!data.prospect&&holCardYear(player)<HOL_CURRENT_CARD_YEAR;
   // 과거 카드 중 그 시절 25살 미만은 +3~4까지 성장 가능(기존 세이브도 한 번 보정).
-  const cardAge=holCardAge({...player,career:undefined}).age;
-  const legacyYoung=historic&&cardAge<25;
+  const legacyYoung=historic&&holCardAge({...player,career:undefined}).age<25;
   if(legacyYoung&&!data.legacyGrowth){data.potential=Math.min(HOL_CAREER_MAX_OVERALL,Math.max(data.potential,(Number(data.peak)||player.r))+holLegacyGrowth(player));data.legacyGrowth=true;}
   const ceiling=legacyYoung?Math.min(HOL_CAREER_MAX_OVERALL,data.potential):Math.min(HOL_CAREER_MAX_OVERALL,historic?Math.min(data.potential,Math.max(player.r,Number(data.peak)||player.r)):data.potential);
   const gap=Math.max(0,ceiling-player.r);
