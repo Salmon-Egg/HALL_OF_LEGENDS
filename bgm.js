@@ -27,42 +27,73 @@ const voices=[]; // {key(장면),src,el,gain,node,level}
 const queues={};
 function nextSrc(key){const t=TRACKS[key];if(!Array.isArray(t))return t;let q=queues[key];if(!q||!q.list.length){const last=q&&q.last;const list=t.slice();for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}if(list.length>1&&list[0]===last)list.push(list.shift());q=queues[key]={list,last}}q.last=q.list.shift();return q.last}
 
+/* 재생 채널(audio 요소) 3개를 첫 클릭 때 미리 "잠금 해제"해 두고 계속 재사용.
+   iOS 사파리는 클릭 순간에 play()한 요소만 나중에 소리를 낼 수 있어서, 새 Audio를 그때그때 만들면 밴픽처럼
+   클릭 없이 바뀌는 화면에서 무음이 됨. */
+const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const chans=[];
+// audio.volume이 먹는 브라우저(크롬·사파리 데스크톱·안드로이드)는 Web Audio 없이 그냥 재생. iOS만 볼륨용으로 Web Audio 사용.
+const VOL_OK=(()=>{try{const a=new Audio();a.volume=.5;return Math.abs(a.volume-.5)<.01}catch(e){return false}})();
 function setupCtx(){
  if(ctx||!(window.AudioContext||window.webkitAudioContext))return;
- try{ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination);applyMaster(true)}catch(e){ctx=null}
+ // iOS: 무음 스위치가 켜져 있으면 Web Audio 소리가 꺼짐. audioSession(사파리 16.4+)이 없으면 Web Audio를 쓰지 않음.
+ try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
+ if(VOL_OK||(IOS&&!navigator.audioSession))return;
+ try{ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination);applyMaster(true)}catch(e){ctx=null;master=null}
+}
+function makeChans(){
+ if(chans.length)return;
+ for(let i=0;i<3;i++){const el=new Audio();el.preload="none";el.setAttribute("playsinline","");const c={el,busy:false,gain:null};
+  chans.push(c)}
+}
+function unlockChans(){ // 클릭 순간마다 아직 안 풀린 채널을 무음으로 한 번 재생해 둠
+ chans.forEach(c=>{if(c.ok||c.busy)return;try{c.el.src=SILENT;const p=c.el.play();if(p&&p.then)p.then(()=>{c.ok=true;if(!c.busy)c.el.pause()}).catch(()=>{})}catch(e){}})
+}
+function route(c){ // Web Audio 연결(볼륨·페이드가 iOS에서도 되게). 컨텍스트가 실제로 돌 때만.
+ if(c.gain||!ctx||ctx.state!=="running")return;
+ try{const n=ctx.createMediaElementSource(c.el);c.gain=ctx.createGain();c.gain.gain.value=0;n.connect(c.gain);c.gain.connect(master)}catch(e){c.gain=null}
 }
 function masterLevel(){return cfg.muted?0:Math.max(0,Math.min(1,cfg.vol))}
 function applyMaster(now){
  if(master){const t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(masterLevel(),t,now?0.001:0.08)}
- else voices.forEach(v=>{v.el.volume=v.level*masterLevel()});
+ voices.forEach(v=>{if(!v.c.gain){clearInterval(v.iv);v.el.volume=Math.max(0,Math.min(1,v.level*masterLevel()))}});
 }
-function makeVoice(key){const src=nextSrc(key);
- const el=new Audio();el.preload="auto";el.src=src;el.crossOrigin="anonymous";
- const v={key,src,el,level:0,gain:null,loopStarted:false,dead:false};
- if(ctx){try{v.node=ctx.createMediaElementSource(el);v.gain=ctx.createGain();v.gain.gain.value=0;v.node.connect(v.gain);v.gain.connect(master)}catch(e){v.gain=null}}
- if(!v.gain)el.volume=0;
- el.addEventListener("timeupdate",()=>{
+function makeVoice(key){
+ makeChans();
+ let c=chans.find(x=>!x.busy);
+ if(!c){const old=voices[0];kill(old);c=old.c}
+ c.busy=true;route(c);
+ const src=nextSrc(key),el=c.el;
+ const v={key,src,el,c,level:0,loopStarted:false,dead:false};
+ if(c.gain){c.gain.gain.cancelScheduledValues(0);c.gain.gain.value=0;el.volume=1}else el.volume=0;
+ el.loop=false;el.preload="auto";el.src=src;
+ v.onTime=()=>{
   if(v.dead||v.loopStarted||!el.duration||!isFinite(el.duration))return;
   if(el.duration-el.currentTime<=LOOP_XF&&want===v.key){v.loopStarted=true;startVoice(v.key,LOOP_XF*0.8);fadeTo(v,0,LOOP_XF,true)}
- });
- el.addEventListener("ended",()=>{if(!v.dead&&!v.loopStarted&&want===v.key){v.loopStarted=true;startVoice(v.key,0.05)}kill(v)});
+ };
+ v.onEnd=()=>{if(!v.dead&&!v.loopStarted&&want===v.key){v.loopStarted=true;startVoice(v.key,0.05)}kill(v)};
+ el.addEventListener("timeupdate",v.onTime);el.addEventListener("ended",v.onEnd);
  voices.push(v);return v;
 }
 function fadeTo(v,level,sec,thenKill){
  v.level=level;
- if(v.gain){const t=ctx.currentTime,g=v.gain.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(level,t+Math.max(.02,sec))}
- else{const from=v.el.volume,to=level*masterLevel(),t0=performance.now();clearInterval(v.iv);v.iv=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/(sec*1000));v.el.volume=from+(to-from)*k;if(k>=1)clearInterval(v.iv)},40)}
+ if(v.c.gain){const t=ctx.currentTime,g=v.c.gain.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(level,t+Math.max(.02,sec))}
+ else if(!VOL_OK){if(level<=0){clearTimeout(v.kt);if(thenKill)kill(v);else v.el.pause();return}}
+ else{const from=v.el.volume,to=Math.max(0,Math.min(1,level*masterLevel())),t0=performance.now();clearInterval(v.iv);v.iv=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/(sec*1000));v.el.volume=from+(to-from)*k;if(k>=1)clearInterval(v.iv)},40)}
  clearTimeout(v.kt);if(thenKill)v.kt=setTimeout(()=>kill(v),sec*1000+80);
 }
 function kill(v){
- if(v.dead)return;v.dead=true;clearInterval(v.iv);try{v.el.pause()}catch(e){}
- try{v.node&&v.node.disconnect();v.gain&&v.gain.disconnect()}catch(e){}
- v.el.removeAttribute("src");try{v.el.load()}catch(e){}
+ if(!v||v.dead)return;v.dead=true;clearInterval(v.iv);clearTimeout(v.kt);
+ const el=v.el;el.removeEventListener("timeupdate",v.onTime);el.removeEventListener("ended",v.onEnd);
+ try{el.pause()}catch(e){}
+ if(v.c.gain){try{v.c.gain.gain.cancelScheduledValues(0);v.c.gain.gain.value=0}catch(e){}}
+ v.c.busy=false;
  const i=voices.indexOf(v);if(i>=0)voices.splice(i,1);
 }
+function tryPlay(v){const p=v.el.play();if(p&&p.catch)p.catch(()=>{v.blocked=true})}
 function startVoice(key,fadeIn){
- const v=makeVoice(key);
- const p=v.el.play();if(p&&p.catch)p.catch(()=>{});
+ const v=makeVoice(key);tryPlay(v);
  fadeTo(v,1,fadeIn,false);return v;
 }
 function live(){return voices.filter(v=>!v.dead&&v.level>0)}
@@ -96,13 +127,14 @@ function watch(){
  onDom();
 }
 
-function unlock(){
- if(unlocked)return;unlocked=true;setupCtx();
- if(ctx&&ctx.state==="suspended")ctx.resume().catch(()=>{});
- ["pointerdown","keydown","touchend"].forEach(t=>removeEventListener(t,unlock,true));
- sync();
+/* 클릭/터치/키 입력마다: 오디오 잠금 해제, 막혔던 재생 재시도(한 번 막혀도 다음 클릭에 다시 나오게) */
+function kick(){
+ const first=!unlocked;unlocked=true;setupCtx();makeChans();unlockChans();
+ if(ctx&&ctx.state!=="running")ctx.resume().then(()=>{voices.forEach(v=>{if(!v.c.gain&&!v.dead){/* 다음 곡부터 Web Audio 사용 */}})}).catch(()=>{});
+ voices.forEach(v=>{if(!v.dead&&v.level>0&&v.el.paused&&want===v.key)tryPlay(v)});
+ if(first||want!==((!cfg.muted&&!document.hidden&&TRACKS[scene])?scene:null))sync();
 }
-["pointerdown","keydown","touchend"].forEach(t=>addEventListener(t,unlock,true));
+["pointerdown","pointerup","click","touchend","keydown"].forEach(t=>addEventListener(t,kick,{capture:true,passive:true}));
 document.addEventListener("visibilitychange",()=>{if(ctx&&!document.hidden&&ctx.state==="suspended")ctx.resume().catch(()=>{});sync()});
 
 /* UI: 떠 있는 작은 버튼 + 볼륨 팝오버 */
@@ -140,5 +172,5 @@ body.has-side-nav #holBgm{left:calc(10px + env(safe-area-inset-left))}
  document.addEventListener("click",e=>{if(!pop.hidden&&!box.contains(e.target)){pop.hidden=true;btn.setAttribute("aria-expanded","false")}});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{ui();watch()});else{ui();watch()}
-window.holBgm={get scene(){return scene},get voices(){return voices.map(v=>({src:v.src,t:+v.el.currentTime.toFixed(1),lvl:v.level,paused:v.el.paused,_el:v.el}))},get cfg(){return cfg},tracks:TRACKS};
+window.holBgm={get scene(){return scene},get voices(){return voices.map(v=>({src:v.src,t:+v.el.currentTime.toFixed(1),lvl:v.level,paused:v.el.paused,webaudio:!!v.c.gain,_el:v.el}))},get ctx(){return ctx&&ctx.state},get cfg(){return cfg},tracks:TRACKS};
 })();
