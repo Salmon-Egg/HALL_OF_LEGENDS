@@ -553,3 +553,25 @@ html body #matchModal[data-mode=draft] .draft-wrap:has(.hol-pc) .hol-draft-sourc
  html body #matchModal .hol-live-announcement{order:8}
  html body #matchModal .hol-live-map-panel .hol-live-section-head{display:none}
 }
+
+/* hol-v5-38 밴픽 화면: 배치는 그대로, 곡률·색만 홈과 통일(금색 → 흰색/빨강) */
+html body #matchModal[data-mode=draft] .draft-wrap,html body #matchModal[data-mode=draft] #draftMain{background:transparent!important;border:0!important;box-shadow:none!important}
+html body #matchModal .hol-draft-top{border-radius:12px;border:1px solid #2a3943;border-top-width:3px}
+html body #matchModal .hol-draft-state>b{color:#fff}
+html body #matchModal .hol-draft-team{border-radius:12px;overflow:hidden}
+html body #matchModal .hol-draft-slot>img{border-radius:8px}
+html body #matchModal .hol-draft-live{color:#ff8a92}
+html body #matchModal .hol-draft-bans>div>span{border-radius:6px}
+html body #matchModal .hol-draft button{border-radius:8px!important}
+html body #matchModal .hol-draft-roles>button[aria-pressed=true]{border-color:#e0434c;background:#b3262f!important;color:#fff!important}
+html body #matchModal .hol-draft-search input{border-radius:8px}
+html body #matchModal .hol-draft-center .champ-grid{border-radius:12px}
+html body #matchModal .hol-draft-center .champ-card{border-radius:8px}
+html body #matchModal .hol-draft-center .champ-card img{border-radius:6px}
+html body #matchModal .hol-draft-center .champ-card.selected{border-color:#ff6b72!important;background:#3a1f25!important}
+html body #matchModal .hol-draft button:focus-visible,html body #matchModal .hol-draft input:focus-visible{outline-color:#fff}
+html body #matchModal .hol-draft-feedback{color:#c3d0db}
+html body #matchModal #draftConfirm{border:0;background:#b3262f!important;color:#fff!important;font-weight:800}
+html body #matchModal #draftConfirm:hover:not(:disabled){background:#c30010!important}
+html body #matchModal #draftAuto{border-color:#3a4c5a}
+html body #matchModal .hol-draft-notes,html body #matchModal .hol-draft-source{border-top-color:#2a3943}
