@@ -13,7 +13,7 @@ const TRACKS={
  live:"assets/audio/bgm-live-v1.m4a",        // 실시간 경기: Summoner's Rift (사용자 제공, 3분 7초)
  // 시작화면·메인(홈 등 나머지 화면): 여러 곡을 무작위 순서로 계속 재생
  menu:["assets/audio/bgm-menu1-v1.m4a","assets/audio/bgm-menu2-v1.m4a","assets/audio/bgm-menu3-v1.m4a","assets/audio/bgm-menu4-v1.m4a"]
- // result:""  ← 결과 화면 곡이 생기면 추가
+ ,result:"assets/audio/bgm-result-v1.m4a"     // 경기 결과(평점·골드 그래프): We Are Stars (사용자 제공)
 };
 const FADE=1.2;        // 장면 전환 페이드(초)
 const LOOP_XF=2.5;     // 반복 시 겹치는 시간(초)
@@ -120,6 +120,8 @@ function ui(){
 #holBgm.in-head{position:relative!important;left:auto!important;bottom:auto!important;top:auto!important;right:auto!important;z-index:5;margin-left:auto;margin-right:10px;flex:0 0 auto}
 #holBgm.in-head #holBgmBtn{width:34px!important;height:34px!important;background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.22)!important;color:#e8ecf2!important;box-shadow:none!important}
 #holBgm.in-head.off #holBgmBtn{color:#7d8796!important}
+#matchModal[data-mode=result] #holBgm.in-head #holBgmBtn{background:#fff!important;border-color:#d8dce2!important;color:#303640!important}
+#matchModal[data-mode=result] #holBgm.in-head.off #holBgmBtn{color:#9aa3af!important}
 #holBgm.in-head #holBgmPop{bottom:auto;top:42px;left:auto;right:0}
 body.has-side-nav #holBgm{left:calc(10px + env(safe-area-inset-left))}
 @media (max-width:1199px){#holBgm{bottom:auto;top:calc(10px + env(safe-area-inset-top));left:auto;right:calc(10px + env(safe-area-inset-right))}#holBgm #holBgmBtn{width:34px!important;height:34px!important}#holBgm:not(.in-head) #holBgmPop{bottom:auto;top:42px;left:auto;right:0}}`;
