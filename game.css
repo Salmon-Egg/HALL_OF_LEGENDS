@@ -699,3 +699,46 @@ html body #recruit .eyebrow,html body #recruit [class*=eyebrow]{color:var(--pc-r
 }
 html body:has(:is(#teamSelect,#setup,#careerType):not(.hidden)) #quickActionDock #quickActionButton *{color:#fff!important}
 @media(max-width:759px){html body :is(#careerType,#teamSelect,#setup,#recruit)>.hero h1{font-size:30px!important;line-height:1.12!important}}
+
+/* hol-v5-38 커리어 시작·영입 화면: 홈 카드처럼 왼쪽 굵은 띠 대신 은은한 빨강 그라데이션, 제목 앞 빨간 사선, 금색 제거 */
+html body :is(#careerType,#teamSelect,#setup,#recruit)>.hero{border:1px solid var(--pc-line)!important;border-radius:16px!important;background:radial-gradient(120% 140% at 100% 0,rgba(195,0,16,.10),rgba(195,0,16,0) 55%),linear-gradient(180deg,#fff,#fbfbfc)!important;position:relative;overflow:hidden}
+html body :is(#careerType,#teamSelect,#setup,#recruit)>.hero::before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,#c30010,#e84a55 40%,rgba(232,74,85,0))}
+html body :is(#careerType,#teamSelect,#setup,#recruit)>.hero h1{font-family:var(--font-bold),var(--font-main)!important}
+html body :is(#careerType,#teamSelect,#setup,#recruit) .panel :is(h2,.recruit-roster-head h2)::before{content:"";display:inline-block;width:4px;height:.9em;margin-right:9px;border-radius:2px;background:var(--pc-red);transform:skewX(-14deg);vertical-align:-1px}
+/* 커리어 방식 선택: 데스크톱에서 큰 선택 카드 두 장 */
+html body #careerType .career-type-panel{padding:22px!important}
+html body #careerType .career-type-card{border:1px solid var(--pc-line)!important;border-left:1px solid var(--pc-line)!important;border-radius:14px!important;background:linear-gradient(160deg,#fff 55%,#fdf1f2)!important;transition:border-color .15s,transform .15s,box-shadow .15s}
+html body #careerType .career-type-card:hover{border-color:#e4a0a6!important;transform:translateY(-2px);box-shadow:0 10px 24px rgba(195,0,16,.08)!important}
+html body #careerType .career-type-icon{border-radius:14px!important;background:linear-gradient(145deg,#c30010,#7d0a14)!important;color:#fff!important;border:0!important;box-shadow:0 6px 14px rgba(195,0,16,.25)}
+html body #careerType .career-type-card>b{display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;position:static!important;border-radius:12px;background:#F2F3F5;color:var(--pc-red)!important;font-size:20px}
+@media(min-width:900px){
+ html body #careerType .career-type-panel{display:grid!important;grid-template-columns:1fr 1fr;gap:16px}
+ html body #careerType .career-type-card{min-height:240px;display:grid!important;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;align-items:start;gap:18px 20px;padding:28px!important}
+ html body #careerType .career-type-icon{width:72px!important;height:72px!important;font-size:32px!important;display:grid!important;place-items:center;margin:0!important}
+ html body #careerType .career-type-card>span:not(.career-type-icon){padding-top:6px;margin-left:6px!important}
+ html body #careerType .career-type-card strong{font-size:24px!important}
+ html body #careerType .career-type-card small{font-size:15px!important;line-height:1.6}
+ html body #careerType .career-type-card>b{grid-column:2;justify-self:end}
+ html body #careerType .career-type-panel>:not(.career-type-card){grid-column:1/-1}
+}
+/* 룰렛: 세리프 대체 글꼴·자간 제거, 금색 → 빨강/회색 */
+html body #recruit .roulette-box{border:1px solid var(--pc-line)!important;border-radius:14px!important;background:radial-gradient(120% 120% at 50% 0,rgba(195,0,16,.08),rgba(195,0,16,0) 60%),#fff!important;box-shadow:none!important}
+html body #recruit .roulette-box .eyebrow{color:var(--pc-muted)!important;letter-spacing:1.5px!important}
+html body #recruit .roulette-name{font-family:var(--font-bold),var(--font-main)!important;letter-spacing:-.5px!important;font-size:clamp(20px,2.2vw,28px)!important;line-height:1.35!important;border-radius:12px!important;border:1px solid var(--pc-line)!important;box-shadow:none!important}
+html body #recruit .roulette-team{color:var(--pc-muted)!important}
+html body #recruit .panel button#spinBtn{background:#b3262f!important;color:#fff!important;border:0!important;border-radius:12px!important;font-weight:800;box-shadow:0 8px 18px rgba(179,38,47,.22)!important;backdrop-filter:none!important}
+html body #recruit .panel button#spinBtn:hover{background:#c30010!important}
+html body #recruit .pill.gold,html body #recruit .progress>i{background:var(--pc-red)!important;color:#fff!important;border-color:var(--pc-red)!important}
+html body #recruit .progress{border-radius:999px;overflow:hidden}
+html body #recruit .player-card{border-radius:14px!important;border:1px solid var(--pc-line)!important;background:linear-gradient(180deg,#fff,#f7f8f9)!important;box-shadow:none!important}
+html body #recruit .player-card .avatar{background:linear-gradient(145deg,#2b2f38,#20232A)!important;color:#fff!important;border:0!important;box-shadow:none!important}
+html body #recruit .player-card .pos{color:var(--pc-red)!important}
+html body #recruit .recruit-back{border-radius:12px!important}
+@media(min-width:1000px){
+ html body #recruit .recruit-roster-panel{display:flex;flex-direction:column}
+ html body #recruit #rosterGrid{flex:1;align-content:stretch}
+ html body #recruit #rosterGrid .player-card{min-height:260px;display:flex!important;flex-direction:column;align-items:center;justify-content:center}
+ html body #recruit #spinBtn{min-width:240px}
+}
+html body #careerType .career-type-card{box-sizing:border-box;max-width:100%}
+@media(max-width:899px){html body #careerType .career-type-card{display:grid!important;grid-template-columns:56px minmax(0,1fr) 40px!important;align-items:center;gap:12px!important;padding:16px!important}html body #careerType .career-type-card>span:not(.career-type-icon){margin-left:0!important;min-width:0}}
