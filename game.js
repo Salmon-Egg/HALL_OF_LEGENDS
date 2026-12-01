@@ -4644,3 +4644,22 @@ function holNormalizeCareerLeague(){
   return baseBind.apply(this,arguments);
  };
 })();
+
+/* ==== hol-v544-landing-continue ==== */
+/* 저장된 커리어가 있으면 '이어하기'를 타이틀 아래 첫 번째(주) 버튼으로, 새 구단 시작은 보조 버튼으로. */
+function holRefreshLandingContinue(){try{
+ const btn=$("continueCareer"),acts=document.querySelector("#landing .landing-title-actions"),nc=$("newCareer");if(!btn||!acts||!nc)return;
+ if(btn.parentElement!==acts)acts.insertBefore(btn,nc);
+ let s=null;try{const raw=localStorage.getItem("legendEsportsCareer");s=raw?JSON.parse(raw):null}catch(e){}
+ const has=!!(s&&s.club),club=has?fmSafeText(s.club):"",year=has?(Number(s.season)||2027):2027;
+ const rec=has&&s.record&&(s.record.w||s.record.l)?` · ${Number(s.record.w)||0}승 ${Number(s.record.l)||0}패`:"";
+ btn.classList.toggle("hidden",!has);acts.classList.toggle("has-save",has);
+ if(has)btn.innerHTML=`<span class="continue-copy"><strong>이어하기</strong><small>${club} · ${year} 시즌${rec}</small></span><b aria-hidden="true">→</b>`;
+ const slot=document.querySelector("#landing .landing-save-slot");
+ if(slot){const t=slot.querySelector("b"),d=slot.querySelector("small"),st=slot.querySelector(".save-slot-status");
+  if(t)t.textContent=has?"저장된 커리어":"새 커리어";
+  if(d)d.innerHTML=has?`${club} · ${year} 시즌${rec}`:"구단을 선택하고 2027 시즌을 시작합니다.";
+  if(st)st.textContent=has?"SAVED":"READY";}
+}catch(e){}}
+holRefreshLandingContinue();
+{const holShowBaseV544=show;show=function(id,...rest){const r=holShowBaseV544.call(this,id,...rest);if(id==="landing")holRefreshLandingContinue();return r};}
