@@ -910,3 +910,9 @@ html body #dockBody .hol-prep-notes .draft-note-foot{font-size:11px!important;co
 }
 html body #dockBody .hol-prep-notes .draft-note-editor>*{grid-column:1/-1!important;min-width:0!important;width:100%!important;box-sizing:border-box!important}
 html body #dockBody .hol-prep-notes .draft-note-select{width:100%!important;min-width:0!important;text-overflow:ellipsis}
+/* V5.44 추천 밴: 노란 테두리 + "추천 밴" 표시 */
+html body #matchModal .hol-draft-center .champ-card.hol-rec-ban{border:2px solid #f5c518!important;box-shadow:0 0 0 1px rgba(245,197,24,.35),0 0 12px rgba(245,197,24,.35)!important}
+html body #matchModal .hol-draft-center .champ-card.hol-rec-ban img{border-color:#f5c518!important}
+html body #matchModal .hol-draft-center .champ-card.hol-rec-ban.selected{border-color:#ff6b72!important;box-shadow:0 0 0 2px #f5c518!important}
+html body #matchModal .hol-draft-center .champ-card .hol-rec-ban-tag{position:absolute;top:2px;left:50%;transform:translateX(-50%);z-index:2;padding:1px 5px;border-radius:4px;background:#f5c518;color:#20232A;font-size:10px;font-weight:800;line-height:1.45;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+@media(max-width:650px){html body #matchModal .hol-draft-center .champ-card .hol-rec-ban-tag{font-size:9px;padding:0 4px}}

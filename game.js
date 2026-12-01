@@ -4564,3 +4564,83 @@ function holNormalizeCareerLeague(){
   overlay.classList.remove("hidden");
  };
 })();
+
+/* V5.44: 우리 팀 밴 차례에 추천 밴 표시 — 상대 선수 대표픽 + 2026 프로 메타(밴률·픽률).
+   따로 패널 없이 챔피언 초상화에 노란 테두리와 "추천 밴" 표시. "전체" 보기에선 추천 밴을 목록 맨 앞으로. */
+(function(){
+ const MAX=4;
+ function openEnemyRoles(d,enemy){
+  const picks=d.picks[enemy]||[];if(!picks.length)return new Set(POS);
+  const names=opponentRosterForDraft(d);
+  let plan=null;try{plan=rolePlanForPartialPicks(picks,names.map(n=>({n})))}catch(e){}
+  const taken=new Set((plan?.assign||[]).filter(Boolean).map(x=>x.role));
+  return new Set(POS.filter(r=>!taken.has(r)));
+ }
+ function compute(d){
+  const enemy=d.side==="blue"?"red":"blue",names=opponentRosterForDraft(d),season=Number(state?.season)||2027;
+  const open=openEnemyRoles(d,enemy),w=holProMetaWeight();
+  const out=[];
+  for(const c of d.champions){
+   if(d.used.includes(c.id))continue;
+   const roles=championRoleHints(c.id).filter(r=>open.has(r));if(!roles.length)continue;
+   const key=holProKey(c.id),ban=HOL_PRO_DRAFT_2026.ban[key]||0;
+   let best={v:0},meta=0;
+   for(const role of roles){
+    const name=names[POS.indexOf(role)]||"";
+    meta=Math.max(meta,HOL_PRO_DRAFT_2026.role[role]?.[key]||0);
+    if(!name)continue;
+    const sig=fmSignatureInfo(name,c,role,season);
+    const m=PLAYER_CHAMPION_MASTERY[name]?.[c.id]||PLAYER_CHAMPION_MASTERY[name]?.[key];
+    let v=0;
+    if(sig)v+=10+Math.min(12,Math.log1p(Math.max(sig.games,sig.wins))*4);
+    if(m)v+=Math.min(10,(m.games||0)*.6)+Math.max(-2,Math.min(3,((m.wr||50)-50)*.06));
+    if(v>best.v)best={v,name,role};
+   }
+   const metaScore=(Math.log1p(ban)*2.2+Math.log1p(meta)*1.2)*w;
+   const score=best.v*1.15+metaScore;
+   if(score<8)continue;
+   const why=best.v>=10?`${best.name} 대표픽`:ban>=300?"밴률 상위 메타":meta>=150?"픽률 상위 메타":"메타 강세";
+   out.push({id:c.id,score,metaScore,sig:best.v>=10,why:best.v>=10&&ban>=300?why+" · 밴률 상위":why});
+  }
+  out.sort((a,b)=>b.score-a.score);
+  // 대표픽만으로 꽉 차면 메타 1순위(밴률 최상위) 하나는 꼭 넣는다.
+  const top=out.slice(0,MAX);
+  if(top.every(x=>x.sig)){const m=out.filter(x=>!top.includes(x)).sort((a,b)=>b.metaScore-a.metaScore)[0];if(m&&m.metaScore>=16){top[MAX-1]=m.sig?m:{...m,why:"밴률 상위 메타"}}}
+  return top;
+ }
+ function recs(){
+  const d=activeDraft,act=d?.actions?.[d.index];
+  if(!d||!act||act.kind!=="ban"||act.side!==d.side)return null;
+  const key=d.index+"|"+d.used.join(",");
+  if(d.holBanRecKey!==key){d.holBanRecKey=key;try{d.holBanRec=compute(d)}catch(e){console.error("추천 밴 계산 오류",e);d.holBanRec=[]}}
+  return d.holBanRec;
+ }
+ window.holBanRecommendations=recs;
+ // 아래 안내 줄: 아무것도 안 골랐으면 추천 밴 안내, 추천 밴을 골랐으면 그 이유.
+ const baseRender0=renderDraft0;
+ renderDraft0=function(){
+  const out=baseRender0.apply(this,arguments),d=activeDraft,list=recs(),fb=$("draftFeedback");
+  if(list&&list.length&&fb){
+   const r=list.find(x=>x.id===d.pending);
+   if(r)fb.textContent+=` · 추천 밴: ${r.why}`;
+   else if(!d.pending)fb.textContent="노란 테두리가 추천 밴입니다 · 상대 대표픽과 요즘 밴률 기준";
+  }
+  return out;
+ };
+ const baseCard=draftCard;
+ draftCard=function(c,waiting){
+  const html=baseCard.apply(this,arguments),list=recs();
+  const r=list&&list.find(x=>x.id===c.id);if(!r)return html;
+  const safe=fmSafeText;
+  return html.replace('class="champ-card ','class="champ-card hol-rec-ban ').replace(/title="([^"]*)"/,`title="$1 · 추천 밴: ${safe(r.why)}"`).replace(/<\/button>$/,`<span class="hol-rec-ban-tag" aria-label="추천 밴">추천 밴</span></button>`);
+ };
+ const baseBind=bindDraftCards;
+ bindDraftCards=function(){
+  const d=activeDraft,grid=$("champGrid");
+  if(grid&&d&&(!d.role||d.role==="ALL")&&!(d.search||"").trim()){
+   const list=recs()||[];
+   for(let i=list.length-1;i>=0;i--){const el=grid.querySelector(`[data-champ="${CSS.escape(list[i].id)}"]`);if(el)grid.prepend(el)}
+  }
+  return baseBind.apply(this,arguments);
+ };
+})();
