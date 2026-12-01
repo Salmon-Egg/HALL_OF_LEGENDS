@@ -5,14 +5,17 @@ const HOL_BIRTH_YEARS = {
   faker:1996, peanut:1998, deft:1996, theshy:1999, ning:1998, rookie:1997, jackeylove:2000, baolan:1999,
   zeus:2004, oner:2002, gumayusi:2002, keria:2002, doran:2000, chovy:2001, ruler:1998, canyon:2001,
   kiin:1999, peyz:2005, showmaker:2000, beryl:1997, impact:1995, caps:1999, rekkles:1996, diable:2007, viper:2000, kanavi:2000, siwoo:2007,
-  // 2026-12-01 추가분(기억 기반, Liquipedia 대조 필요). 여기 없는 선수는 추정 나이로 표시된다.
+  // Liquipedia 확인(2026-12-01): kingen brokenblade rascal yagao bdd perkz ming mata delight mikyx vulcan 및 아래 신규분.
+  clozer:2003, loki:2005, leave:2002, hena:1999, crisp:1998, kael:2004, labrov:2002, poohmandu:1991, life:2000,
+  namgung:2003, parus:2003, jun:2000, targamas:2000,
+  // 2026-12-01 추가분 중 나머지는 기억 기반(Liquipedia 대조 진행 중). 여기 없는 선수는 추정 나이로 표시된다.
   uzi:1997, jankos:1995, perkz:1998, mata:1994, khan:1995, knight:2000, bin:2003, smeb:1995, wunder:1998, score:1992,
   bdd:1999, mikyx:1998, marin:1994, scout:1998, zeka:2002, doinb:1996, pray:1994, delight:2002, bengi:1993, dandy:1993,
   insec:1995, pawn:1997, imp:1996, bang:1996, lehends:1998, meiko:1998, corejj:1994, wolf:1996, gorilla:1994, swordart:1994,
   kingen:2000, duke:1994, xpeke:1990, toyz:1993, crown:1995, piglet:1995, ghost:1998, looper:1994, pyosik:2000, kuro:1995,
-  xiaohu:1998, ming:1998, yagao:1998, rascal:1996, clid:2000, teddy:1998, brokenblade:2000, blaber:2000, zven:1997, aiming:2000,
+  xiaohu:1998, ming:1998, yagao:1998, rascal:1997, clid:2000, teddy:1998, brokenblade:2000, blaber:2000, zven:1997, aiming:2000,
   cuzz:1999, ambition:1992, flandre:1998, cuvee:1995, sofm:1998, morgan:2000, canna:2000, "hans sama":1999, razork:2000,
-  elyoya:2000, inspired:2002, vulcan:1998
+  elyoya:2000, inspired:2002, vulcan:1999
 };
 // 이 연도보다 앞선 카드는 "그 시즌의 기량을 담은 과거 카드"로 보고 더 성장하지 않는다(나이에 따른 하락만 적용).
 const HOL_CURRENT_CARD_YEAR = 2026;
