@@ -1443,7 +1443,7 @@ let archiveLeague="LCK",archiveTeam=null,archiveYear=2027;
 // Build the historical archive from the season-specific player cards already in the game.
 // Only teams with a complete five-position roster are offered; substitutes are resolved by
 // the highest season rating for each position so every preview has one clear starting five.
-const HISTORIC_ROSTERS_BY_YEAR=(()=>{
+function holBuildHistoricRosters(){
  const out={};
  for(const pos of POS){
   for(const p of (PLAYERS[pos]||[])){
@@ -1463,16 +1463,19 @@ const HISTORIC_ROSTERS_BY_YEAR=(()=>{
   }
  }
  return result;
-})();
+}
+// 이 아래(V4.0 등)에서 추가되는 역사 카드도 아카이브에 뜨도록, 카드 수가 바뀌면 다시 만든다.
+let HISTORIC_ROSTERS_BY_YEAR=holBuildHistoricRosters(),holHistoricRosterCount=-1;
+function holHistoricRosters(){const n=POS.reduce((v,pos)=>v+(PLAYERS[pos]||[]).length,0);if(n!==holHistoricRosterCount){HISTORIC_ROSTERS_BY_YEAR=holBuildHistoricRosters();holHistoricRosterCount=n}return HISTORIC_ROSTERS_BY_YEAR}
 
 function archiveAvailableYears(){
- const years=new Set([2026,2027,...Object.keys(HISTORIC_ROSTERS_BY_YEAR).map(Number),...POS.flatMap(pos=>(PLAYERS[pos]||[]).map(p=>Number(p.season)).filter(y=>y>0&&y<2026))]);
+ const years=new Set([2026,2027,...Object.keys(holHistoricRosters()).map(Number),...POS.flatMap(pos=>(PLAYERS[pos]||[]).map(p=>Number(p.season)).filter(y=>y>0&&y<2026))]);
  return [...years].sort((a,b)=>b-a);
 }
 function archiveRosterSource(){
  if(archiveYear>=2027)return ROSTERS_BY_LEAGUE_2027||{};
  if(archiveYear===2026)return ROSTERS_BY_LEAGUE||{};
- const historic=HISTORIC_ROSTERS_BY_YEAR[archiveYear]||{};
+ const historic=holHistoricRosters()[archiveYear]||{};
  return Object.keys(historic).length?{"역사적 구단":historic}:{};
 }
 function renderArchive(){
@@ -2339,7 +2342,7 @@ function chooseDraftCandidate(d,side,kind){
  const pool=d.champions.filter(c=>!d.used.includes(c.id));if(!pool.length)return null;
  const ownPicks=d.picks[side],enemyPicks=d.picks[side==="blue"?"red":"blue"];
  const rosterNames=side===d.side?state.roster.map(p=>p.n):opponentRosterForDraft(d);
- const roster=rosterNames.map((n,i)=>({n,r:side===d.side?(state.roster[i]?.r||88):88}));
+ const roster=rosterNames.map((n,i)=>({n,r:side===d.side?(state.roster[i]?.r||88):holEnemyDraftOvr(n,i)}));
  const enemyRoster=(side===d.side?opponentRosterForDraft(d):state.roster.map(p=>p.n));
  const enemyByRole=Object.fromEntries(POS.map((r,i)=>[r,enemyRoster[i]||""]));
  // Every match gets a different tactical identity. This prevents auto-drafts from repeating one fixed script.
@@ -2541,8 +2544,8 @@ function finalizeDraft(d,ours,theirs){
  const roster=state.roster.map((p,i)=>({...p,champion:ours[i]?.name||"미선택"}));
  const masteryRows=roster.map((p,i)=>({name:p.n,role:POS[i],champion:ours[i],score:getChampionMastery(p.n,ours[i],POS[i],p.r)}));
  const avgMastery=masteryRows.reduce((a,x)=>a+x.score,0)/5;
- const enemyRoster=opponentRosterForDraft(d).map((n)=>({n,r:88}));
- const enemyMastery=theirs.map((c,i)=>getChampionMastery(enemyRoster[i]?.n||"",c,POS[i],88));
+ const enemyRoster=opponentRosterForDraft(d).map((n,i)=>({n,r:holEnemyDraftOvr(n,i)}));
+ const enemyMastery=theirs.map((c,i)=>getChampionMastery(enemyRoster[i]?.n||"",c,POS[i],enemyRoster[i]?.r||88));
  const comp=compositionAnalysis(ours),enemyComp=compositionAnalysis(theirs);const matchup=compositionMatchup(ours,theirs);
  const rolePenalty=ours.reduce((v,c,i)=>v+(championRoleHints(normalizeChampionId(c.id)).includes(POS[i])?0:1),0);
  const enemyRolePenalty=theirs.reduce((v,c,i)=>v+(championRoleHints(normalizeChampionId(c.id)).includes(POS[i])?0:1),0);
@@ -2569,42 +2572,52 @@ function finalizeDraft(d,ours,theirs){
  const tempoEdge=(Number(paceProfile.early||0)-Number(enemyPaceProfile.early||0))*.48;
  const objectiveEdge=(Number(paceProfile.objective||0)-Number(enemyPaceProfile.objective||0))*.42;
  const draftEdge=compEdge+metaEdge+masteryEdge+roleEdge+matchupEdge+tempoEdge+objectiveEdge;
- const bonus=Math.max(-18,Math.min(18,draftEdge+(avgMastery-78)*.025+banScore+proDataEdge));
- d.result={ours,theirs,bans:d.bans,side:d.side,bonus,draftEdge,proDataEdge,proDataSource:PRO_DRAFT_DATA.source,proDataSnapshot:PRO_DRAFT_DATA.snapshot,paceProfile,enemyPaceProfile,rolePenalty,enemyRolePenalty,offRoleDetails,avgMastery,avgEnemyMastery,metaFit,enemyMetaFit,compScore,enemyScore,compReasons:comp.reasons,enemyCompReasons:enemyComp.reasons,matchupEdge:matchup.edge,matchupReasons:matchup.reasons,metaVersion:state.league==="LPL"?COMPETITIVE_DB.lpl.updated:COMPETITIVE_DB.updated,metaSource:COMPETITIVE_DB.source,masteryRows,playerStats:state.roster.map(p=>({name:p.n,stats:getPlayerCompetitiveStats(p.n)}))};
+ // 양쪽 같은 기준으로만 비교한다(내 쪽 숙련도·밴 점수만 더하던 쏠림 제거).
+ const bonus=Math.max(-18,Math.min(18,draftEdge+proDataEdge));
+ // 밴픽 노트: 노트에 적어 둔 챔피언을 실제로 가져가면, 그 선수가 잘 다루는 챔피언일수록 추가 이득.
+ ensureDraftNotes();
+ const noteRows=ours.map((c,i)=>{const hit=!!c&&(state.draftNotes[POS[i]]||[]).includes(c.id);return hit?{role:POS[i],champion:c.name,mastery:masteryRows[i].score}:null}).filter(Boolean);
+ const noteEdge=Math.round(noteRows.reduce((v,x)=>v+Math.max(.3,Math.min(1.5,.8+(x.mastery-82)*.05)),0)*100)/100;
+ d.result={ours,theirs,bans:d.bans,side:d.side,bonus,noteEdge,noteRows,draftEdge,proDataEdge,proDataSource:PRO_DRAFT_DATA.source,proDataSnapshot:PRO_DRAFT_DATA.snapshot,paceProfile,enemyPaceProfile,rolePenalty,enemyRolePenalty,offRoleDetails,avgMastery,avgEnemyMastery,metaFit,enemyMetaFit,compScore,enemyScore,compReasons:comp.reasons,enemyCompReasons:enemyComp.reasons,matchupEdge:matchup.edge,matchupReasons:matchup.reasons,metaVersion:state.league==="LPL"?COMPETITIVE_DB.lpl.updated:COMPETITIVE_DB.updated,metaSource:COMPETITIVE_DB.source,masteryRows,playerStats:state.roster.map(p=>({name:p.n,stats:getPlayerCompetitiveStats(p.n)}))};
  const sign=v=>(v>=0?"+":"")+v.toFixed(1),oppNames=opponentRosterForDraft(d);
  $("draftMain").innerHTML=`<section class="hol-pc is-final"><header class="hol-pc-head"><span>밴픽 완료</span><strong>밴픽 및 라인업 확정</strong><dl class="hol-pc-stats"><div><dt>밴픽 전력 보정</dt><dd class="${bonus>=0?"up":"down"}">${sign(bonus)}</dd></div><div><dt>조합 점수</dt><dd>${compScore}<small> / 10 · 상대 ${enemyScore}</small></dd></div><div><dt>평균 숙련도</dt><dd>${avgMastery.toFixed(0)}</dd></div><div><dt>오프롤</dt><dd class="${rolePenalty?"down":""}">${rolePenalty}명</dd></div></dl></header>${holPickStage(d,ours.map((c,i)=>holPickCard(c,POS[i],roster[i].n,`<em title="${PLAYER_CHAMPION_MASTERY[roster[i].n]?.[c.id]?"선수별 표본 확인":"프로 선수 기본 숙련도 추정"}">숙련 ${masteryRows[i].score}</em>`)).join(""),theirs.map((c,i)=>holPickCard(c,POS[i],oppNames[i])).join(""))}<details class="hol-pc-notes"><summary>조합 분석</summary><p><b>우리 조합</b>${comp.reasons.join(" · ")}</p><p><b>상대 조합</b>${enemyComp.reasons.join(" · ")}</p>${offRoleDetails.length?`<p><b>오프롤</b>${offRoleDetails.map(x=>`${x.role} ${x.champion}`).join(", ")} 부적합</p>`:""}</details><button type="button" id="draftStartMatch" class="hol-pc-go">이 밴픽으로 경기 시작 →</button></section>`;
  $("draftStartMatch").onclick=()=>{state.currentDraft=d.result;showMatchLoading()};
 }
 function compositionAnalysis(picks){
- const ids=picks.map(x=>normalizeChampionId(x.id));
- const has=(...names)=>ids.some(id=>names.includes(id));
+ // 그룹 비교는 소문자 키로 한다(Wukong/MonkeyKing, Corki처럼 표기가 갈리는 챔피언도 같은 챔피언으로 인식).
+ const key=x=>{const k=String(normalizeChampionId(x?.id||x)||"").toLowerCase().replace(/[^a-z0-9]/g,"");return k==="wukong"?"monkeyking":k};
+ const ids=picks.map(key);
  const groups={
-  frontline:["Ornn","Sejuani","Rell","Alistar","Nautilus","Maokai","Malphite","Sion","Poppy","TahmKench","Zac","Gragas","DrMundo","ChoGath","Shen","Volibear","Udyr","Ambessa","Sett","Galio","Rumble","Braum","Leona","Amumu","Skarner"],
-  engage:["Ornn","Sejuani","Rell","Alistar","Nautilus","Rakan","JarvanIV","Vi","Maokai","Malphite","Wukong","Galio","Leona","Amumu","Poppy","Nocturne","Ambessa","Rumble","Zac","Skarner","Kennen","Diana","Gragas"],
-  dive:["Nocturne","Ambessa","Diana","Vi","Camille","Akali","Kennen","Wukong","Yone","KaiSa","JarvanIV","LeeSin","Talon","Rengar","Hecarim","Kayn","Zed","Irelia"],
-  follow:["Orianna","Yone","Yunara","Rumble","Yasuo","Wukong","Galio","Neeko","MissFortune","Aphelios","Lissandra","Ryze","Azir","Syndra","Viktor","Kennen","Diana","Kaisa"],
-  hardCC:["Sejuani","Rell","Nautilus","Leona","Rakan","Ornn","Maokai","Lissandra","Ahri","Vi","JarvanIV","Galio","Neeko","Skarner","RenataGlasc","Anivia","ChoGath","Ashe","Varus","Bard","Thresh","Alistar","Ryze","Nocturne","Ambessa","Rumble","Orianna","Amumu","Poppy","Morgana","Syndra","Veigar","Jhin"],
-  counter:["RenataGlasc","Anivia","Braum","Gragas","Janna","Poppy","Alistar","Orianna","Taliyah","Trundle","Viktor"],
-  poke:["Jayce","Zoe","Xerath","Varus","Corki","Ezreal","Ziggs","Hwei","Anivia","Ryze","Sivir","Jhin","Nidalee","Karma","Lux","Velkoz"],
-  siege:["Jayce","Ziggs","Caitlyn","Varus","Xerath","Azir","Sivir","Tristana","Heimerdinger","Corki"],
-  protect:["Lulu","Janna","Braum","TahmKench","Milio","Karma","RenataGlasc","Alistar","Nami","Soraka","Yuumi","Ivern"],
-  scaling:["Jinx","Aphelios","KogMaw","Vayne","Zeri","KaiSa","Azir","Viktor","Cassiopeia","Kayle","Sivir","Smolder","Yunara","Veigar","Kassadin","Ryze","Senna"],
-  carry:["Jinx","Aphelios","KogMaw","Vayne","Zeri","KaiSa","Kalista","Jax","Fiora","Azir","Viktor","Varus","Ezreal","Yunara","Ryze","Corki","Tristana","Sivir"],
-  pick:["Ahri","Nautilus","Leona","Vi","TwistedFate","Rakan","LeeSin","Blitzcrank","Thresh","Pyke","Ashe","Jhin","Elise","Nidalee","Rengar","Evelynn","Taliyah"],
-  split:["Fiora","Camille","Jax","Tryndamere","Yorick","Gwen","Trundle","Jayce","TwistedFate","Shen","Nasus"],
-  waveclear:["Anivia","Azir","Sivir","Viktor","Ziggs","Xerath","Ryze","Corki","Orianna","Hwei","Taliyah","Graves","Gragas"],
-  teamfight:["Orianna","Rumble","MissFortune","Wukong","Amumu","Sejuani","Rell","Kennen","Neeko","Yasuo","Yone","Azir","Aphelios","Seraphine","Gnar","Malphite","Fiddlesticks"],
-  objective:["NunuWillump","Olaf","Trundle","Kalista","Sejuani","Maokai","Viego","LeeSin","Graves","Kindred","Jinx","Caitlyn"],
-  global:["TwistedFate","Shen","Galio","Pantheon","Nocturne","Taliyah","Ryze"],
-  macro:["TwistedFate","Shen","Galio","Pantheon","Ryze","Sivir","Caitlyn","Trundle","Fiora","Camille","Jax"]
+  frontline:["Ornn","Sejuani","Rell","Alistar","Nautilus","Maokai","Malphite","Sion","Poppy","TahmKench","Zac","Gragas","DrMundo","ChoGath","Shen","Volibear","Udyr","Ambessa","Sett","Galio","Rumble","Braum","Leona","Amumu","Skarner","KSante","Gnar","Renekton","Aatrox","Kled","Zaahen","Olaf","Jax","Trundle","Illaoi","Mordekaiser","Garen","Swain","Thresh","Hecarim","Yorick"],
+  engage:["Ornn","Sejuani","Rell","Alistar","Nautilus","Rakan","JarvanIV","Vi","Maokai","Malphite","Wukong","Galio","Leona","Amumu","Poppy","Nocturne","Ambessa","Rumble","Zac","Skarner","Kennen","Diana","Gragas","KSante","Gnar","Kled","XinZhao","Qiyana","Pantheon","Hecarim","Annie","Thresh","Blitzcrank","Pyke","Sion","Camille","Seraphine","RekSai","Vex","Lillia"],
+  dive:["Nocturne","Ambessa","Diana","Vi","Camille","Akali","Kennen","Wukong","Yone","KaiSa","JarvanIV","LeeSin","Talon","Rengar","Hecarim","Kayn","Zed","Irelia","XinZhao","Qiyana","Naafiri","Pantheon","Renekton","Kled","Zaahen","Sylas","Locke","LeBlanc","Samira","Fizz","Ekko","Khazix","RekSai","Shyvana","Katarina","Gwen","Jax","Olaf","Briar","Viego"],
+  follow:["Orianna","Yone","Yunara","Rumble","Yasuo","Wukong","Galio","Neeko","MissFortune","Aphelios","Lissandra","Ryze","Azir","Syndra","Viktor","Kennen","Diana","KaiSa","Sylas","Xayah","Samira","Taliyah","Cassiopeia","Annie","Aurora","Seraphine","Lucian","Jhin","Kalista"],
+  hardCC:["Sejuani","Rell","Nautilus","Leona","Rakan","Ornn","Maokai","Lissandra","Ahri","Vi","JarvanIV","Galio","Neeko","Skarner","RenataGlasc","Anivia","ChoGath","Ashe","Varus","Bard","Thresh","Alistar","Ryze","Nocturne","Ambessa","Rumble","Orianna","Amumu","Poppy","Morgana","Syndra","Veigar","Jhin","KSante","Gnar","Renekton","Aatrox","XinZhao","Qiyana","Pantheon","Annie","Aurora","Cassiopeia","Xayah","Taliyah","Blitzcrank","Pyke","Lux","Nami","Braum","Seraphine","Sion","Camille","Wukong","Kled","Malphite","Zac","Sylas","LeeSin","Shen","Trundle","Vex","Lillia","Swain","RekSai","Elise","Zyra","Karma","Milio","Lulu"],
+  counter:["RenataGlasc","Anivia","Braum","Gragas","Janna","Poppy","Alistar","Orianna","Taliyah","Trundle","Viktor","Lulu","Milio","Karma","Seraphine","Bard","Gnar"],
+  poke:["Jayce","Zoe","Xerath","Varus","Corki","Ezreal","Ziggs","Hwei","Anivia","Ryze","Sivir","Jhin","Nidalee","Karma","Lux","Velkoz","Mel","Caitlyn","Aurora","Lucian","Seraphine","Syndra","Viktor","Cassiopeia"],
+  siege:["Jayce","Ziggs","Caitlyn","Varus","Xerath","Azir","Sivir","Tristana","Heimerdinger","Corki","Ezreal","Mel","Draven","Lucian"],
+  protect:["Lulu","Janna","Braum","TahmKench","Milio","Karma","RenataGlasc","Alistar","Nami","Soraka","Yuumi","Ivern","Seraphine","Bard","Thresh","Sona","Morgana","Shen","Taric","Lux","Rakan"],
+  scaling:["Jinx","Aphelios","KogMaw","Vayne","Zeri","KaiSa","Azir","Viktor","Cassiopeia","Kayle","Sivir","Smolder","Yunara","Veigar","Kassadin","Ryze","Senna","Xayah","Twitch","Orianna","Syndra","Gwen","Jax","Vladimir","Aurora","Mel","Ezreal","Kalista","Jhin"],
+  carry:["Jinx","Aphelios","KogMaw","Vayne","Zeri","KaiSa","Kalista","Jax","Fiora","Azir","Viktor","Varus","Ezreal","Yunara","Ryze","Corki","Tristana","Sivir","Lucian","Xayah","Draven","Samira","Jhin","Caitlyn","MissFortune","Ashe","Twitch","Smolder","Syndra","Cassiopeia","Orianna","Akali","LeBlanc","Aurora","Locke","Mel","Gwen","Sylas","Ahri","Taliyah","Annie","Hwei","Yone","Qiyana","Naafiri","Zeri","Nilah"],
+  pick:["Ahri","Nautilus","Leona","Vi","TwistedFate","Rakan","LeeSin","Blitzcrank","Thresh","Pyke","Ashe","Jhin","Elise","Nidalee","Rengar","Evelynn","Taliyah","Qiyana","Naafiri","Pantheon","LeBlanc","Locke","Aurora","Syndra","Lux","Morgana","Nocturne","Khazix","Fizz","Zoe","Bard","Neeko"],
+  split:["Fiora","Camille","Jax","Tryndamere","Yorick","Gwen","Trundle","Jayce","TwistedFate","Shen","Nasus","Renekton","Aatrox","Kled","Zaahen","Illaoi","Gangplank","Garen","Mordekaiser","Irelia","Riven","Gnar","Rumble","Kennen","Vayne","Sion"],
+  waveclear:["Anivia","Azir","Sivir","Viktor","Ziggs","Xerath","Ryze","Corki","Orianna","Hwei","Taliyah","Graves","Gragas","Cassiopeia","Syndra","Mel","Aurora","Annie","Xayah","Jinx","Caitlyn","MissFortune","Lux","Seraphine"],
+  teamfight:["Orianna","Rumble","MissFortune","Wukong","Amumu","Sejuani","Rell","Kennen","Neeko","Yasuo","Yone","Azir","Aphelios","Seraphine","Gnar","Malphite","Fiddlesticks","Annie","Xayah","Samira","Galio","Ornn","Sylas","Cassiopeia","Aatrox","KSante","Qiyana","Lillia","Swain","Vex","Shyvana","Katarina","Sona","Taliyah","Rakan","Alistar","Maokai","Lissandra","Vladimir"],
+  objective:["NunuWillump","Olaf","Trundle","Kalista","Sejuani","Maokai","Viego","LeeSin","Graves","Kindred","Jinx","Caitlyn","XinZhao","Skarner","Shyvana","Ezreal","Twitch","Draven","Lucian","Ashe"],
+  global:["TwistedFate","Shen","Galio","Pantheon","Nocturne","Taliyah","Ryze","Ashe","Bard","Ezreal"],
+  macro:["TwistedFate","Shen","Galio","Pantheon","Ryze","Sivir","Caitlyn","Trundle","Fiora","Camille","Jax","Gnar","KSante","Renekton","Jayce","Bard","Rumble","Taliyah"]
  };
- const count=g=>ids.filter(id=>(groups[g]||[]).includes(id)).length;
+ const sets=Object.fromEntries(Object.entries(groups).map(([g,list])=>[g,new Set(list.map(key))]));
+ const count=g=>ids.filter(id=>sets[g]?.has(id)).length;
  const frontline=count("frontline"),engage=count("engage"),dive=count("dive"),follow=count("follow"),cc=count("hardCC");
  const poke=count("poke"),siege=count("siege"),protect=count("protect"),scaling=count("scaling"),carry=count("carry");
  const pick=count("pick"),split=count("split"),wave=count("waveclear"),teamfight=count("teamfight"),objective=count("objective"),counter=count("counter"),global=count("global"),macro=count("macro");
- const apIds=["Ahri","Akali","Alistar","Anivia","AurelionSol","Annie","Azir","Cassiopeia","Corki","Diana","Ekko","Evelynn","Fiddlesticks","Fizz","Gwen","Heimerdinger","Hwei","Karthus","Kassadin","Katarina","Kennen","LeBlanc","Lillia","Lissandra","Malzahar","Mordekaiser","Neeko","Nidalee","Orianna","Rumble","Ryze","Seraphine","Swain","Sylas","Syndra","Taliyah","TwistedFate","Veigar","Velkoz","Vex","Viktor","Vladimir","Zoe","Zyra"];
- const apCount=ids.filter(x=>apIds.includes(x)).length,adCount=5-apCount;
- // Evaluate coherent win conditions. A team does not need every tool; it needs at least one viable way to play.
+ // 피해 유형: 탱커·유틸 서포터는 중립으로 빼고, 실제 딜러끼리만 AP/AD 균형을 본다.
+ const apIds=new Set(["Ahri","Akali","Anivia","AurelionSol","Annie","Azir","Cassiopeia","Diana","Ekko","Evelynn","Fiddlesticks","Fizz","Gwen","Heimerdinger","Hwei","Karthus","Kassadin","Katarina","Kennen","LeBlanc","Lillia","Lissandra","Malzahar","Mordekaiser","Neeko","Nidalee","Orianna","Rumble","Ryze","Seraphine","Swain","Sylas","Syndra","Taliyah","TwistedFate","Veigar","Velkoz","Vex","Viktor","Vladimir","Zoe","Zyra","Aurora","Mel","Lux","Karma","Xerath","Ziggs","Brand","Elise","Sona","Morgana","Gragas","Galio","Amumu","Zac","Maokai","Sejuani","Kayle","Teemo","Singed","Corki","Nunuwillump","Shyvana","Ksante"].map(key));
+ const neutralIds=new Set(["Ornn","Rell","Alistar","Nautilus","Braum","Leona","Poppy","TahmKench","Thresh","Rakan","Lulu","Milio","Janna","Yuumi","Soraka","RenataGlasc","Bard","Nami","Taric","Blitzcrank","Ivern","Shen","Sion","Malphite","ChoGath","DrMundo","Skarner","Sejuani","Maokai","Zac","Amumu","Gragas","Galio","Poppy","KSante","Braum"].map(key));
+ const dealers=ids.filter(id=>!neutralIds.has(id));
+ const apCount=dealers.filter(x=>apIds.has(x)).length,adCount=dealers.length-apCount;
+ // 승리 조건: 프로 조합은 한 가지 이상 확실한 플랜이 있다.
  const diveSynergy=dive>0&&(follow>0||engage>0||cc>=2);
  const frontToBack=frontline>=1&&protect+cc>=2&&carry+scaling>=1;
  const pokeSiege=poke>=2&&(siege>=1||wave>=1);
@@ -2612,8 +2625,8 @@ function compositionAnalysis(picks){
  const teamfightComp=teamfight>=2&&(engage>=1||frontline>=1);
  const splitComp=split>=1&&(wave>=1||pick>=1||engage>=1||global>=1||macro>=2);
  const coherent=[diveSynergy,frontToBack,pokeSiege,pickComp,teamfightComp,splitComp].filter(Boolean).length;
- let score=5.3;const reasons=[];
- // Team structure is graded by depth rather than a single champion's binary presence.
+ // 2026 실제 프로 조합 1000개 기준: 하위 5%도 7점, 중앙값 약 9점이 되도록 기준점 보정.
+ let score=3.9;const reasons=[];
  if(frontline>=2){score+=.9;reasons.push("복수 앞라인 확보")}
  else if(frontline===1){score+=.45;reasons.push("앞라인 확보")}
  else if(protect+counter>=2){score+=.1;reasons.push("보호·역이니시로 전방 부담 보완")}
@@ -2639,9 +2652,9 @@ function compositionAnalysis(picks){
  if(wave>=2){score+=.25;reasons.push("라인 클리어·수성 능력")}
  if(coherent>=2){score+=.35;reasons.push("복수의 승리 조건")}
  if(coherent===0){score-=.6;reasons.push("조합의 주 승리 조건 불명확")}
- if(apCount===0||adCount===0){score-=1.0;reasons.push("피해 유형 단일화")}
- else if(apCount>=4||adCount>=4){score-=.35;reasons.push("피해 유형 편중")}
- else if(apCount>=2&&apCount<=3){score+=.35;reasons.push("AP·AD 피해 균형")}
+ if(carry===0&&scaling===0){score-=.5;reasons.push("확실한 딜 캐리 부재")}
+ if(dealers.length>=3&&(apCount===0||adCount===0)){score-=.9;reasons.push("피해 유형 단일화")}
+ else if(apCount>=1&&adCount>=1){score+=.35;reasons.push("AP·AD 피해 균형")}
  if(split>=2&&engage===0&&pick===0){score-=.25;reasons.push("사이드 외 한타 개시 제한")}
  const display=Math.max(1,Math.min(10,Math.round(score)));
  return {score:display,display,reasons,traits:{frontline,engage,dive,follow,cc,poke,siege,protect,scaling,carry,pick,split,wave,teamfight,objective,counter,global,macro,apCount,adCount,coherent,winConditions:{diveSynergy,frontToBack,pokeSiege,pickComp,teamfightComp,splitComp}}};
@@ -2846,7 +2859,7 @@ function holTacticContext(tactics,draft,myRoster,lanes){
  const laneOf={top:[0],mid:[2],bot:[3,4]}[t.jungle];
  const laneEdge=i=>{const l=(lanes||[]).find(x=>x.i===i);return l?clamp(l.e/2,-2.5,2.5):0};
  const jg=myRoster?.[1],jgStat=Number(jg?.abilities?.macro??jg?.stats?.macro??jg?.r??80);
- const gankEdge=laneOf?clamp(.3+.7*laneOf.reduce((v,i)=>v+laneEdge(i),0)/laneOf.length+(jgStat-80)*.05,-1.5,3):.3;
+ const gankEdge=laneOf?clamp(.3+.7*laneOf.reduce((v,i)=>v+laneEdge(i),0)/laneOf.length+(jgStat-80)*.05,-1.5,3):0;
  // 교전 방식: 조합 특성과 맞아야 이득. 상대 조합이 그 방식을 받아치면 손해.
  let fit=0,fightRate=1,bigFight=.5;
  if(A){
@@ -2871,7 +2884,9 @@ function* simulateMatchSteps(m,live=null){
  const flow=resolveSixPhaseFlow(myRoster,enemyRoster,myLabel,oppLabel),mine=flow.mine,theirs=flow.theirs;
  const pace=draft.paceProfile||draftPaceProfile(draft.ours||[]),ep=draft.enemyPaceProfile||draftPaceProfile(draft.theirs||[]);
  const pd=k=>Number(pace[k]||0)-Number(ep[k]||0);
- const masteryAdj=(Array.isArray(draft.masteryRows)?draft.masteryRows:[]).reduce((v,x)=>v+(Number(x?.score||70)-70)*.035,0);
+ // 숙련도는 상대 숙련도와의 차이만 반영한다(예전엔 내 숙련도만 더해져 내 팀이 늘 유리했음).
+ const masteryAdj=Number.isFinite(Number(draft.avgMastery))&&Number.isFinite(Number(draft.avgEnemyMastery))?(Number(draft.avgMastery)-Number(draft.avgEnemyMastery))*.175:0;
+ const noteEdge=Math.max(0,Math.min(5,Number(draft.noteEdge)||0));
  // 밴: 상대 선수가 잘 다루는 챔피언을 밴할수록 우리 쪽 이득, 반대면 손해
  const banEdge=(()=>{try{const b=draft.bans||{},s=draft.side||"blue",o=s==="blue"?"red":"blue";const val=(list,ros)=>(list||[]).reduce((t,c)=>t+Math.max(0,...ros.map((p,i)=>getChampionMastery(p.n,c,POS[i],p.r||85)-72)),0)*.03;return val(b[s],enemyRoster)-val(b[o],myRoster)}catch(e){return 0}})();
  // draft.bonus에는 조합·메타·숙련·포지션·프로데이터가 이미 합산돼 있으므로 한 번만 반영. 같은 전력에서 최상 드래프트 승률이 약 70%가 되도록 맞춘 비중.
@@ -2879,7 +2894,7 @@ function* simulateMatchSteps(m,live=null){
  // 경기별 컨디션 변수: 전력 차가 몇 점만 나도 승률이 100%에 가까워지던 문제를 막는다.
  // 표준편차 HOL_MATCH_FORM_SD 점의 정규분포. 전력 차 4점이면 약 70%, 8점이면 약 85%, 15점이면 약 97%.
  const form=(()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)*(typeof HOL_MATCH_FORM_SD==="number"?HOL_MATCH_FORM_SD:7)})();
- let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge)*.4;
+ let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge)*.4;
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
  // 조합 속도(초반·오브젝트·후반) 차이의 영향. 1.0이면 최상 드래프트가 같은 전력 상대로 80%를 넘겨 0.6으로 낮췄다.
  for(const key in mod)mod[key]*=.6;
@@ -4193,6 +4208,7 @@ function holAiTeamRoster(name,season){
  for(const book of books)for(const [league,teams] of Object.entries(book))if(teams[name])return {league,names:teams[name]};
  return null;
 }
+function holEnemyDraftOvr(n,i){try{return Number(holAiCard(POS[i],n,Number(state?.season)||2027)?.r)||88}catch(e){return 88}}
 function holAiCard(pos,n,season){
  if(!n||n==="미정"||n==="공석")return null;
  const cards=(PLAYERS[pos]||[]).filter(p=>p.n===n&&!p.hiddenTeam);
@@ -4218,3 +4234,101 @@ function holAiTeamRating(name,season){
   if(season>=2026){const v=holAiTeamRating(name,season);if(v!=null)return v;}
   return holLegacyTeamRating(name);
  };}
+// 상대 선수 능력치도 내 선수와 같은 방식(카드 OVR에 맞춘 커리어 능력치)으로 계산한다.
+// 예전엔 내 선수는 커리어 능력치, 상대는 기록 기반 원시값을 써서 같은 선수도 상대 쪽이 5~6점 낮았다.
+{const holBuildEnemyMatchRosterBase=buildEnemyMatchRoster;
+ buildEnemyMatchRoster=function(draft,opponent,oppRating){
+  return holBuildEnemyMatchRosterBase(draft,opponent,oppRating).map((p,i)=>{
+   if(!p||p.career||typeof holCareerOverall!=="function")return p;
+   const pos=POS[i],original=Number(p.r)||Number(oppRating)||85;
+   const initial=p.abilities||((typeof p.stats?.laning==="number")?p.stats:null)||globalStatProfile(pos,p.n,original);
+   const verified=typeof FM_TOURNAMENT_RATINGS!=="undefined"&&FM_TOURNAMENT_RATINGS[pos+"|"+p.n+"|"+holCardYear(p)];
+   const base=verified?fmEvidenceAttributes(p,pos):initial;
+   const abilities=Object.fromEntries(HOL_CAREER_ATTRIBUTES.map(k=>[k,Number(base?.[k])||original]));
+   const offset=original-holCareerOverall(abilities);
+   for(const k of ["laning","teamfight","macro"])abilities[k]+=offset;
+   const out={...p,pos,abilities:{...abilities},career:{abilities}};delete out.phaseStats;return out;
+  });
+ };}
+
+/* ===== V5.38: 아카이브 팀 추가·보강 (2012 CJ 엔투스 프로스트, 2014 KT 애로우즈, 2022 JDG, 2024 LNG, 2019 G2·2020 쑤닝 대표픽/사진) =====
+   대표픽: Leaguepedia ScoreboardPlayers 해당 연도 팀 경기 기록(경기수/승률). 사진·로고: Leaguepedia(static.wikia.nocookie.net). */
+for(const [pos,name,team,year,r,ach] of [
+ ["TOP","Shy","CJ Entus Frost",2012,91,"월즈 준우승"],["JUG","CloudTemplar","CJ Entus Frost",2012,92,"월즈 준우승"],["MID","RapidStar","CJ Entus Frost",2012,90,"월즈 준우승"],["ADC","Woong","CJ Entus Frost",2012,89,"월즈 준우승"],["SUP","MadLife","CJ Entus Frost",2012,95,"월즈 준우승"],
+ ["TOP","369","JD Gaming",2022,93,"LPL 우승"],["JUG","Kanavi","JD Gaming",2022,96,"LPL 우승"],["MID","Yagao","JD Gaming",2022,91,"LPL 우승"],["ADC","Hope","JD Gaming",2022,92,"LPL 우승"],["SUP","Missing","JD Gaming",2022,93,"LPL 우승"],
+ ["TOP","Zika","LNG Esports",2024,90,"월즈 진출"],["JUG","Weiwei","LNG Esports",2024,91,"월즈 진출"],["MID","Scout","LNG Esports",2024,95,"월즈 진출"],["ADC","GALA","LNG Esports",2024,94,"월즈 진출"],["SUP","Hang","LNG Esports",2024,91,"월즈 진출"],
+ ["TOP","Ssumday","KT Rolster Arrows",2014,91,"LCK 우승"],["JUG","KaKAO","KT Rolster Arrows",2014,94,"LCK 우승"],["MID","Rookie","KT Rolster Arrows",2014,93,"LCK 우승"],["ADC","Arrow","KT Rolster Arrows",2014,92,"LCK 우승"],["SUP","Hachani","KT Rolster Arrows",2014,90,"LCK 우승"]
+]){
+ addHistoricSeasonCard(pos,name,team,year,r);
+ const card=PLAYERS[pos].find(p=>p.n===name&&Number(p.season)===year);
+ if(card){card.ach=ach;card.achievementTeam=`${team} (${year})`;card.historicalSource="historical roster";card.ovrModelVersion=40}
+}
+{
+ const sig=(year,src,rows)=>({y:year,scope:"시즌",src,rows:rows.map(([c,g,w],i)=>[c,[7,6,6,5,5][i]||4,g,Math.round(w/g*1000)/10,0,0,0,""])});
+ const lp="https://lol.fandom.com/wiki/Special:CargoTables/ScoreboardPlayers";
+ const rows={
+  shy:[2012,[["Jax",15,12],["Vladimir",6,4],["Irelia",4,2],["Jayce",4,2],["Singed",4,3]]],
+  cloudtemplar:[2012,[["Shen",17,13],["Skarner",12,10],["Amumu",11,6],["Maokai",8,6],["DrMundo",4,1]]],
+  rapidstar:[2012,[["Anivia",9,5],["Karthus",9,6],["Cassiopeia",5,5],["Diana",5,3],["Ahri",4,3]]],
+  woong:[2012,[["Ezreal",14,9],["Corki",11,8],["MissFortune",8,5],["Kennen",6,6],["Graves",5,4]]],
+  madlife:[2012,[["Sona",16,12],["Alistar",9,7],["Janna",8,3],["Zyra",8,4],["Blitzcrank",4,4]]],
+  ssumday:[2014,[["Gragas",5,4],["Renekton",5,2],["Maokai",4,3],["Shyvana",4,2],["Jax",5,3]]],
+  kakao:[2014,[["LeeSin",13,8],["Elise",10,5],["Khazix",8,3],["Nocturne",3,3],["Evelynn",2,2]]],
+  rookie:[2014,[["Orianna",8,4],["Lulu",7,4],["Yasuo",5,4],["Syndra",4,3],["Ryze",4,1]]],
+  arrow:[2014,[["KogMaw",12,9],["Twitch",7,7],["Lucian",5,2],["Corki",3,1],["Ezreal",3,1]]],
+  hachani:[2014,[["Alistar",7,4],["Morgana",6,5],["Thresh",5,4],["Leona",4,2],["Nami",4,1]]],
+  wunder:[2019,[["Irelia",11,5],["Ryze",9,4],["Kled",8,6],["Neeko",7,6],["Jayce",6,4]]],
+  jankos:[2019,[["JarvanIV",16,9],["Elise",12,8],["RekSai",12,9],["Olaf",10,8],["Sejuani",10,8]]],
+  caps:[2019,[["Sylas",11,9],["Akali",10,6],["Ryze",10,7],["LeBlanc",7,3],["Syndra",6,6]]],
+  perkz:[2019,[["Xayah",21,18],["KaiSa",12,8],["Lucian",9,5],["Yasuo",9,7],["Ezreal",8,4]]],
+  mikyx:[2019,[["Rakan",21,18],["TahmKench",8,4],["Galio",7,3],["Gragas",7,5],["Thresh",7,7]]],
+  bin:[2020,[["Renekton",21,14],["MonkeyKing",16,10],["Gangplank",11,7],["Jax",10,8],["Ornn",8,1]]],
+  sofm:[2020,[["LeeSin",21,11],["JarvanIV",20,16],["Graves",18,9],["Trundle",15,9],["Olaf",7,5]]],
+  angel:[2020,[["Syndra",25,18],["Zoe",22,12],["Galio",11,7],["Orianna",10,5],["Azir",9,5]]],
+  huanfeng:[2020,[["Ezreal",22,14],["MissFortune",22,11],["Aphelios",17,8],["Jhin",16,12],["Ashe",15,10]]],
+  "369":[2022,[["Kennen",22,13],["Sion",12,8],["Gangplank",11,8],["Gragas",10,5],["Jayce",10,5]]],
+  kanavi:[2022,[["Viego",27,22],["LeeSin",16,7],["XinZhao",12,8],["Vi",10,7],["MonkeyKing",10,9]]],
+  yagao:[2022,[["Ahri",24,17],["Viktor",17,11],["Taliyah",14,11],["Ryze",13,10],["Sylas",12,8]]],
+  hope:[2022,[["Aphelios",36,27],["Jinx",24,16],["Ezreal",10,6],["Kalista",10,8],["Lucian",10,6]]],
+  missing:[2022,[["Nautilus",26,15],["Lulu",19,10],["Leona",16,8],["Nami",10,6],["Thresh",10,10]]],
+  zika:[2024,[["KSante",20,9],["Aatrox",9,4],["Jax",9,4],["Gnar",6,4],["Camille",5,4]]],
+  weiwei:[2024,[["Sejuani",13,9],["Maokai",11,7],["Vi",10,8],["XinZhao",9,4],["Nidalee",8,5]]],
+  scout:[2024,[["Azir",14,8],["Corki",13,8],["Yone",12,8],["Tristana",11,7],["Ahri",8,5]]],
+  gala:[2024,[["Senna",15,9],["Ezreal",13,8],["Varus",13,7],["Jhin",9,6],["KaiSa",8,5]]],
+  hang:[2024,[["Nautilus",18,12],["Rakan",16,8],["Leona",10,8],["Rell",10,7],["Alistar",7,2]]],
+  swordart:[2020,[["Leona",25,18],["Nautilus",20,11],["Bard",17,11],["TahmKench",13,5],["Thresh",12,6]]]
+ };
+ for(const [key,[year,list]] of Object.entries(rows)){
+  FM_SIGNATURE_CATALOG[key]=FM_SIGNATURE_CATALOG[key]||{};
+  if(!FM_SIGNATURE_CATALOG[key][String(year)])FM_SIGNATURE_CATALOG[key][String(year)]=sig(year,lp,list);
+ }
+ const wikia=(path,w=320)=>`https://static.wikia.nocookie.net/lolesports_gamepedia_en/images/${path}/revision/latest/scale-to-width-down/${w}`;
+ const photos=[
+  ["shy","5/58/Azubufshy.jpg",2012,"CJ Entus Frost"],["cloudtemplar","6/67/CJFrostCloudTemplar.jpg",2012,"CJ Entus Frost"],
+  ["rapidstar","e/ee/Azubufrapidstar.jpg",2012,"CJ Entus Frost"],["woong","0/09/Azubufwoong.jpg",2012,"CJ Entus Frost"],
+  ["madlife","5/55/Azfmadlife.jpeg",2012,"CJ Entus Frost"],
+  ["ssumday","1/15/KT_SSumday_2015_Split_2.png",2014,"KT Rolster Arrows"],["kakao","f/f0/KT_Arrows_KaKAO.jpg",2014,"KT Rolster Arrows"],
+  ["arrow","d/d5/KT_Arrows_Arrow.jpg",2014,"KT Rolster Arrows"],["hachani","2/2b/KT_Arrows_Hachani_2.jpg",2014,"KT Rolster Arrows"],
+  ["wunder","a/af/G2_Wunder_2019_WC.png",2019,"G2 Esports"],["jankos","e/ed/G2_Jankos_2019_WC.png",2019,"G2 Esports"],
+  ["caps","d/da/G2_Caps_2019_WC.png",2019,"G2 Esports"],["perkz","7/70/G2_Perkz_2019_WC.png",2019,"G2 Esports"],
+  ["mikyx","c/cf/G2_Mikyx_2019_WC.png",2019,"G2 Esports"],
+  ["bin","2/26/SN_Bin_2020_WC.png",2020,"Suning"],["sofm","8/83/SN_SofM_2020_WC.png",2020,"Suning"],
+  ["angel","e/e4/SN_Angel_2020_WC.png",2020,"Suning"],["huanfeng","4/46/SN_huanfeng_2020_WC.png",2020,"Suning"],
+  ["swordart","1/18/SN_SwordArt_2020_WC.png",2020,"Suning"],
+  ["369","b/bc/JDG_369_2022_Worlds.png",2022,"JD Gaming"],["kanavi","b/bb/JDG_Kanavi_2022_Worlds.png",2022,"JD Gaming"],
+  ["yagao","0/0e/JDG_Yagao_2022_Worlds.png",2022,"JD Gaming"],["hope","2/22/JDG_Hope_2022_Worlds.png",2022,"JD Gaming"],
+  ["missing","a/af/JDG_Missing_2022_Worlds.png",2022,"JD Gaming"],
+  ["zika","0/05/LNG_Zika_Worlds_2024.png",2024,"LNG Esports"],["weiwei","3/3c/LNG_Weiwei_Worlds_2024.png",2024,"LNG Esports"],
+  ["scout","e/e2/LNG_Scout_Worlds_2024.png",2024,"LNG Esports"],["gala","d/dc/LNG_GALA_Worlds_2024.png",2024,"LNG Esports"],
+  ["hang","5/5c/LNG_Hang_Worlds_2024.png",2024,"LNG Esports"]
+ ];
+ for(const [key,path,year,team] of photos){
+  const list=FM_PLAYER_PORTRAITS[key]=FM_PLAYER_PORTRAITS[key]||[];
+  if(!list.some(x=>Number(x[1])===year&&x[2]===team))list.push([wikia(path),year,team]);
+ }
+ Object.assign(TEAM_LOGOS,{
+  "CJ Entus Frost":wikia("6/69/CJ_Entus_Frostlogo_square.png",128),
+  "KT Rolster Arrows":wikia("c/c6/KT_Rolster_Arrowslogo_square.png",128)
+ });
+ Object.assign(TEAM_ACCENTS,{"CJ Entus Frost":"#2E7DD7","KT Rolster Arrows":"#E1251B"});
+}

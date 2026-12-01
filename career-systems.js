@@ -2,6 +2,7 @@
 const HOL_CAREER_ATTRIBUTES = ["laning", "mechanics", "teamfight", "macro", "consistency", "championPool"];
 // 실제 출생연도(Leaguepedia·Liquipedia, 2026-12-01 조회). 여기 없는 선수는 데뷔연도로 추정한 나이로 표시된다.
 const HOL_BIRTH_YEARS = {
+  zika:2003, weiwei:2000, hang:2003, shy:1991, cloudtemplar:1988, rapidstar:1993, woong:1990, madlife:1992, ssumday:1996, kakao:1995, arrow:1994, hachani:1994,
   "369":2001, adam:2001, bin:2003, breathe:2001, brokenblade:2000, burdol:2003, canna:2000, casting:2003, clear:2002, cube:2002, cuvee:1996, doran:2000,
   dudu:2001, duke:1994, flandre:1998, frog:2005, gakgos:2008, gimgoon:1995, haetae:2006, hoya:2000, impact:1995, keshi:2006, kiin:1999, kingen:2000,
   kryze:1999, looper:1993, marin:1991, morgan:2001, myrwn:2003, nuguri:1999, perfect:2004, pun:2002, rooster:2005, sheer:2005, shushei:1989, siwoo:2007,
@@ -269,6 +270,9 @@ const HOL_DOMESTIC_CHAMPIONS = [
   [2019,"IG","TheShy Ning Rookie JackeyLove Baolan"],
   [2023,"JDG","369 Kanavi Knight Ruler Missing"],
   [2024,"BLG","Bin Xun Wei Knight Elk ON"],
+  [2022,"JDG","369 Kanavi Yagao Hope Missing"],
+  [2012,"CJ Entus Frost","Shy CloudTemplar RapidStar Woong MadLife"],
+  [2014,"KT Rolster Arrows","Ssumday KaKAO Rookie Arrow Hachani"],
   [2019,"G2","Wunder Jankos Caps Perkz Mikyx"],
   [2020,"G2","Wunder Jankos Caps Perkz Mikyx"]
 ];
