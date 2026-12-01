@@ -4070,3 +4070,20 @@ document.addEventListener("keydown",e=>{
   e.preventDefault();holOpenPlayerProfile(card.dataset.playerPos);
  }
 });
+
+/* hol-v5-37 시즌 스킵 → 대회 스킵: 스프링 정규·스프링 플옵·MSI·서머 정규·서머 플옵·월즈 단위로 자동 진행 */
+function holStageKey(){if(!state||state.phase>=4)return "done";return (state.phase===0||state.phase===2)?state.phase+(state.round<9?"r":"p"):String(state.phase);}
+function holStageName(){const key=holStageKey();return ({"0r":"스프링 정규시즌","0p":"스프링 플레이오프","1":"MSI","2r":"서머 정규시즌","2p":"서머 플레이오프","3":"월즈"})[key]||"시즌";}
+function holSyncStageSkipLabel(){const btn=$("quickSeason");if(!btn||!state)return;btn.textContent=state.phase>=4?"⏩ 시즌 종료":`⏩ ${holStageName()} 결과 바로보기`;btn.disabled=state.phase>=4;}
+$("quickSeason").onclick=async()=>{
+ if(matchBusy||!state||state.phase>=4)return;
+ const name=holStageName(),key=holStageKey();
+ if(!await holConfirm(`${name}의 남은 경기를 자동 진행할까요?`))return;
+ quickMode=true;
+ try{let g=0;while(state.phase<4&&holStageKey()===key&&g++<60){const m=makeMatch();state.currentDraft=null;applyMatchResult(simulateMatch(m));}}
+ catch(e){console.error("Stage simulation error",e);if(state&&(state.phase>=4||state.finished)){state.phase=4;state.finished=true;finishSeason()}else toast(`자동 진행 오류: ${String(e?.message||e).slice(0,100)}`)}
+ finally{quickMode=false}
+ if(state&&state.phase<4){try{save()}catch{}renderDashboard();show("dashboard");toast(`${name} 결과가 반영됐습니다. 다음: ${holStageName()}`);}
+ holSyncStageSkipLabel();
+};
+{const holRenderDashboardBeforeStageSkip=renderDashboard;renderDashboard=function(...args){const result=holRenderDashboardBeforeStageSkip.apply(this,args);try{holSyncStageSkipLabel()}catch{}return result};}
