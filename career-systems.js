@@ -196,7 +196,7 @@ function holSponsorOffers(previous={}, seedText) {
   const offers=[{name:"지역 파트너", cat:"local", base:12+2*reputation, bonus:4+reputation, target:8, metric:"rank", international:false}];
   if(typeof HOL_SPONSOR_BRANDS==="undefined")return offers;
   const random=holSponsorSeed(seedText??((state?.season||0)+"|"+(state?.club||"")));
-  for(const cat of ["gaming","apparel","drink","car"]){
+  for(const cat of ["gaming","apparel","drink","ent","car"]){
     const pool=HOL_SPONSOR_BRANDS.filter(brand=>brand.cat===cat&&brand.minRep<=reputation)
       .map(brand=>({brand,key:random()})).sort((a,b)=>a.key-b.key).slice(0,cat==="car"?1:2);
     for(const {brand} of pool)offers.push({name:brand.name, brand:brand.id, cat, base:brand.base+2*reputation,

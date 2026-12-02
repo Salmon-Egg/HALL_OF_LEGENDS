@@ -968,3 +968,7 @@ html body .hol-sp-head .hol-sp-current .hol-sp-logo.is-local{font-size:8px}
   html body .hol-sp-offer .hol-sp-text b{font-size:13.5px}
 }
 html body .hol-sp-logo[title="레노버"] svg{width:34px;height:34px}
+html body .hol-sp-logo{overflow:hidden}
+html body .hol-sp-logo.is-light{box-shadow:inset 0 0 0 1px #E0E2E6}
+html body .hol-sp-logo img{display:block;width:72%!important;height:72%!important;max-width:none;object-fit:contain}
+html body .hol-sp-logo.is-full img{width:100%!important;height:100%!important;object-fit:cover}
