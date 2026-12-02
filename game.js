@@ -3081,7 +3081,9 @@ function* simulateMatchSteps(m,live=null){
  const form=(()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)*(typeof HOL_MATCH_FORM_SD==="number"?HOL_MATCH_FORM_SD:7)})();
  // 라인 부적합·조합 붕괴 페널티: 양 팀 같은 기준, 전력 점수에 직접 반영(밴픽 보정 상한 ±10과 별개).
  const sanityEdge=(Number(draft.enemySanity)||0)-(Number(draft.sanity)||0);
- let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge+sanityEdge)*.4;
+ // 라커룸 토크·인터뷰(locker-talk.js): 팀 분위기·선수 폼·상대 동기부여, 최대 ±2점.
+ const talkEdge=typeof holTalkMatchEdge==="function"?holTalkMatchEdge(m):0;
+ let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge+sanityEdge+talkEdge)*.4;
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
  // 조합 속도(초반·오브젝트·후반) 차이의 영향. 1.0이면 최상 드래프트가 같은 전력 상대로 80%를 넘겨 0.6으로 낮췄다.
  for(const key in mod)mod[key]*=.6;

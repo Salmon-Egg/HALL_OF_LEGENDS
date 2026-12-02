@@ -1,0 +1,108 @@
+/* V5.52 라커룸 토크·인터뷰 (locker-talk.js). 홈 화면 색 규칙: 배경 #F2F3F5, 흰 카드, 글씨 #20232A/#737780, 포인트 #c30010, 버튼 #b3262f */
+html body .ht-overlay{position:fixed;inset:0;z-index:100100;display:grid;place-items:center;padding:24px;background:rgba(18,20,26,.62)!important;animation:htFade .18s ease-out}
+.ht-overlay.closing{opacity:0;transition:opacity .15s}
+@keyframes htFade{from{opacity:0}to{opacity:1}}
+@keyframes htUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+body.ht-open{overflow:hidden}
+.ht-card{width:min(680px,100%);max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);overflow:auto;background:#fff;color:#20232A;border:1px solid #E0E2E6;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.28);padding:20px 22px 16px;font-family:inherit;text-align:left}
+.ht-card *{box-sizing:border-box}
+.ht-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #E0E2E6;margin-bottom:12px}
+.ht-kicker{font-size:11px;font-weight:800;letter-spacing:1.4px;color:#c30010}
+.ht-head h2{margin:3px 0 0;font-size:22px;font-weight:800;color:#20232A;line-height:1.2}
+.ht-result{display:grid;grid-template-columns:auto auto;align-items:center;gap:0 8px;padding:7px 11px;border-radius:10px;background:#F2F3F5;text-align:right;flex:none}
+.ht-result b{display:inline-block;text-align:center;font-size:13px;font-weight:800;color:#fff;background:#20232A;border-radius:6px;padding:2px 7px}
+.ht-result.win b{background:#c30010}
+.ht-result span{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;color:#20232A}
+.ht-result small{grid-column:1/-1;font-size:11px;color:#737780;margin-top:2px}
+.ht-lead{margin:0 0 10px;font-size:13px;color:#737780;line-height:1.5}
+.ht-input{border:1px solid #D5D8DE;border-radius:10px;background:#fff;padding:8px 10px 8px;transition:border-color .15s,box-shadow .15s}
+.ht-input:focus-within{border-color:#20232A;box-shadow:0 0 0 3px rgba(32,35,42,.08)}
+html body .ht-overlay .ht-input textarea:focus{outline:0!important;box-shadow:none!important;border:0!important}
+html body .ht-overlay .ht-input textarea{box-shadow:none!important;border-radius:0!important;display:block!important;width:100%!important;min-height:52px!important;resize:none!important;border:0!important;outline:0!important;background:transparent!important;color:#20232A!important;font:inherit!important;font-size:15px!important;line-height:1.5!important;padding:2px 0!important}
+html body .ht-overlay .ht-input textarea::placeholder{color:#9A9EA7!important}
+.ht-input-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+.ht-input-row small{font-size:11px;color:#9A9EA7;font-variant-numeric:tabular-nums}
+.ht-card button{font:inherit;cursor:pointer}
+html body .ht-overlay .ht-card #htSend,html body .ht-overlay .ht-card #htNext{min-height:38px!important;padding:8px 18px!important;border:0!important;border-radius:8px!important;background:#b3262f!important;color:#fff!important;font-size:14px!important;font-weight:800!important;width:auto!important;margin:0!important;box-shadow:none!important}
+html body .ht-overlay .ht-card #htSend:disabled{background:#D5D8DE!important;color:#fff!important;cursor:default!important}
+html body .ht-overlay .ht-card .ht-ghost{min-height:38px!important;padding:8px 14px!important;border:1px solid #E0E2E6!important;border-radius:8px!important;background:#fff!important;color:#20232A!important;font-size:13px!important;font-weight:700!important;width:auto!important;margin:0!important;box-shadow:none!important}
+html body .ht-overlay .ht-card .ht-ghost:hover{background:#F2F3F5!important}
+.ht-players{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+html body .ht-overlay .ht-card .ht-pchip{display:inline-flex!important;align-items:center!important;gap:5px!important;min-height:30px!important;padding:4px 10px!important;border:1px solid #E0E2E6!important;border-radius:999px!important;background:#fff!important;color:#20232A!important;font-size:12px!important;font-weight:700!important;width:auto!important;margin:0!important;box-shadow:none!important}
+html body .ht-overlay .ht-pchip small{font-size:10px;color:#737780;font-weight:700}
+html body .ht-overlay .ht-card .ht-pchip:hover{border-color:#20232A!important}
+.ht-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0 0}
+html body .ht-overlay .ht-card .ht-chip{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important;min-width:0!important;min-height:0!important;padding:8px 10px!important;border:1px solid #E0E2E6!important;border-radius:10px!important;background:#F7F8FA!important;color:#20232A!important;text-align:left!important;width:auto!important;margin:0!important;box-shadow:none!important}
+html body .ht-overlay .ht-card .ht-chip:hover{background:#fff!important;border-color:#20232A!important}
+html body .ht-overlay .ht-chip b{font-size:11px;font-weight:800;color:#737780}
+html body .ht-overlay .ht-chip span{font-size:12.5px;line-height:1.4;color:#20232A;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+.ht-bubble{position:relative;margin:0 0 8px;padding:10px 12px;border-radius:12px;background:#F2F3F5;animation:htUp .22s ease-out both}
+.ht-bubble small{display:block;font-size:11px;font-weight:800;color:#737780;margin-bottom:3px}
+.ht-bubble p{margin:0;font-size:14.5px;line-height:1.5;color:#20232A;overflow-wrap:anywhere;word-break:keep-all}
+.ht-bubble.coach{margin-left:48px;background:#20232A}
+.ht-bubble.coach small{color:#B9BDC6}
+.ht-bubble.coach p{color:#fff}
+.ht-bubble.press{border-left:3px solid #c30010;background:#fff;border-top:1px solid #E0E2E6;border-right:1px solid #E0E2E6;border-bottom:1px solid #E0E2E6}
+.ht-bubble.player{margin-right:48px}
+.ht-bubble.fan{margin-right:48px;background:#FFF4F4}
+.ht-bubble.small p{font-size:13.5px}
+.ht-reacts .ht-bubble:nth-child(2){animation-delay:.18s}
+.ht-tags{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 10px;justify-content:flex-end}
+.ht-tag{display:inline-flex;align-items:center;min-height:22px;padding:2px 8px;border-radius:999px;background:#F2F3F5;color:#20232A;font-size:11px;font-weight:700}
+.ht-tag.tone-praise,.ht-tag.tone-encourage,.ht-tag.tone-humble,.ht-tag.tone-calm{background:#20232A;color:#fff}
+.ht-tag.tone-criticize,.ht-tag.tone-provoke{background:#c30010;color:#fff}
+.ht-effects{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px;padding:10px;border:1px dashed #D5D8DE;border-radius:10px}
+.ht-effects span{font-size:12px;font-weight:800;padding:3px 8px;border-radius:6px;background:#F2F3F5}
+.ht-effects .up{color:#13795B;background:#E9F6F1}
+.ht-effects .down{color:#c30010;background:#FDEDEE}
+.ht-effects .flat{color:#737780}
+.ht-qa-done{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#F7F8FA;font-size:12px;line-height:1.5;color:#737780}
+.ht-qa-done b{color:#20232A}
+.ht-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #E0E2E6}
+.ht-auto{margin-right:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#737780;cursor:pointer;user-select:none}
+.ht-auto input{width:16px;height:16px;margin:0;accent-color:#20232A}
+
+/* 홈: 팀 분위기 */
+html body #dashboard .ht-home{margin:8px 0 0;padding:9px 10px;border:1px solid #E0E2E6;border-radius:10px;background:#fff;color:#20232A}
+.ht-home-row{display:grid;grid-template-columns:auto auto minmax(40px,1fr);align-items:center;gap:8px}
+.ht-home-label{font-size:12px;font-weight:700;color:#737780}
+.ht-mood{font-size:13px;font-weight:800}
+.ht-mood.great,.ht-mood.good{color:#13795B}.ht-mood.normal{color:#20232A}.ht-mood.low,.ht-mood.bad{color:#c30010}
+.ht-bar{display:block;height:6px;border-radius:99px;background:#ECEEF1;overflow:hidden;font-style:normal}
+.ht-bar em{display:block;height:100%;border-radius:inherit;background:#20232A}
+.ht-home-stats{display:flex;gap:12px;margin-top:6px;font-size:11.5px;color:#737780}
+.ht-home-stats b{color:#20232A;font-weight:800;margin-left:2px}
+.ht-home-forms{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ht-home-forms span{font-size:11px;font-weight:800;padding:2px 6px;border-radius:5px}
+.ht-home-forms .up{color:#13795B;background:#E9F6F1}.ht-home-forms .down{color:#c30010;background:#FDEDEE}
+.ht-home-quote{margin:6px 0 0;font-size:11.5px;color:#737780;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 기록실 */
+.ht-records{margin-top:18px}
+.ht-log{border:1px solid #E0E2E6;border-radius:10px;background:#fff;margin:6px 0;overflow:hidden}
+.ht-log summary{display:flex;align-items:center;gap:8px;padding:9px 11px;cursor:pointer;list-style:none;color:#20232A}
+.ht-log summary::-webkit-details-marker{display:none}
+.ht-log summary>span{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;font-size:11px;font-weight:800;color:#fff;background:#20232A}
+.ht-log summary>span.win{background:#c30010}
+.ht-log summary b{font-size:13px}
+.ht-log summary small{margin-left:auto;font-size:11px;color:#737780;text-align:right}
+.ht-log-block{padding:8px 11px;border-top:1px solid #F0F1F3}
+.ht-log-block em{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.5px;color:#c30010}
+.ht-log-block p{margin:3px 0;font-size:12.5px;line-height:1.5;color:#20232A}
+.ht-log-block p.r{color:#737780;font-size:12px}
+
+/* 모바일 세로: 아래에서 올라오는 시트 */
+@media (max-width:760px){
+ html body .ht-overlay{place-items:end stretch;padding:0}
+ .ht-card{width:100%;max-height:92vh;max-height:92dvh;border-radius:24px 24px 0 0;padding:18px 16px calc(14px + env(safe-area-inset-bottom));border:0}
+ .ht-head h2{font-size:20px}
+ html body .ht-overlay .ht-quick{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:12px -16px 0;padding:0 16px 4px;scrollbar-width:none}
+ html body .ht-overlay .ht-quick::-webkit-scrollbar{display:none}
+ html body .ht-overlay .ht-card .ht-chip{flex:0 0 74%!important;scroll-snap-align:start}
+ html body .ht-overlay .ht-foot{position:sticky;bottom:calc(-14px - env(safe-area-inset-bottom));margin:14px -16px calc(-14px - env(safe-area-inset-bottom));padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;z-index:2}
+ .ht-bubble.coach{margin-left:28px}.ht-bubble.player,.ht-bubble.fan{margin-right:28px}
+ html body .ht-overlay .ht-input textarea{font-size:16px!important}
+ .ht-foot{gap:6px}
+ .ht-auto{width:100%;margin:0 0 2px}
+ html body .ht-overlay .ht-card #htNext,html body .ht-overlay .ht-card .ht-ghost{flex:1!important}
+}
