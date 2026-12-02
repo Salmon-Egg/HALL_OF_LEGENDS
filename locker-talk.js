@@ -255,6 +255,39 @@ function pressReactions(a,c){
  return [first,second].filter(Boolean).map(l=>{s.recentL.push(l);const [src,txt]=l.split("::");return {src,text:josa(fill(txt,c,vals))}});
 }
 
+// 기사 제목 1개 + 커뮤니티 글 2개. 기자·팬 반응 문장은 기사 요약과 베스트 댓글로 붙인다.
+function shortQuote(text){
+ const t=String(text||"").replace(/\s+/g," ").replace(/["“”]/g,"").trim().split(/(?<=[.!?。])\s/)[0];
+ if(t.length<=24)return t.replace(/[.。]$/,"");
+ const cut=t.slice(0,24),sp=cut.lastIndexOf(" ");return (sp>12?cut.slice(0,sp):cut)+"…";
+}
+function mediaReactions(a,c,reactions){
+ const s=S(),res=c.win?"win":"loss";
+ const kw=a.keywords.length?D.KEYWORDS.find(k=>k.key===a.keywords[0]).label:"";
+ const vals={kw,p:a.players[0]||"",quote:shortQuote(a.text)};
+ const from=(bank,n)=>{
+  const b=bank[a.tone]||bank.neutral,pool=[...(b[res]||[]),...(b.any||[])].filter(l=>needs(l,vals));
+  let list=pool.filter(l=>!s.recentL.includes(l));if(list.length<n)list=pool.slice();
+  const out=[];while(out.length<n&&list.length){out.push(list.splice(Math.floor(Math.random()*list.length),1)[0])}
+  out.forEach(l=>s.recentL.push(l));while(s.recentL.length>80)s.recentL.shift();
+  return out.map(l=>fill(l,c,vals));
+ };
+ const heat={provoke:2.2,criticize:1.8,praise:1.1,encourage:1,humble:1,calm:.9,neutral:.6}[a.tone]||1;
+ const fansMul=clamp((Number(s.fans)||50)/50,.5,1.8);
+ const n=(lo,hi)=>Math.round((lo+Math.random()*(hi-lo))*heat*fansMul);
+ const lede=reactions.find(x=>x.src!=="팬"),best=reactions.find(x=>x.src==="팬");
+ const [title]=from(D.HEADLINES,1),posts=from(D.POSTS,2);
+ const sites=D.COMMUNITIES.slice().sort(()=>Math.random()-.5);
+ return {
+  news:{outlet:pick(D.NEWS_OUTLETS),title:title||`${c.club} 감독 인터뷰`,lede:lede?.text||"",views:n(800,6000)},
+  posts:posts.map((t,i)=>({site:sites[i%sites.length],title:t,comments:n(8,180),likes:n(5,240),best:i===0?best?.text||"":""}))
+ };
+}
+function mediaMarkup(md){
+ const num=v=>v>=1000?(Math.round(v/100)/10)+"천":String(v);
+ return `<div class="ht-media"><div class="ht-news"><div class="ht-news-top"><b>${esc(md.news.outlet)}</b><small>방금 전 · 조회 ${num(md.news.views)}</small></div><h3>${esc(md.news.title)}</h3>${md.news.lede?`<p>${esc(md.news.lede)}</p>`:""}</div><ul class="ht-posts">${md.posts.map(x=>`<li><span class="ht-site">${esc(x.site)}</span><div><b>${esc(x.title)} <em>[${x.comments}]</em></b><small>추천 ${num(x.likes)}${x.best?` · 베스트 댓글: ${esc(x.best)}`:""}</small></div></li>`).join("")}</ul></div>`;
+}
+
 /* ---------- 기자 질문 ---------- */
 function chooseQuestions(c,n=2){
  const s=S(),recent=s.recentQ;
@@ -271,7 +304,7 @@ function chooseQuestions(c,n=2){
   chosen.push(q);usedCat.add(q[1]);recent.push(q[0]);
  }
  while(recent.length>45)recent.shift();
- return chosen.map(q=>({id:q[0],text:josa(fill(q[3](c),c)),outlet:pick(D.OUTLETS)}));
+ return chosen.map(q=>({id:q[0],text:josa(fill(q[3](c),c)),outlet:pick(D.NEWS_OUTLETS||D.OUTLETS)}));
 }
 
 /* ---------- 화면 ---------- */
@@ -352,10 +385,10 @@ function showInterview(i){
  render(`${headMarkup(c,"interview")}${done}<div class="ht-bubble press"><small>${esc(q.outlet)} 기자 · 질문 ${i+1}/${current.questions.length}</small><p>${esc(q.text)}</p></div>${inputMarkup("답변을 직접 입력하세요","답변하기")}${playerChips(c)}${quickMarkup(D.QUICK_INTERVIEW,c)}${footer('<button type="button" class="ht-ghost" id="htSkip">인터뷰 마치기</button>')}`);
  bindInput(text=>{
   const a=engine.analyze(text,c),e=engine.interviewEffects(a,c);applyEffects(e);
-  const reactions=pressReactions(a,c);
-  current.entry.qa.push({q:q.text,a:a.text,tone:a.tone,react:reactions.map(x=>`${x.src}: ${x.text}`)});
+  const reactions=pressReactions(a,c),md=mediaReactions(a,c,reactions);
+  current.entry.qa.push({q:q.text,a:a.text,tone:a.tone,react:[`${md.news.outlet}: ${md.news.title}`,...md.posts.map(x=>`${x.site}: ${x.title} [${x.comments}]`)]});
   const last=i+1>=current.questions.length;
-  render(`${headMarkup(c,"interview")}<div class="ht-bubble press"><small>${esc(q.outlet)} 기자</small><p>${esc(q.text)}</p></div><div class="ht-bubble coach"><small>감독</small><p>${esc(a.text)}</p></div>${tagsMarkup(a)}<div class="ht-reacts">${reactions.map(x=>`<div class="ht-bubble ${x.src==="팬"?"fan":"press"} small"><small>${esc(x.src)}</small><p>${esc(x.text)}</p></div>`).join("")}</div>${effectMarkup(e)}${footer(last?'<button type="button" id="htNext">인터뷰 마치기</button>':'<button type="button" class="ht-ghost" id="htSkip">여기서 마치기</button><button type="button" id="htNext">다음 질문 →</button>')}`);
+  render(`${headMarkup(c,"interview")}<div class="ht-bubble press"><small>${esc(q.outlet)} 기자</small><p>${esc(q.text)}</p></div><div class="ht-bubble coach"><small>감독</small><p>${esc(a.text)}</p></div>${tagsMarkup(a)}${mediaMarkup(md)}${effectMarkup(e)}${footer(last?'<button type="button" id="htNext">인터뷰 마치기</button>':'<button type="button" class="ht-ghost" id="htSkip">여기서 마치기</button><button type="button" id="htNext">다음 질문 →</button>')}`);
   document.getElementById("htNext").onclick=()=>last?finish():showInterview(i+1);
   const sk=document.getElementById("htSkip");if(sk)sk.onclick=finish;bindFooter();
  });

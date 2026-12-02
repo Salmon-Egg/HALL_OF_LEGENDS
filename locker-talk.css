@@ -62,6 +62,23 @@ html body .ht-overlay .ht-chip span{font-size:12.5px;line-height:1.4;color:#2023
 .ht-auto{margin-right:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#737780;cursor:pointer;user-select:none}
 .ht-auto input{width:16px;height:16px;margin:0;accent-color:#20232A}
 
+/* 인터뷰 후 기사·커뮤니티 반응 */
+.ht-media{margin:4px 0 6px;animation:htUp .22s ease-out both}
+.ht-news{padding:11px 13px;border:1px solid #E0E2E6;border-radius:12px;background:#fff}
+.ht-news-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.ht-news-top b{font-size:11px;font-weight:800;color:#fff;background:#20232A;border-radius:4px;padding:2px 7px}
+.ht-news-top small{font-size:11px;color:#9A9EA7}
+html body .ht-overlay .ht-news h3{margin:0;font-size:15.5px;font-weight:800;line-height:1.4;color:#20232A;overflow-wrap:anywhere;word-break:keep-all}
+.ht-news p{margin:5px 0 0;font-size:12.5px;line-height:1.5;color:#737780}
+.ht-posts{list-style:none;margin:8px 0 0;padding:0;border:1px solid #E0E2E6;border-radius:12px;background:#F7F8FA;overflow:hidden}
+.ht-posts li{display:flex;align-items:flex-start;gap:8px;padding:9px 12px}
+.ht-posts li+li{border-top:1px solid #E8EAED}
+.ht-site{flex:none;font-size:10.5px;font-weight:800;color:#c30010;background:#FDEDEE;border-radius:4px;padding:2px 6px;margin-top:1px;white-space:nowrap}
+.ht-posts div{min-width:0}
+.ht-posts b{display:block;font-size:13.5px;font-weight:700;line-height:1.4;color:#20232A;overflow-wrap:anywhere;word-break:keep-all}
+.ht-posts b em{font-style:normal;color:#c30010;font-weight:800}
+.ht-posts small{display:block;margin-top:2px;font-size:11.5px;color:#737780;line-height:1.4}
+
 /* 홈: 팀 분위기 */
 html body #dashboard .ht-home{margin:8px 0 0;padding:9px 10px;border:1px solid #E0E2E6;border-radius:10px;background:#fff;color:#20232A}
 .ht-home-row{display:grid;grid-template-columns:auto auto minmax(40px,1fr);align-items:center;gap:8px}
