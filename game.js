@@ -4817,6 +4817,67 @@ function holNormalizeCareerLeague(){
  };
 })();
 
+/* V5.51: 우리 팀 픽 차례에 추천 픽 표시 — 자동 밴픽 AI(chooseDraftCandidate)와 같은 점수로 상위 3개.
+   무작위 요소를 끄고(Math.random=0) 1순위를 뽑은 뒤 잠시 제외하고 다시 뽑는 방식이라 AI 점수 로직이 바뀌어도 그대로 따라간다.
+   초상화에 흰색 라운드 테두리와 "추천 픽" 표시. "전체" 보기에선 목록 맨 앞으로. */
+(function(){
+ const MAX=3;
+ function why(d,c){
+  const roster=state.roster.map((p,i)=>({n:p.n,r:p.r||88})),own=d.picks[d.side]||[],enemy=d.picks[d.side==="blue"?"red":"blue"]||[];
+  let role=championRoleHints(c.id)[0]||"MID";
+  try{const plan=rolePlanForPartialPicks([...own,c],roster);role=plan.assign.find(x=>x&&x.champ.id===c.id)?.role||role}catch(e){}
+  const player=roster[POS.indexOf(role)]?.n||"",season=Number(state?.season)||2027;
+  let sig=null;try{sig=player&&fmSignatureInfo(player,c,role,season)}catch(e){}
+  const ctr=enemy.find(e=>counterPickScore(c,e,role)>0);
+  const parts=[role];
+  if(sig)parts.push(`${player} 대표픽`);
+  if(ctr)parts.push(`${ctr.name} 카운터`);
+  if(parts.length===1)parts.push("메타 강세");
+  return {role,why:parts.join(" · ")};
+ }
+ function compute(d){
+  const used=d.used,rnd=Math.random,out=[];
+  try{
+   Math.random=()=>0;d.used=used.slice();
+   for(let i=0;i<MAX;i++){const c=chooseDraftCandidate(d,d.side,"pick");if(!c||d.used.includes(c.id))break;out.push(c);d.used.push(c.id)}
+  }finally{Math.random=rnd;d.used=used}
+  return out.map(c=>({id:c.id,...why(d,c)}));
+ }
+ function recs(){
+  const d=activeDraft,act=d?.actions?.[d.index];
+  if(!d||!act||act.kind!=="pick"||act.side!==d.side)return null;
+  const key=d.index+"|"+d.used.join(",")+"|"+JSON.stringify(state?.draftNotes||"");
+  if(d.holPickRecKey!==key){d.holPickRecKey=key;try{d.holPickRec=compute(d)}catch(e){console.error("추천 픽 계산 오류",e);d.holPickRec=[]}}
+  return d.holPickRec;
+ }
+ window.holPickRecommendations=recs;
+ const baseRender0=renderDraft0;
+ renderDraft0=function(){
+  const out=baseRender0.apply(this,arguments),d=activeDraft,list=recs(),fb=$("draftFeedback");
+  if(list&&list.length&&fb){
+   const r=list.find(x=>x.id===d.pending);
+   if(r)fb.textContent+=` · 추천 픽: ${r.why}`;
+   else if(!d.pending)fb.textContent="흰색 테두리가 추천 픽입니다 · 우리 선수 숙련도·조합·상대 픽 기준";
+  }
+  return out;
+ };
+ const baseCard=draftCard;
+ draftCard=function(c,waiting){
+  const html=baseCard.apply(this,arguments),list=recs();
+  const r=list&&list.find(x=>x.id===c.id);if(!r)return html;
+  return html.replace('class="champ-card ','class="champ-card hol-rec-pick ').replace(/title="([^"]*)"/,`title="$1 · 추천 픽: ${fmSafeText(r.why)}"`).replace(/<\/button>$/,`<span class="hol-rec-pick-tag" aria-label="추천 픽">추천 픽</span></button>`);
+ };
+ const baseBind=bindDraftCards;
+ bindDraftCards=function(){
+  const d=activeDraft,grid=$("champGrid");
+  if(grid&&d&&(!d.role||d.role==="ALL")&&!(d.search||"").trim()){
+   const list=recs()||[];
+   for(let i=list.length-1;i>=0;i--){const el=grid.querySelector(`[data-champ="${CSS.escape(list[i].id)}"]`);if(el)grid.prepend(el)}
+  }
+  return baseBind.apply(this,arguments);
+ };
+})();
+
 /* ==== hol-v544-landing-continue ==== */
 /* 저장된 커리어가 있으면 '이어하기'를 타이틀 아래 첫 번째(주) 버튼으로, 새 구단 시작은 보조 버튼으로. */
 function holRefreshLandingContinue(){try{
