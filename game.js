@@ -2335,7 +2335,10 @@ function holSituationalRolePenalty(champ,role,enemyPicks){
 function rolePlanForPartialPicks(picks,roster){
  const roles=POS,used=new Set();let best={coverage:-1,score:-1e9,assign:[]};
  function walk(i,assign,score){
-  if(i>=picks.length){const coverage=assign.filter(Boolean).length;const total=score+coverage*28;
+  if(i>=picks.length){const coverage=assign.filter(Boolean).length;
+   // 원딜·서폿이 모두 정해진 계획이면 봇 듀오 궁합도 계획 점수에 넣는다(세라핀+바드처럼 서폿 둘을 뽑아 하나를 원딜로 돌리는 것 방지).
+   let duo=0;const adc=assign.find(x=>x&&x.role==="ADC");if(adc&&assign.some(x=>x&&x.role==="SUP")&&typeof holProDuoRealism==="function")duo=holProDuoRealism(adc.champ,"ADC",[],{assign:assign.filter(Boolean)});
+   const total=score+coverage*28+duo*1.5;
    if(coverage>best.coverage||(coverage===best.coverage&&total>best.score))best={coverage,score:total,assign:assign.slice()};return;}
   const champ=picks[i],hints=championRoleHints(champ.id);
   let assigned=false;
@@ -2432,7 +2435,7 @@ function chooseDraftCandidate(d,side,kind){
   const enemyTarget=enemyPicks.some(e=>counterPickScore(c,e,role)>0)?4:0;
   // Player-specific champion pool and opponent tendencies are meaningful, but not deterministic.
   // 라인 현실성(holProRoleRealism)은 plan.score에 이미 들어 있어 여기선 봇 듀오 궁합만 더한다.
-  const proReal=typeof holProDuoRealism==="function"?holProDuoRealism(c,role,ownPicks,plan,player)*1.6:0;
+  const proReal=typeof holProDuoRealism==="function"?holProDuoRealism(c,role,ownPicks,plan,player):0;
   const score=proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
   return {c,score,role};
  }).sort((a,b)=>b.score-a.score);
@@ -4533,7 +4536,7 @@ function holProRoleRealism(c,role,player){
  const card=player?(state?.roster?.find(p=>p.n===player)||null):null;
  const signature=player&&typeof fmSignatureInfo==="function"?fmSignatureInfo(player,c,role,card?.season||state?.season||2026):null;
  if(n===0)return signature?6:-60*w;
- if(n<10)return signature?9:-20*w;
+ if(n<10)return signature?9:-(role==="ADC"||role==="SUP"?32:20)*w;
  return Math.log1p(n)*4.2*w; // 10판≈10점, 100판≈19점, 390판≈25점
 }
 // 봇 듀오 궁합: 프로에서 자주 나온 조합은 가산, 안 나온 조합은 유형에 따라 감점(코그모+니코처럼 안 쓰는 조합은 크게).
@@ -4555,9 +4558,11 @@ function holProDuoRealism(c,role,ownPicks,plan,player){
  if(n)return Math.log1p(n)*4.5*w;
  const hyper=HOL_DUO_HYPER.includes(adc);
  // V5.49: 표에 없는 조합 감점을 조금 올림(아펠+레나타처럼 프로에서 거의 안 나오는 조합이 자주 나오던 문제).
- let pen=HOL_DUO_ENGAGE.includes(sup)?11:HOL_DUO_ENCHANT.includes(sup)?(hyper?10:14):(hyper?30:22);
+ // V5.49b: 표(2026 프로 상위 60개 조합, 전체 듀오의 75%)에 없는 조합은 확실히 감점. 원딜 자리 챔피언이 프로 원딜 40판 미만이면(세라핀·마법사 원딜) 더 크게.
+ let pen=HOL_DUO_ENGAGE.includes(sup)?18:HOL_DUO_ENCHANT.includes(sup)?(hyper?16:20):(hyper?34:28);
+ if((HOL_PRO_DRAFT_2026.role.ADC[adc]||0)<40)pen+=14;
  // 선수 대표픽이면 어색한 조합이라도 덜 깎는다.
- if(player&&(proChampionPreference(player,c,role)||0)>8)pen*=.5;
+ if(player&&(proChampionPreference(player,c,role)||0)>8)pen*=.8;
  return -pen*w;
 }
 function holProBanRealism(c){const n=HOL_PRO_DRAFT_2026.ban[holProKey(c.id)]||0;return Math.log1p(n)*2.6*holProMetaWeight()}
