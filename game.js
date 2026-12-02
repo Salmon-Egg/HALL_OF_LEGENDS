@@ -3270,7 +3270,7 @@ function popup(x){const i=state.summaries.indexOf(x),el=document.createElement("
  el.innerHTML=`<div class="box">${ch?trophyImgMarkup(x.ph,"winner-trophy"):'<div class="flag">🏁</div>'}<div class="eyebrow">${state.club} · ${x.name}</div><h2>${ch?x.name+" 우승!":x.name+" 종료"}</h2><p>${ch?"정상에 오른 것을 축하합니다!":"최종 "+x.place+"위로 대회를 마쳤습니다."}</p><button id="ppSum">요약 보기</button><button class="ghost" id="ppClose" style="margin-top:8px">닫기</button></div>`;
  document.body.appendChild(el);if(ch){launchConfetti();for(let k=0;k<46;k++){const c=document.createElement("i");c.className="fx";c.style.cssText=`left:${Math.random()*100}%;animation-delay:${Math.random()*2}s;background:${["#e3c47d","#83b0ff","#c30010","#66d5a5","#fff"][k%5]}`;el.appendChild(c)}}
  el.querySelector("#ppSum").onclick=()=>showSummary(i);el.querySelector("#ppClose").onclick=()=>el.remove()}
-const _mk=makeMatch;makeMatch=function(){const m=_mk();if(state.phase===1||state.phase===3){const I=ensureIntl(),nm=PHASES[state.phase].name,r=I.rec[state.club];if(I.opp){m.opponent=I.opp}m.bo=1;m.label=I.stage==="swiss"?`${nm} 스위스 ${I.sw+1}라운드 (${r.w}승 ${r.l}패)`:`${nm} ${holKoRoundName(I)} 단판`}return m};
+const _mk=makeMatch;makeMatch=function(){const m=_mk();if(state.phase===1||state.phase===3){const I=ensureIntl(),nm=PHASES[state.phase].name,r=I.rec[state.club];if(I.opp){m.opponent=I.opp}m.bo=I.stage==="swiss"?3:5;m.label=I.stage==="swiss"?`${nm} 스위스 ${I.sw+1}라운드 (${r.w}승 ${r.l}패)`:`${nm} ${holKoRoundName(I)}`}return m};
 const _apply=applyMatchResult;applyMatchResult=function(r){
  const ph=state.phase;
  if(ph===1||ph===3)advanceIntl(r.win);
@@ -3867,10 +3867,12 @@ makeMatch=function(){
  return __v69_makeMatch();
 };
 simulateMatch=function(m){
- if(m?.playoff){
+ // 국내 플레이오프(BO5)와 국제전 다전제(스위스 BO3·녹아웃 BO5) 모두 세트별 시뮬레이션.
+ if(m?.playoff||(m?.bo||1)>1){
+  const target=Math.floor((m.playoff?5:m.bo)/2)+1;
   // 세트마다 따로 시뮬레이션하고 결과 화면에 세트별 기록을 모두 남긴다. 밴픽이 있으면 세트마다 피어리스 자동 밴픽.
   const hadDraft=!!state.currentDraft,results=[],locked=[];let wins=0,losses=0;
-  while(wins<3&&losses<3){
+  while(wins<target&&losses<target){
    const prev=results.at(-1);
    if(prev&&hadDraft){try{state.currentDraft=holQuickAutoDraft(m,{locked,side:holSeriesNextSide(prev)})||state.currentDraft}catch(e){console.warn("피어리스 자동 밴픽 실패",e)}}
    const r=__v69_simulateMatch({...m,bo:1,playoff:false});r.draft=state.currentDraft||null;
