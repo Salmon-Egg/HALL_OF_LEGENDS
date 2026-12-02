@@ -175,7 +175,9 @@ class HolLiveWorld{
     if(!holRiftClear(u,enemy,this.rift)){holLiveMove(u,enemy,2.2);continue;}
     u.recall=0;const phase=INGAME_PHASES[Math.min(5,time<300?0:time<600?1:time<840?2:time<1200?3:time<1800?4:5)].key;
     const items=1+this.gold[u.side]/22000+Math.min(.3,Math.max(0,this.gold[u.side]-this.gold[u.side^1])/1000*.025);
-    const damage=(11+Math.random()*11)*u.strength*items*(u.stats[phase]||80)/85*(this.buffs[u.side]>time?1.18:1)*(HOL_ROLE_DAMAGE[u.pos]||1)*this.edgeFactor(u,enemy,time,style);
+    // 라인전(15분 전)엔 전력 차가 교전 피해에 덜 반영된다: 전력 차가 커도 15분에 5천 골드 이상 벌어지던 문제(실제 프로는 강팀도 15분 2~3천 안팎).
+    const early=time<900?.5:1,str=1+(u.strength-1)*early,stat=85+((u.stats[phase]||80)-85)*early;
+    const damage=(11+Math.random()*11)*str*items*stat/85*(this.buffs[u.side]>time?1.18:1)*(HOL_ROLE_DAMAGE[u.pos]||1)*this.edgeFactor(u,enemy,time,style);
     enemy.hits.set(u.side+":"+u.i,time);enemy.hp-=damage;u.damage+=damage;if(enemy.hp<=0)this.kill(enemy,u);
    }else{
     holLiveMove(u,this.target(u),2.2+(u.pos==="JUG"?.15:0));u.hp=Math.min(u.maxHp,u.hp+2);

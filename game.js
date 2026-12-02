@@ -2412,6 +2412,7 @@ function chooseDraftCandidate(d,side,kind){
   return shortlist[Math.floor(Math.random()*shortlist.length)]?.c||scored[0]?.c||pool[0];
  }
  holPlanEnemyPicks=enemyPicks;
+ const compBase=holDraftCompBase(ownPicks,enemyPicks);
  const currentPlan=rolePlanForPartialPicks(ownPicks,roster);
  const scored=pool.map(c=>{
   const hints=championRoleHints(c.id);if(!hints.length)return {c,score:-9999};
@@ -2439,7 +2440,8 @@ function chooseDraftCandidate(d,side,kind){
   // 라인 현실성(holProRoleRealism)은 plan.score에 이미 들어 있어 여기선 봇 듀오 궁합만 더한다.
   const proReal=typeof holProDuoRealism==="function"?holProDuoRealism(c,role,ownPicks,plan,player):0;
   const calib=holDraftCalib("role",role,c.id);
-  const score=calib+proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
+  const comp=holDraftCompFit(c,ownPicks,enemyPicks,compBase);
+  const score=comp+calib+proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
   return {c,score,role};
  }).sort((a,b)=>b.score-a.score);
  // Weighted choice among the strongest viable options produces varied, still coherent drafts.
@@ -2450,6 +2452,43 @@ function chooseDraftCandidate(d,side,kind){
  let roll=Math.random()*weights.reduce((a,b)=>a+b,0);
  for(let i=0;i<viable.length;i++){roll-=weights[i];if(roll<=0)return viable[i].c;}
  return viable[0].c;
+}
+/* V5.51 5인 조합 설계: 실제 프로 조합처럼 앞라인(탱커·브루저)·개시·AP/AD 균형을 맞추고 상대 조합에 대응한다.
+   compositionAnalysis(결과 화면 조합 점수와 같은 기준)의 점수 변화 + 피해 유형 균형 + 상대 탱커 수에 따른 탱커 상대용 딜러 가점. */
+const HOL_ANTI_TANK=new Set(["Vayne","KogMaw","Gwen","Fiora","Cassiopeia","Azir","Aphelios","Kalista","Varus","Jinx","Viktor","Zeri","KaiSa","Camille","Yunara","Ryze","Kayle","Twitch","Trundle","Vi","Olaf","Jax","Mel","Lillia","Brand","Aurora","Gragas"]);
+// 밴픽 정상성: 라인마다 오프롤 6, 그 라인 프로 기록 0판 4, 10판 미만 1.5점 감점 + 조합 점수 6 이하면 추가 감점.
+function holDraftSanity(picks){
+ const rows=[];let pen=0;
+ (picks||[]).forEach((c,i)=>{if(!c)return;const role=POS[i],n=HOL_PRO_DRAFT_2026.role[role]?.[holProKey(c.id)]||0,tier=holRoleTier(c.id,role);
+  if(tier===0){pen+=6;rows.push({role,champion:c.name,legal:false,kind:"오프롤"})}
+  else if(n===0){pen+=4;rows.push({role,champion:c.name,legal:true,kind:"비주류"})}
+  else if(n<10)pen+=1.5;});
+ const comp=compositionAnalysis(picks||[]);if(comp.display<=6)pen+=(7-comp.display)*1.5;
+ return {pen:Math.round(pen*10)/10,rows};
+}
+function holDraftCompBase(own,enemy){
+ const a=compositionAnalysis(own),e=enemy?.length?compositionAnalysis(enemy).traits:null;
+ return {raw:a.raw,t:a.traits,enemyFront:e?e.frontline:0,enemyEngage:e?e.engage:0,enemyDive:e?e.dive:0};
+}
+function holDraftCompFit(c,own,enemy,base){
+ if(!base)base=holDraftCompBase(own,enemy);
+ const n=own.length,next=compositionAnalysis([...own,c]),t=next.traits,b=base.t;
+ // 조합 점수 변화: 픽이 쌓일수록(조합 완성 단계) 더 크게 본다.
+ let v=(next.raw-base.raw)*(3+n*1.6);
+ // AP/AD: 딜러가 한쪽 유형만 있으면 다른 유형 딜러를 강하게 선호.
+ const addAp=t.apCount-b.apCount,addAd=t.adCount-b.adCount;
+ if(n>=2){
+  if(b.apCount===0&&addAp>0)v+=4+n*1.5; else if(b.adCount===0&&addAd>0)v+=4+n*1.5;
+  if(b.apCount===0&&addAd>0&&n>=3)v-=5+n*1.5; else if(b.adCount===0&&addAp>0&&n>=3)v-=5+n*1.5;
+ }
+ // 앞라인: 3픽 이후에도 탱커·브루저가 없으면 앞라인 챔피언 가점, 마지막 픽까지 없으면 감점.
+ const addFront=t.frontline-b.frontline;
+ if(b.frontline===0){if(n>=2&&addFront>0)v+=3+n*1.5; else if(n===4)v-=8;}
+ // 상대가 탱커·브루저를 2명 이상 들면 탱커 상대용 딜러(지속딜·고정 피해) 가점.
+ if(base.enemyFront>=2&&HOL_ANTI_TANK.has(holProKey(c.id)))v+=Math.min(6,(base.enemyFront-1)*3);
+ // 상대 다이브·개시가 많으면 역이니시·보호 수단 가점.
+ if(base.enemyEngage+base.enemyDive>=3&&(t.counter>b.counter||t.protect>b.protect))v+=3;
+ return v;
 }
 function counterPickScore(c,e,role){
  // 라인 상성 표(HOL_LANE_COUNTERS) 기준: c가 e를 카운터하면 +2.5, c가 e에게 카운터당하면 -2.5.
@@ -2690,7 +2729,9 @@ function finalizeDraft(d,ours,theirs){
  const tierPen=(c,i)=>{const t=typeof holRoleTier==="function"?holRoleTier(c.id,POS[i]):(championRoleHints(normalizeChampionId(c.id)).includes(POS[i])?2:0);return t===2?0:t===1?.15:1};
  const rolePenalty=Math.round(ours.reduce((v,c,i)=>v+tierPen(c,i),0)*100)/100;
  const enemyRolePenalty=Math.round(theirs.reduce((v,c,i)=>v+tierPen(c,i),0)*100)/100;
- const offRoleDetails=ours.map((c,i)=>({role:POS[i],champion:c.name,legal:championRoleHints(normalizeChampionId(c.id)).includes(POS[i])})).filter(x=>!x.legal);
+ // 라인 부적합(오프롤·프로에서 그 라인으로 안 쓰는 픽)은 밴픽 보정 상한과 별개로 경기력에서 직접 깎는다(서폿 5명 같은 밴픽으로도 이기던 문제).
+ const sanity=holDraftSanity(ours),enemySanity=holDraftSanity(theirs);
+ const offRoleDetails=sanity.rows;
  const metaFit=ours.reduce((a,c,i)=>a+championMetaScore(c,POS[i]),0)/5;
  const enemyMetaFit=theirs.reduce((a,c,i)=>a+championMetaScore(c,POS[i]),0)/5;
  const banScore=d.bans[d.side].length*.08;
@@ -2719,9 +2760,9 @@ function finalizeDraft(d,ours,theirs){
  ensureDraftNotes();
  const noteRows=ours.map((c,i)=>{const hit=!!c&&(state.draftNotes[POS[i]]||[]).includes(c.id);return hit?{role:POS[i],champion:c.name,mastery:masteryRows[i].score}:null}).filter(Boolean);
  const noteEdge=Math.round(noteRows.reduce((v,x)=>v+Math.max(.3,Math.min(1.5,.8+(x.mastery-82)*.05)),0)*100)/100;
- d.result={ours,theirs,bans:d.bans,side:d.side,bonus,noteEdge,noteRows,draftEdge,proDataEdge,proDataSource:PRO_DRAFT_DATA.source,proDataSnapshot:PRO_DRAFT_DATA.snapshot,paceProfile,enemyPaceProfile,rolePenalty,enemyRolePenalty,offRoleDetails,avgMastery,avgEnemyMastery,metaFit,enemyMetaFit,compScore,enemyScore,compReasons:comp.reasons,enemyCompReasons:enemyComp.reasons,matchupEdge:matchup.edge,matchupReasons:matchup.reasons,metaVersion:state.league==="LPL"?COMPETITIVE_DB.lpl.updated:COMPETITIVE_DB.updated,metaSource:COMPETITIVE_DB.source,masteryRows,playerStats:state.roster.map(p=>({name:p.n,stats:getPlayerCompetitiveStats(p.n)}))};
+ d.result={ours,theirs,bans:d.bans,side:d.side,bonus,sanity:sanity.pen,enemySanity:enemySanity.pen,noteEdge,noteRows,draftEdge,proDataEdge,proDataSource:PRO_DRAFT_DATA.source,proDataSnapshot:PRO_DRAFT_DATA.snapshot,paceProfile,enemyPaceProfile,rolePenalty,enemyRolePenalty,offRoleDetails,avgMastery,avgEnemyMastery,metaFit,enemyMetaFit,compScore,enemyScore,compReasons:comp.reasons,enemyCompReasons:enemyComp.reasons,matchupEdge:matchup.edge,matchupReasons:matchup.reasons,metaVersion:state.league==="LPL"?COMPETITIVE_DB.lpl.updated:COMPETITIVE_DB.updated,metaSource:COMPETITIVE_DB.source,masteryRows,playerStats:state.roster.map(p=>({name:p.n,stats:getPlayerCompetitiveStats(p.n)}))};
  const sign=v=>(v>=0?"+":"")+v.toFixed(1),oppNames=opponentRosterForDraft(d);
- $("draftMain").innerHTML=`<section class="hol-pc is-final"><header class="hol-pc-head"><span>밴픽 완료</span><strong>밴픽 및 라인업 확정</strong><dl class="hol-pc-stats"><div><dt>밴픽 전력 보정</dt><dd class="${bonus>=0?"up":"down"}">${sign(bonus)}</dd></div><div><dt>조합 점수</dt><dd>${compScore}<small> / 10 · 상대 ${enemyScore}</small></dd></div><div><dt>평균 숙련도</dt><dd>${avgMastery.toFixed(0)}</dd></div><div><dt>오프롤</dt><dd class="${offRoleDetails.length?"down":""}">${offRoleDetails.length}명</dd></div></dl></header>${holPickStage(d,ours.map((c,i)=>holPickCard(c,POS[i],roster[i].n,`<em title="${PLAYER_CHAMPION_MASTERY[roster[i].n]?.[c.id]?"선수별 표본 확인":"프로 선수 기본 숙련도 추정"}">숙련 ${masteryRows[i].score}</em>`)).join(""),theirs.map((c,i)=>holPickCard(c,POS[i],oppNames[i])).join(""))}<details class="hol-pc-notes"><summary>조합 분석</summary><p><b>우리 조합</b>${comp.reasons.join(" · ")}</p><p><b>상대 조합</b>${enemyComp.reasons.join(" · ")}</p>${offRoleDetails.length?`<p><b>오프롤</b>${offRoleDetails.map(x=>`${x.role} ${x.champion}`).join(", ")} 부적합</p>`:""}</details><button type="button" id="draftStartMatch" class="hol-pc-go">이 밴픽으로 경기 시작 →</button></section>`;
+ $("draftMain").innerHTML=`<section class="hol-pc is-final"><header class="hol-pc-head"><span>밴픽 완료</span><strong>밴픽 및 라인업 확정</strong><dl class="hol-pc-stats"><div><dt>밴픽 전력 보정</dt><dd class="${bonus>=0?"up":"down"}">${sign(bonus)}</dd></div><div><dt>조합 점수</dt><dd>${compScore}<small> / 10 · 상대 ${enemyScore}</small></dd></div><div><dt>평균 숙련도</dt><dd>${avgMastery.toFixed(0)}</dd></div><div><dt>라인 부적합</dt><dd class="${offRoleDetails.length?"down":""}">${offRoleDetails.length}명${sanity.pen>0?`<small> · 전력 -${sanity.pen.toFixed(0)}</small>`:""}</dd></div></dl></header>${holPickStage(d,ours.map((c,i)=>holPickCard(c,POS[i],roster[i].n,`<em title="${PLAYER_CHAMPION_MASTERY[roster[i].n]?.[c.id]?"선수별 표본 확인":"프로 선수 기본 숙련도 추정"}">숙련 ${masteryRows[i].score}</em>`)).join(""),theirs.map((c,i)=>holPickCard(c,POS[i],oppNames[i])).join(""))}<details class="hol-pc-notes"><summary>조합 분석</summary><p><b>우리 조합</b>${comp.reasons.join(" · ")}</p><p><b>상대 조합</b>${enemyComp.reasons.join(" · ")}</p>${offRoleDetails.length?`<p><b>오프롤</b>${offRoleDetails.map(x=>`${x.role} ${x.champion}`).join(", ")} 부적합</p>`:""}</details><button type="button" id="draftStartMatch" class="hol-pc-go">이 밴픽으로 경기 시작 →</button></section>`;
  $("draftStartMatch").onclick=()=>{state.currentDraft=d.result;showMatchLoading()};
 }
 function compositionAnalysis(picks){
@@ -2748,14 +2789,15 @@ function compositionAnalysis(picks){
   global:["TwistedFate","Shen","Galio","Pantheon","Nocturne","Taliyah","Ryze","Ashe","Bard","Ezreal"],
   macro:["TwistedFate","Shen","Galio","Pantheon","Ryze","Sivir","Caitlyn","Trundle","Fiora","Camille","Jax","Gnar","KSante","Renekton","Jayce","Bard","Rumble","Taliyah"]
  };
- const sets=Object.fromEntries(Object.entries(groups).map(([g,list])=>[g,new Set(list.map(key))]));
+ // 자동 밴픽이 후보마다 부르므로 그룹 집합은 한 번만 만든다.
+ const sets=compositionAnalysis.sets||(compositionAnalysis.sets=Object.fromEntries(Object.entries(groups).map(([g,list])=>[g,new Set(list.map(key))])));
  const count=g=>ids.filter(id=>sets[g]?.has(id)).length;
  const frontline=count("frontline"),engage=count("engage"),dive=count("dive"),follow=count("follow"),cc=count("hardCC");
  const poke=count("poke"),siege=count("siege"),protect=count("protect"),scaling=count("scaling"),carry=count("carry");
  const pick=count("pick"),split=count("split"),wave=count("waveclear"),teamfight=count("teamfight"),objective=count("objective"),counter=count("counter"),global=count("global"),macro=count("macro");
  // 피해 유형: 탱커·유틸 서포터는 중립으로 빼고, 실제 딜러끼리만 AP/AD 균형을 본다.
- const apIds=new Set(["Ahri","Akali","Anivia","AurelionSol","Annie","Azir","Cassiopeia","Diana","Ekko","Evelynn","Fiddlesticks","Fizz","Gwen","Heimerdinger","Hwei","Karthus","Kassadin","Katarina","Kennen","LeBlanc","Lillia","Lissandra","Malzahar","Mordekaiser","Neeko","Nidalee","Orianna","Rumble","Ryze","Seraphine","Swain","Sylas","Syndra","Taliyah","TwistedFate","Veigar","Velkoz","Vex","Viktor","Vladimir","Zoe","Zyra","Aurora","Mel","Lux","Karma","Xerath","Ziggs","Brand","Elise","Sona","Morgana","Gragas","Galio","Amumu","Zac","Maokai","Sejuani","Kayle","Teemo","Singed","Corki","Nunuwillump","Shyvana","Ksante"].map(key));
- const neutralIds=new Set(["Ornn","Rell","Alistar","Nautilus","Braum","Leona","Poppy","TahmKench","Thresh","Rakan","Lulu","Milio","Janna","Yuumi","Soraka","RenataGlasc","Bard","Nami","Taric","Blitzcrank","Ivern","Shen","Sion","Malphite","ChoGath","DrMundo","Skarner","Sejuani","Maokai","Zac","Amumu","Gragas","Galio","Poppy","KSante","Braum"].map(key));
+ const apIds=compositionAnalysis.ap||(compositionAnalysis.ap=new Set(["Ahri","Akali","Anivia","AurelionSol","Annie","Azir","Cassiopeia","Diana","Ekko","Evelynn","Fiddlesticks","Fizz","Gwen","Heimerdinger","Hwei","Karthus","Kassadin","Katarina","Kennen","LeBlanc","Lillia","Lissandra","Malzahar","Mordekaiser","Neeko","Nidalee","Orianna","Rumble","Ryze","Seraphine","Swain","Sylas","Syndra","Taliyah","TwistedFate","Veigar","Velkoz","Vex","Viktor","Vladimir","Zoe","Zyra","Aurora","Mel","Lux","Karma","Xerath","Ziggs","Brand","Elise","Sona","Morgana","Gragas","Galio","Amumu","Zac","Maokai","Sejuani","Kayle","Teemo","Singed","Corki","Nunuwillump","Shyvana","Ksante"].map(key)));
+ const neutralIds=compositionAnalysis.neutral||(compositionAnalysis.neutral=new Set(["Ornn","Rell","Alistar","Nautilus","Braum","Leona","Poppy","TahmKench","Thresh","Rakan","Lulu","Milio","Janna","Yuumi","Soraka","RenataGlasc","Bard","Nami","Taric","Blitzcrank","Ivern","Shen","Sion","Malphite","ChoGath","DrMundo","Skarner","Sejuani","Maokai","Zac","Amumu","Gragas","Galio","Poppy","KSante","Braum"].map(key)));
  const dealers=ids.filter(id=>!neutralIds.has(id));
  const apCount=dealers.filter(x=>apIds.has(x)).length,adCount=dealers.length-apCount;
  // 승리 조건: 프로 조합은 한 가지 이상 확실한 플랜이 있다.
@@ -2798,7 +2840,7 @@ function compositionAnalysis(picks){
  else if(apCount>=1&&adCount>=1){score+=.35;reasons.push("AP·AD 피해 균형")}
  if(split>=2&&engage===0&&pick===0){score-=.25;reasons.push("사이드 외 한타 개시 제한")}
  const display=Math.max(1,Math.min(10,Math.round(score)));
- return {score:display,display,reasons,traits:{frontline,engage,dive,follow,cc,poke,siege,protect,scaling,carry,pick,split,wave,teamfight,objective,counter,global,macro,apCount,adCount,coherent,winConditions:{diveSynergy,frontToBack,pokeSiege,pickComp,teamfightComp,splitComp}}};
+ return {score:display,display,raw:score,reasons,traits:{frontline,engage,dive,follow,cc,poke,siege,protect,scaling,carry,pick,split,wave,teamfight,objective,counter,global,macro,apCount,adCount,coherent,winConditions:{diveSynergy,frontToBack,pokeSiege,pickComp,teamfightComp,splitComp}}};
 }
 
 function compositionMatchup(ours,theirs){
@@ -3035,7 +3077,9 @@ function* simulateMatchSteps(m,live=null){
  // 경기별 컨디션 변수: 전력 차가 몇 점만 나도 승률이 100%에 가까워지던 문제를 막는다.
  // 표준편차 HOL_MATCH_FORM_SD 점의 정규분포. 전력 차 4점이면 약 70%, 8점이면 약 85%, 15점이면 약 97%.
  const form=(()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)*(typeof HOL_MATCH_FORM_SD==="number"?HOL_MATCH_FORM_SD:7)})();
- let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge)*.4;
+ // 라인 부적합·조합 붕괴 페널티: 양 팀 같은 기준, 전력 점수에 직접 반영(밴픽 보정 상한 ±10과 별개).
+ const sanityEdge=(Number(draft.enemySanity)||0)-(Number(draft.sanity)||0);
+ let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge+sanityEdge)*.4;
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
  // 조합 속도(초반·오브젝트·후반) 차이의 영향. 1.0이면 최상 드래프트가 같은 전력 상대로 80%를 넘겨 0.6으로 낮췄다.
  for(const key in mod)mod[key]*=.6;
@@ -3082,7 +3126,8 @@ function* simulateMatchSteps(m,live=null){
   }
   const key=keyAt(t),snow=Math.max(-4,Math.min(4,G/1500));
   const a=base+((mine[key]||80)-(theirs[key]||80))*.22+(mod[key]||0)+laneEdge*.6*(t<6?1:t<15?.6:t<21?.3:0)+snow*(t<20?.3:.15),pw=sg(a/6);
-  G+=a*30+(R()-.5)*260;gh.push(Math.round(G));
+  // 15분 전 골드 격차는 전력 차를 덜 반영(실제 프로는 강팀도 15분 2~3천 안팎).
+  G+=a*30*(t<15?.55:1)+(R()-.5)*260;gh.push(Math.round(G));
   let fought=-1;
   if(R()<Math.min(.85,(t<4?.12:t<12?.4:.55)*ctx.fightRate)){const w=R()<pw?0:1,big=t>=14&&R()<ctx.bigFight,n=big?2+Math.floor(R()*4):1+(R()<.3?1:0);fight(w,n);G+=(w?-1:1)*n*320;fought=w;
    if(!fb){fb=1;add(t,`${nm(w)}이(가) 퍼스트 블러드를 기록했습니다.`)}else if(big)add(t,`${nm(w)}이(가) 한타에서 ${n}킬을 올리며 승리했습니다.`)}
@@ -4523,7 +4568,7 @@ for(const [pos,name,team,year,r,ach] of [
    라인별로 실제 대회에서 거의 안 나오는 픽(애니·갈리오 서폿 등)은 선수 대표픽이 아니면 크게 감점,
    자주 나오는 픽·밴과 실제 바텀 듀오는 가점. 양쪽 자동밴픽에 똑같이 적용되므로 동전력 승률에는 영향 없음. */
 // 자동 밴픽 프로 분포 보정표(V5.50): 자동 밴픽을 반복 실행해 2026 프로 라인별 픽·밴·봇듀 비율에 맞춘 챔피언별 가감점.
-var HOL_DRAFT_CALIB={"role":{"TOP":{"Aatrox":30,"Ambessa":-15.3,"Anivia":18.4,"Aurora":30,"Camille":30,"DrMundo":30,"Fiora":30,"Galio":30,"Gnar":-18.3,"Gragas":27.4,"Gwen":25.5,"Jax":29.8,"Jayce":1.7,"KSante":-6.4,"Kennen":30,"Kled":28.5,"Malphite":28.8,"Olaf":14.9,"Ornn":-2.8,"Renekton":-6.1,"Rumble":-30,"Shen":30,"Sion":6.4,"Trundle":30,"TwistedFate":30,"Varus":30,"Vayne":30,"Volibear":30,"Yorick":24.8,"Zaahen":18.6},"JUG":{"Aatrox":17.9,"Ambessa":-1.6,"ChoGath":30,"DrMundo":-5,"Hecarim":30,"JarvanIV":-30,"Jayce":24.4,"LeeSin":-5.1,"Maokai":20.1,"MonkeyKing":4.5,"Naafiri":9.7,"Nidalee":23.8,"Nocturne":-6.9,"Olaf":18.4,"Poppy":13.1,"Qiyana":30,"Sejuani":10.3,"Shyvana":25.2,"Skarner":30,"Sylas":-0.9,"Trundle":27.1,"Vi":-17.6,"XinZhao":-14.6,"Zaahen":-0.5},"MID":{"Ahri":-3.7,"Akali":-1.2,"Anivia":17.8,"Annie":26.8,"Aurora":14.6,"Azir":-6.8,"Cassiopeia":1.2,"Galio":13.7,"Hwei":30,"Jayce":25.1,"KSante":-2.6,"LeBlanc":17.2,"Lissandra":30,"Locke":29.9,"Mel":30,"Orianna":-21.2,"Ryze":-30,"Sylas":25.1,"Syndra":4.3,"Taliyah":7.3,"Tristana":30,"TwistedFate":30,"Viktor":6.8,"Yone":7.6,"Zoe":-0.7},"ADC":{"Aphelios":16.4,"Ashe":-12.9,"Caitlyn":12.6,"Cassiopeia":30,"Corki":5.5,"Draven":30,"Ezreal":-27.4,"Jhin":-3.5,"Jinx":30,"KaiSa":10.6,"Kalista":20.1,"KogMaw":-1.1,"Lucian":0.6,"Mel":30,"MissFortune":4.7,"Senna":12.7,"Sivir":17.9,"Syndra":30,"Taliyah":13.9,"Tristana":30,"Varus":-11.1,"Viktor":30,"Xayah":1.1,"Xerath":30,"Yunara":-24.9,"Zeri":30,"Ziggs":21.8},"SUP":{"Alistar":-16.3,"Bard":-14.8,"Blitzcrank":30,"Braum":30,"Camille":30,"Elise":30,"Karma":1,"Leona":9,"Lulu":-18.1,"Lux":17.8,"Milio":0.8,"Nami":9.2,"Nautilus":-9.2,"Neeko":-8.2,"Poppy":30,"Pyke":30,"Rakan":-5.1,"Rell":13.9,"RenataGlasc":17.1,"Seraphine":-10.3,"Shen":29.4,"Thresh":22.7,"Yuumi":30}},"ban":{"Ahri":-12.6,"Akali":4.4,"Alistar":-16.1,"Ambessa":-16.3,"Anivia":3,"Annie":4.5,"Ashe":-19.8,"Azir":-10,"Bard":-14.4,"Caitlyn":3.2,"Camille":10.1,"Cassiopeia":5.9,"Corki":-2.8,"Ezreal":-24.3,"Galio":-0.8,"Gnar":-16.9,"JarvanIV":-30,"Jayce":-3.5,"Jhin":-10.8,"KSante":-12.2,"KaiSa":5.4,"LeeSin":-5.5,"Locke":18,"Lucian":-4.1,"Lulu":-15.9,"Milio":-7.8,"MonkeyKing":-3.4,"Naafiri":-3.1,"Nautilus":-9.5,"Neeko":-13.5,"Nocturne":11.5,"Olaf":6.8,"Orianna":-9.9,"Pantheon":-7.6,"Poppy":14.3,"Qiyana":7.9,"Rakan":-4.2,"RenataGlasc":0.6,"Renekton":-8.8,"Rumble":-23.7,"Ryze":-28.9,"Seraphine":-13,"Shen":8.9,"Sion":-5.3,"Sivir":5.3,"Skarner":6.8,"Sylas":5.3,"Syndra":-2.9,"Taliyah":-3.7,"Trundle":6.2,"TwistedFate":9,"Varus":-8.4,"Vayne":14.4,"Vi":9.8,"Viktor":-5.3,"XinZhao":-16.8,"Yunara":-25.6,"Ziggs":8.4},"duo":{"Aphelios+Thresh":16.1,"Ashe+Seraphine":3.6,"Caitlyn+Bard":-4.5,"Caitlyn+Karma":20,"Caitlyn+Lux":17.8,"Caitlyn+Neeko":2.7,"Corki+Alistar":-8.5,"Corki+Nami":9.8,"Corki+Nautilus":-16.1,"Corki+Rell":6.1,"Corki+Shen":3.6,"Ezreal+Alistar":-20,"Ezreal+Bard":-20,"Ezreal+Camille":-12.1,"Ezreal+Karma":-8,"Ezreal+Leona":-17.2,"Ezreal+Nautilus":-20,"Ezreal+Neeko":-20,"Ezreal+Rell":-12.9,"Ezreal+Seraphine":-19.6,"Ezreal+Shen":-10.7,"Jhin+Alistar":-14.5,"Jhin+Bard":-11.5,"Jhin+Camille":5.3,"Jhin+Karma":11.2,"Jhin+Leona":-8.8,"Jhin+Nautilus":-6.8,"Jhin+Rell":3.8,"Jhin+Shen":3.9,"KaiSa+Alistar":-4.4,"KaiSa+Leona":-2.9,"KaiSa+Nautilus":-0.6,"KaiSa+Neeko":2.7,"KaiSa+Rell":11.1,"KaiSa+Shen":20,"Kalista+RenataGlasc":20,"KogMaw+Lulu":-3.3,"Lucian+Milio":11.4,"Lucian+Nami":6.8,"MissFortune+Nautilus":-6.2,"MissFortune+Neeko":0.5,"MissFortune+Rell":-3.5,"Senna+Nautilus":-2,"Sivir+Alistar":-9,"Sivir+Bard":-6.3,"Sivir+Karma":12,"Sivir+Shen":4.2,"Varus+Alistar":-17,"Varus+Bard":-17.3,"Varus+Nautilus":-16.4,"Varus+Neeko":-15.1,"Varus+Rell":-12.9,"Xayah+Rakan":-8.7,"Yunara+Lulu":-14.7,"Zeri+Yuumi":20,"Ziggs+Alistar":-9.5,"Ziggs+Camille":20,"Ziggs+Nautilus":-3.9,"Ziggs+Rell":6.7,"Ziggs+Shen":17.7}};
+var HOL_DRAFT_CALIB={"role":{"TOP":{"Aatrox":34.7,"Ambessa":-17.4,"Anivia":32.7,"Aurora":35.4,"Camille":40,"DrMundo":40,"Fiora":35.5,"Galio":37.7,"Gnar":-21.2,"Gragas":28.4,"Gwen":29.3,"Jax":30,"Jayce":8.7,"KSante":-6.5,"Kennen":34.3,"Kled":27,"Malphite":30.1,"Olaf":17.7,"Renekton":-7.1,"Rumble":-39.5,"Shen":35.6,"Sion":3.7,"Trundle":32.7,"TwistedFate":37.5,"Varus":40,"Vayne":40,"Volibear":37.9,"Yorick":27.4,"Zaahen":19.7},"JUG":{"Aatrox":21.4,"Ambessa":-1.6,"ChoGath":38.9,"DrMundo":-5,"Hecarim":34.8,"JarvanIV":-36.6,"Jayce":37.2,"LeeSin":-4.1,"Maokai":19,"MonkeyKing":3.9,"Naafiri":11.2,"Nidalee":29.1,"Nocturne":-7.4,"Olaf":24.2,"Pantheon":-1.2,"Poppy":14.5,"Qiyana":36.1,"Sejuani":7.9,"Shyvana":27.4,"Skarner":32.8,"Sylas":-0.9,"Trundle":24.5,"Vi":-20.5,"XinZhao":-14.9,"Zaahen":-0.5},"MID":{"Ahri":-5.2,"Akali":3,"Anivia":18.5,"Annie":23.2,"Aurora":11.7,"Azir":-2.9,"Cassiopeia":3.8,"Galio":11.7,"Hwei":36.5,"Jayce":32.5,"KSante":-2.6,"LeBlanc":14.1,"Lissandra":35.7,"Locke":35.8,"Mel":33.9,"Orianna":-24.5,"Ryze":-34,"Sylas":22.6,"Syndra":3.4,"Taliyah":4.7,"Tristana":36.1,"TwistedFate":31.1,"Viktor":5.8,"Yone":12.4,"Zoe":-0.7},"ADC":{"Aphelios":16.7,"Ashe":-18.3,"Caitlyn":11.2,"Cassiopeia":36.2,"Corki":4.3,"Draven":36.1,"Ezreal":-33.7,"Jhin":-7.8,"Jinx":39.4,"KaiSa":8.7,"Kalista":21,"Mel":40,"MissFortune":5.7,"Senna":17.8,"Sivir":20.9,"Syndra":34.7,"Taliyah":14.8,"Tristana":40,"Varus":-11.8,"Viktor":33.1,"Xayah":0.8,"Xerath":37.2,"Yunara":-26.1,"Zeri":40,"Ziggs":19.1},"SUP":{"Alistar":-22,"Bard":-16.5,"Blitzcrank":38.2,"Braum":34.4,"Camille":34.9,"Elise":38,"Leona":10.1,"Lulu":-19.8,"Lux":17.8,"Nami":12.7,"Nautilus":-12.5,"Neeko":-7.7,"Poppy":35,"Pyke":37.2,"Rakan":-7.3,"Rell":11.9,"RenataGlasc":19.2,"Seraphine":-13.2,"Shen":30.2,"Thresh":18.3,"Yuumi":40}},"ban":{"Ahri":-14.4,"Akali":3,"Alistar":-21.9,"Ambessa":-15.9,"Anivia":1.8,"Annie":2,"Ashe":-27.1,"Azir":-10,"Bard":-15.9,"Camille":9.8,"Cassiopeia":4.4,"Corki":-12.2,"Ezreal":-30.4,"Galio":-2.3,"Gnar":-16.6,"JarvanIV":-33.5,"Jayce":-4.6,"Jhin":-15.8,"KSante":-11.3,"KaiSa":1.5,"Kalista":-3.9,"Karma":-2.1,"LeeSin":-7.2,"Locke":13.5,"Lucian":-7.7,"Lulu":-20.1,"Milio":-11.6,"MonkeyKing":-5.5,"Naafiri":-5,"Nautilus":-11.9,"Neeko":-18.9,"Nocturne":11.9,"Olaf":12.2,"Orianna":-14,"Pantheon":-8.3,"Poppy":16.7,"Qiyana":7.2,"Rakan":-4.2,"RenataGlasc":-2,"Renekton":-7.9,"Rumble":-23.9,"Ryze":-29.2,"Seraphine":-14,"Shen":6.9,"Sion":-5.3,"Sivir":0.9,"Skarner":5.1,"Sylas":4.2,"Syndra":-5.4,"Taliyah":-3.7,"Trundle":5.6,"TwistedFate":8.5,"Varus":-12.4,"Vayne":14.3,"Vi":8.2,"Viktor":-7.4,"XinZhao":-18.1,"Yunara":-33.6,"Ziggs":3.6},"duo":{"Aphelios+Thresh":9.7,"Ashe+Seraphine":-1.5,"Caitlyn+Bard":-6.6,"Caitlyn+Karma":17,"Caitlyn+Lux":17.2,"Corki+Alistar":-12.7,"Corki+Nami":6.7,"Corki+Nautilus":-19.2,"Corki+Rell":-0.6,"Corki+Shen":-1.7,"Ezreal+Alistar":-20,"Ezreal+Bard":-20,"Ezreal+Camille":-10.7,"Ezreal+Karma":-7.8,"Ezreal+Leona":-20,"Ezreal+Nautilus":-20,"Ezreal+Neeko":-20,"Ezreal+Rell":-12.7,"Ezreal+Seraphine":-18.5,"Ezreal+Shen":-13.7,"Jhin+Alistar":-18.9,"Jhin+Bard":-13.1,"Jhin+Camille":1.8,"Jhin+Karma":9.6,"Jhin+Leona":-19.1,"Jhin+Nautilus":-11.1,"Jhin+Rell":-4.3,"Jhin+Shen":-0.7,"KaiSa+Alistar":-6.7,"KaiSa+Leona":-11.5,"KaiSa+Nautilus":-1.4,"KaiSa+Neeko":7.2,"KaiSa+Rell":3.3,"KaiSa+Shen":17.4,"Kalista+RenataGlasc":20,"KogMaw+Lulu":-3.2,"Lucian+Milio":11,"Lucian+Nami":9.8,"MissFortune+Nautilus":-9.6,"MissFortune+Neeko":-2.5,"MissFortune+Rell":-7.7,"Senna+Nautilus":-4.2,"Sivir+Alistar":-13.2,"Sivir+Bard":-11.2,"Sivir+Karma":9.3,"Sivir+Shen":-0.6,"Varus+Alistar":-20,"Varus+Bard":-20,"Varus+Nautilus":-20,"Varus+Neeko":-19.6,"Varus+Rell":-19,"Xayah+Rakan":-14.8,"Yunara+Lulu":-17.2,"Zeri+Yuumi":20,"Ziggs+Alistar":-11.3,"Ziggs+Camille":18.4,"Ziggs+Nautilus":-7.5,"Ziggs+Rell":-1.4,"Ziggs+Shen":14.9}};
 const HOL_PRO_DRAFT_2026={
  role:{
   TOP:{Rumble:392,Ambessa:307,KSante:293,Olaf:250,Gnar:247,Jayce:244,Renekton:151,Jax:92,Yorick:92,Camille:86,Sion:85,Ornn:64,Zaahen:62,Gwen:50,Galio:50,Vayne:46,Aatrox:46,DrMundo:39,Kled:38,Varus:37,Shen:35,Gragas:24,TwistedFate:21,Kennen:19,Malphite:19,Aurora:18,Trundle:18,Anivia:17,Volibear:14,Fiora:13,Irelia:11,Tristana:11,Yasuo:9,ChoGath:9,Yone:8,Poppy:8,Mordekaiser:8,Akali:7,Nasus:7,Gangplank:5},
