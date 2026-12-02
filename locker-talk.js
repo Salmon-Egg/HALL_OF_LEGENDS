@@ -304,7 +304,16 @@ function chooseQuestions(c,n=2){
   chosen.push(q);usedCat.add(q[1]);recent.push(q[0]);
  }
  while(recent.length>45)recent.shift();
- return chosen.map(q=>({id:q[0],text:josa(fill(q[3](c),c)),outlet:pick(D.NEWS_OUTLETS||D.OUTLETS)}));
+ return chosen.map(q=>({id:q[0],cat:q[1],qp:questionPlayer(q[0],c),text:josa(fill(q[3](c),c)),outlet:pick(D.NEWS_OUTLETS||D.OUTLETS)}));
+}
+// 질문이 다룬 선수(추천 답변에 넣음)
+function questionPlayer(id,c){
+ const byLane=label=>{const pos=Object.keys(POSK).find(k=>POSK[k]===label);return c.roster.find(p=>p.pos===pos)?.n||""};
+ if(/^mv/.test(id))return c.mvp||"";
+ if(/^wo/.test(id))return c.worst||"";
+ if(id==="pl1")return byLane(c.laneWin);
+ if(id==="pl2")return byLane(c.laneLose);
+ return "";
 }
 
 /* ---------- 화면 ---------- */
@@ -327,10 +336,22 @@ function effectMarkup(e){
  if(e.opp)out.push(`<span class="down">${esc(e.opp.team)} 동기부여 ↑ (다음 맞대결 상대 강화)</span>`);
  return `<div class="ht-effects">${out.length?out.join(""):'<span class="flat">특별한 변화 없음</span>'}</div>`;
 }
-function quickMarkup(bank,c){
+// 추천 답변: 질문 분류·톤·승패에 맞는 문장 중 무작위. 자리표시자가 비면 그 문장은 건너뛴다.
+function quickMarkup(kind,c,q){
  const kw=c.win?(c.laneLose?"라인전":c.killDiff<0?"교전":"운영"):(c.killDiff<-8?"한타":c.avgDur>=37?"후반 운영":"초반");
  c.kwHint=kw;
- return `<div class="ht-quick" role="group" aria-label="빠른 선택">${Object.keys(bank).map(t=>{const txt=josa(fill(bank[t][0](c),c));return `<button type="button" class="ht-chip" data-fill="${esc(txt)}"><b>${D.TONES[t].icon} ${D.TONES[t].label}</b><span>${esc(txt)}</span></button>`}).join("")}</div>`;
+ const extra={qp:q?.qp||""},res=c.win?"w":"l";
+ const usable=t=>!/\{(\w+)\}/.test(t.replace(/\{(\w+)\}/g,(m,k)=>{const v=k in extra?extra[k]:fill(m,c);return v&&v!=="undefined"&&v!=="null"?"":m}));
+ const tones=kind==="locker"?["praise","encourage","criticize","provoke","humble","calm"]:["praise","humble","calm","encourage","provoke","criticize"];
+ const choose=t=>{
+  let pool=[];
+  if(kind==="locker")pool=D.QL?.[t]?.[res]||[];
+  else{const b=D.QQ?.[q?.cat]?.[t];pool=b?[...b[res],...b.a]:[];if(!pool.filter(usable).length){const r=D.QQ?.result?.[t];pool=r?[...r[res],...r.a]:[]}}
+  pool=pool.filter(usable);
+  if(!pool.length){const old=(kind==="locker"?D.QUICK_LOCKER:D.QUICK_INTERVIEW)[t];return old?fill(old[0](c),c):""}
+  return fill(pick(pool),c,extra);
+ };
+ return `<div class="ht-quick" role="group" aria-label="추천 답변">${tones.map(t=>{const txt=choose(t);if(!txt)return "";return `<button type="button" class="ht-chip" data-fill="${esc(txt)}"><b>${D.TONES[t].icon} ${D.TONES[t].label}</b><span>${esc(txt)}</span></button>`}).join("")}</div>`;
 }
 function playerChips(c){
  return `<div class="ht-players" aria-label="선수 이름 넣기">${c.roster.map(p=>`<button type="button" class="ht-pchip" data-name="${esc(p.n)}"><small>${POSK[p.pos]||""}</small>${esc(p.n)}</button>`).join("")}<button type="button" class="ht-pchip" data-name="다들"><small>팀</small>다들</button></div>`;
@@ -366,7 +387,7 @@ function bindFooter(){const a=document.getElementById("htAuto");if(a)a.onchange=
 
 function showLocker(){
  const c=current.c,ph=c.win?`예: ${c.mvp||"Faker"} 오늘 한타 최고였다!`:`예: 괜찮아, 다음 경기에서 갚아주자`;
- render(`${headMarkup(c,"locker")}<p class="ht-lead">경기를 마친 선수들이 감독의 말을 기다립니다. 하고 싶은 말을 직접 써 보세요.</p>${inputMarkup(ph,"말하기")}${playerChips(c)}${quickMarkup(D.QUICK_LOCKER,c)}${footer('<button type="button" class="ht-ghost" id="htSkip">건너뛰기</button>')}`);
+ render(`${headMarkup(c,"locker")}<p class="ht-lead">경기를 마친 선수들이 감독의 말을 기다립니다. 하고 싶은 말을 직접 써 보세요.</p>${inputMarkup(ph,"말하기")}${playerChips(c)}${quickMarkup("locker",c)}${footer('<button type="button" class="ht-ghost" id="htSkip">건너뛰기</button>')}`);
  bindInput(text=>{
   const a=engine.analyze(text,c),e=engine.lockerEffects(a,c);applyEffects(e);
   const reactions=lockerReactions(a,c);
@@ -382,7 +403,7 @@ function showInterview(i){
  if(!current.questions)current.questions=chooseQuestions(c,2);
  const q=current.questions[i];if(!q){finish();return}
  const done=current.entry.qa.map(x=>`<div class="ht-qa-done"><b>Q.</b> ${esc(x.q)}<br><b>A.</b> ${esc(x.a)}</div>`).join("");
- render(`${headMarkup(c,"interview")}${done}<div class="ht-bubble press"><small>${esc(q.outlet)} 기자 · 질문 ${i+1}/${current.questions.length}</small><p>${esc(q.text)}</p></div>${inputMarkup("답변을 직접 입력하세요","답변하기")}${playerChips(c)}${quickMarkup(D.QUICK_INTERVIEW,c)}${footer('<button type="button" class="ht-ghost" id="htSkip">인터뷰 마치기</button>')}`);
+ render(`${headMarkup(c,"interview")}${done}<div class="ht-bubble press"><small>${esc(q.outlet)} 기자 · 질문 ${i+1}/${current.questions.length}</small><p>${esc(q.text)}</p></div>${inputMarkup("답변을 직접 입력하세요","답변하기")}${playerChips(c)}${quickMarkup("interview",c,q)}${footer('<button type="button" class="ht-ghost" id="htSkip">인터뷰 마치기</button>')}`);
  bindInput(text=>{
   const a=engine.analyze(text,c),e=engine.interviewEffects(a,c);applyEffects(e);
   const reactions=pressReactions(a,c),md=mediaReactions(a,c,reactions);
