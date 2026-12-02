@@ -43,7 +43,7 @@ function setupCtx(){
  // iOS: 무음 스위치가 켜져 있으면 Web Audio 소리가 꺼짐. audioSession(사파리 16.4+)이 없으면 Web Audio를 쓰지 않음.
  try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
  if(VOL_OK||(IOS&&!navigator.audioSession))return;
- try{ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination);applyMaster(true)}catch(e){ctx=null;master=null}
+ try{ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.connect(ctx.destination);ctx.onstatechange=()=>{if(ctx&&ctx.state==="running")rerouteLive()};applyMaster(true)}catch(e){ctx=null;master=null}
 }
 function makeChans(){
  if(chans.length)return;
@@ -56,6 +56,13 @@ function unlockChans(){ // 클릭 순간마다 아직 안 풀린 채널을 무�
 function route(c){ // Web Audio 연결(볼륨·페이드가 iOS에서도 되게). 컨텍스트가 실제로 돌 때만.
  if(c.gain||!ctx||ctx.state!=="running")return;
  try{const n=ctx.createMediaElementSource(c.el);c.gain=ctx.createGain();c.gain.gain.value=0;n.connect(c.gain);c.gain.connect(master)}catch(e){c.gain=null}
+}
+/* 첫 탭 때는 컨텍스트가 아직 suspended라 첫 곡이 Web Audio 없이 재생됨 → iOS에선 그 곡이 끝날 때까지 볼륨이 안 먹었음.
+   컨텍스트가 running이 되는 순간 이미 재생 중인 채널도 GainNode로 옮겨서 바로 볼륨이 먹게 함. */
+function rerouteLive(){
+ if(!ctx||ctx.state!=="running")return;
+ chans.forEach(c=>{if(c.gain)return;route(c);if(!c.gain)return;const v=voices.find(x=>x.c===c&&!x.dead);if(v){clearInterval(v.iv);c.gain.gain.value=v.level;v.el.volume=1}});
+ applyMaster(true);
 }
 function masterLevel(){return cfg.muted?0:Math.max(0,Math.min(1,cfg.vol))}
 function applyMaster(now){
@@ -139,7 +146,7 @@ function nowPlaying(){const v=live().filter(v=>v.key===want).pop();return v?trac
 /* 클릭/터치/키 입력마다: 오디오 잠금 해제, 막혔던 재생 재시도(한 번 막혀도 다음 클릭에 다시 나오게) */
 function kick(){
  const first=!unlocked;unlocked=true;setupCtx();makeChans();unlockChans();
- if(ctx&&ctx.state!=="running")ctx.resume().then(()=>{voices.forEach(v=>{if(!v.c.gain&&!v.dead){/* 다음 곡부터 Web Audio 사용 */}})}).catch(()=>{});
+ if(ctx&&ctx.state!=="running")ctx.resume().then(rerouteLive).catch(()=>{});
  voices.forEach(v=>{if(!v.dead&&v.level>0&&v.el.paused&&want===v.key)tryPlay(v)});
  if(first||want!==((!cfg.muted&&!document.hidden&&TRACKS[scene])?scene:null))sync();
 }
