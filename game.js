@@ -4068,7 +4068,7 @@ function holFinanceSeasonSvg(ledger){
 }
 function holOutlookMarkup(){
  const o=holSeasonOutlook();
- return `<div class="hol-finance-grid hol-outlook"><div><small>보유 자금</small><b>${holMoneyText(o.cash)}</b></div><div><small>다음 시즌 연봉</small><b>${holMoneyText(o.payroll)}</b></div><div><small>사치세 예상</small><b>${holMoneyText(o.tax)}</b></div><div><small>고정 운영비</small><b>${holMoneyText(o.fixed)}</b></div><div><small>보장 수입</small><b>${holMoneyText(o.guaranteed)}</b></div><div class="hol-outlook-available ${o.available<0?"is-negative":""}"><small>가용 금액</small><b>${holMoneyText(o.available)}</b></div></div><p class="tiny">가용 금액 = 보유 자금 + 보장 수입(중계·굿즈 기본·스폰서 보장) − 연봉 − 사치세 − 운영비. 상금과 성적 보너스는 빼고 계산한 안전한 금액이에요. 총연봉이 ${HOL_LUXURY_TAX_LINE}억을 넘으면 초과분의 ${Math.round(HOL_LUXURY_TAX_RATE*100)}%가 사치세로 나가요.</p>`;
+ return `<div class="hol-finance-grid hol-outlook"><div class="is-income"><small>보유 자금</small><b>${holMoneyText(o.cash)}</b></div><div><small>다음 시즌 연봉</small><b>${holMoneyText(o.payroll)}</b></div><div><small>사치세 예상</small><b>${holMoneyText(o.tax)}</b></div><div><small>고정 운영비</small><b>${holMoneyText(o.fixed)}</b></div><div class="is-income"><small>보장 수입</small><b>${holMoneyText(o.guaranteed)}</b></div><div class="hol-outlook-available ${o.available<0?"is-negative":""}"><small>가용 금액</small><b>${holMoneyText(o.available)}</b></div></div><p class="tiny">가용 금액 = 보유 자금 + 보장 수입(중계·굿즈 기본·스폰서 보장) − 연봉 − 사치세 − 운영비. 상금과 성적 보너스는 빼고 계산한 안전한 금액이에요. 총연봉이 ${HOL_LUXURY_TAX_LINE}억을 넘으면 초과분의 ${Math.round(HOL_LUXURY_TAX_RATE*100)}%가 사치세로 나가요.</p>`;
 }
 function holMarketCostMarkup(p,replaceIndex){
  const fee=holCareerCandidateFee(p),salary=holCareerPrice(p).salary,after=holAvailableAfterSigning(p,replaceIndex);
