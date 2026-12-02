@@ -16,3 +16,5 @@
 !assets/**
 !icons/
 !icons/**
+!team-champ-stats.js
+!team-champ-stats.css
