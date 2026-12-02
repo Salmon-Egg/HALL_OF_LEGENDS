@@ -974,3 +974,33 @@ html body .hol-sp-logo img{display:block;width:26px!important;height:26px!import
 @media (max-width:760px){html body .hol-sp-logo img{width:23px!important;height:23px!important}}
 html body .hol-sp-head .hol-sp-current .hol-sp-logo img{width:18px!important;height:18px!important}
 html body .hol-sp-list .hol-sp-logo.is-full img,html body .hol-sp-head .hol-sp-logo.is-full img{width:100%!important;height:100%!important;object-fit:cover}
+/* hol-v555-training-focus: 선수단 탭 선수별 육성 방향 */
+html body #dockBody .hol-training-focus{margin-top:14px!important}
+html body #dockBody .hol-tf-help{margin:-6px 0 12px!important;color:#737780!important}
+html body #dockBody .hol-tf-list{display:flex!important;flex-direction:column!important;gap:8px!important}
+html body #dockBody .hol-tf-row{display:grid!important;grid-template-columns:minmax(220px,280px) 1fr!important;gap:12px!important;align-items:center!important;padding:10px 12px!important;border:1px solid #E0E2E6!important;border-radius:12px!important;background:#fff!important}
+html body #dockBody .hol-tf-who{display:flex!important;align-items:center!important;gap:10px!important;min-width:0!important}
+html body #dockBody .hol-tf-pos{flex:0 0 auto!important;min-width:40px!important;padding:3px 0!important;text-align:center!important;border-radius:6px!important;background:#F2F3F5!important;color:#c30010!important;font-weight:800!important;font-size:11px!important;letter-spacing:.04em!important}
+html body #dockBody .hol-tf-name{display:flex!important;flex-direction:column!important;min-width:0!important;flex:1!important}
+html body #dockBody .hol-tf-name b{color:#20232A!important;font-size:14px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+html body #dockBody .hol-tf-name small{color:#737780!important;font-size:11px!important}
+html body #dockBody .hol-tf-who em{flex:0 0 auto!important;font-style:normal!important;font-size:11px!important;font-weight:700!important;color:#1f7a3f!important;background:#eaf6ee!important;padding:3px 7px!important;border-radius:999px!important}
+html body #dockBody .hol-tf-who em.is-capped{color:#737780!important;background:#F2F3F5!important}
+html body #dockBody .hol-tf-who em.is-aging{color:#b3262f!important;background:#fbecee!important}
+html body #dockBody .hol-tf-chips{display:flex!important;flex-wrap:wrap!important;gap:6px!important;justify-content:flex-end!important}
+html body #dockBody .hol-tf-chip{display:inline-flex!important;align-items:center!important;gap:5px!important;min-height:30px!important;margin:0!important;padding:4px 10px!important;border:1px solid #E0E2E6!important;border-radius:999px!important;background:#fff!important;color:#20232A!important;font-size:12px!important;font-weight:600!important;box-shadow:none!important;cursor:pointer!important;width:auto!important}
+html body #dockBody .hol-tf-chip b{font-size:11px!important;color:#737780!important;font-weight:700!important}
+html body #dockBody .hol-tf-chip.is-core{border-color:#cfd3da!important}
+html body #dockBody .hol-tf-chip:hover{border-color:#20232A!important}
+html body #dockBody .hol-tf-chip.is-on{background:#20232A!important;border-color:#20232A!important;color:#fff!important}
+html body #dockBody .hol-tf-chip.is-on b{color:#fff!important;opacity:.75!important}
+@media (max-width:900px){
+ html body #dockBody .hol-tf-row{grid-template-columns:1fr!important;gap:8px!important}
+ html body #dockBody .hol-tf-chips{justify-content:flex-start!important}
+}
+@media (max-width:760px){
+ html body #dockBody .hol-tf-row{padding:12px!important;border-radius:16px!important}
+ html body #dockBody .hol-tf-chips{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important}
+ html body #dockBody .hol-tf-chip{justify-content:center!important;min-height:34px!important;padding:4px 2px!important;font-size:11.5px!important;gap:3px!important;white-space:nowrap!important;letter-spacing:-.02em!important}
+ html body #dockBody .hol-tf-chip b{font-size:10px!important}
+}

@@ -36,14 +36,37 @@ const HOL_CURRENT_CARD_YEAR = 2026;
 const HOL_CAREER_MAX_OVERALL = 99;
 const HOL_AGING_PROFILES = {faker:[30,.57], peanut:[29,.68], deft:[30,.66]};
 const HOL_CAREER_TIER_FLOORS = {"S+":95, S:92, "A+":89, A:86, B:82, C:78, "유망주":68};
-const HOL_TRAINING_PLANS = [
-  {name:"기본 훈련", price:0, gain:0},
-  {name:"개인 코칭", price:5, gain:.45},
-  {name:"집중 육성", price:10, gain:.8}
-];
+// V5.55: 시즌별 훈련 투자 선택(0/5/10억)은 없애고, 그 비용을 구단 고정 지출로 바꿨다.
+// 성장은 모든 팀이 같은 기본 육성 효과를 받고, 선수단 탭에서 선수별 육성 방향(분배)만 정한다.
+const HOL_TRAINING_GAIN = .5;
 const HOL_OPERATING_COSTS = [
-  {label:"구단 전기세", amount:1.5}, {label:"시설 임대료", amount:5}, {label:"선수단 식비", amount:1.5}
+  {label:"구단 전기세", amount:1.5}, {label:"시설 임대료", amount:5}, {label:"선수단 식비", amount:1.5},
+  {label:"코칭스태프·분석관 인건비", amount:5}, {label:"선수 케어(피지컬·멘탈 코치)", amount:1.5},
+  {label:"스크림·원정 경비", amount:1.5}
 ];
+// 육성 방향: OVR 3대 능력치(라인전·교전·운영)와 나머지 3개(메카닉·안정감·챔피언 폭)를 각각 한 묶음으로 보고,
+// 고른 능력치에 성장분을 더 주는 만큼 같은 묶음의 다른 두 능력치에서 뺀다. 그래서 OVR 성장 총량은 그대로다.
+const HOL_TRAINING_FOCUS = [
+  {key:"balanced", label:"균형"},
+  {key:"laning", label:"라인전", group:"core"},
+  {key:"teamfight", label:"교전", group:"core"},
+  {key:"macro", label:"운영", group:"core"},
+  {key:"mechanics", label:"메카닉", group:"skill"},
+  {key:"consistency", label:"안정감", group:"skill"},
+  {key:"championPool", label:"챔피언 폭", group:"skill"}
+];
+const HOL_FOCUS_SHIFT = .6;
+function holTrainingFocusOf(player) {
+  const key=state?.careerSystems?.focus?.[holCareerKey(player)];
+  return HOL_TRAINING_FOCUS.some(f=>f.key===key)?key:"balanced";
+}
+function holFocusWeights(focusKey) {
+  const focus=HOL_TRAINING_FOCUS.find(f=>f.key===focusKey), weights={};
+  for(const key of HOL_CAREER_ATTRIBUTES)weights[key]=1;
+  if(!focus?.group)return weights;
+  for(const f of HOL_TRAINING_FOCUS)if(f.group===focus.group)weights[f.key]=f.key===focus.key?1+HOL_FOCUS_SHIFT:1-HOL_FOCUS_SHIFT/2;
+  return weights;
+}
 
 function holRoundCareer(value, decimals=1) {
   return Number(value.toFixed(decimals));
@@ -134,7 +157,7 @@ function holCareerPerformance(games, average, mvps, titleBonus) {
   const confidence=Math.min(1,games/12);
   return Math.max(-1,Math.min(1,((average-7.05)/1.45+Math.min(.23,mvps/games*.65)+titleBonus)*confidence));
 }
-function holGrowPlayer(player, performance, games=0, training=0) {
+function holGrowPlayer(player, performance, games=0, training=0, focus="balanced") {
   const data=player.career, age=data.age+1, hash=holCareerHash(holCareerKey(player));
   const [declineAge,resilience]=data.longevity;
   // 기존 세이브의 과거 카드도 여기서 성장을 막고, 모든 카드는 상한 99를 넘지 않게 한다.
@@ -155,10 +178,10 @@ function holGrowPlayer(player, performance, games=0, training=0) {
   const form=age>=24&&age<declineAge&&games?Math.min(0,performance)*.45:0;
   const traits= [.18,-.06,.09,-.12,-.10,-.11];
   const strengths=[1.12,1.24,.98,.78,.87,.91];
-  const base=data.abilities, next={};
+  const base=data.abilities, next={}, weights=holFocusWeights(focus);
   for(let i=0;i<HOL_CAREER_ATTRIBUTES.length;i++){
     const key=HOL_CAREER_ATTRIBUTES[i], variation=((hash>>>(i*4))%5-2)*.035;
-    next[key]=holRoundCareer(Math.max(50,base[key]+development*(1+traits[i]*((hash%3)-1))-
+    next[key]=holRoundCareer(Math.max(50,base[key]+development*weights[key]*(1+traits[i]*((hash%3)-1))-
       aging*(strengths[i]+variation)+form),3);
   }
   const overall=holCareerOverall(next);
@@ -244,8 +267,6 @@ function holSettleCareerSeason() {
   const seasonPayroll=state.roster.reduce((sum,p)=>sum+(Number(p.salary)||0),0);
   holCareerTransaction("expense",holLuxuryTax(seasonPayroll),"사치세 (총연봉 "+HOL_LUXURY_TAX_LINE+"억 초과분의 "+Math.round(HOL_LUXURY_TAX_RATE*100)+"%)","tax");
   for(const item of HOL_OPERATING_COSTS)holCareerTransaction("expense",item.amount,item.label,"operating");
-  const training=HOL_TRAINING_PLANS[finance.training]||HOL_TRAINING_PLANS[0];
-  holCareerTransaction("expense",training.price,training.name,"training");
   finance.receipt={name:sponsor.name, brand:sponsor.brand, guaranteed:sponsor.base, bonus:sponsorBonus};
   const titleBonus=Math.min(.19,(placements.worlds===1?.12:0)+(placements.msi===1?.07:0)+placements.leagueTitles*.045);
   const totals=holReportAggregateV519();
@@ -255,7 +276,7 @@ function holSettleCareerSeason() {
     const key=holCareerKey(player), record=totals.get(player.n)||{}, games=record.games||0;
     if(games)active.add(key);
     const performance=holCareerPerformance(games,games?record.rating/games:0,record.mvp||0,titleBonus);
-    const next=holGrowPlayer(player,performance,games,training.gain);
+    const next=holGrowPlayer(player,performance,games,HOL_TRAINING_GAIN,holTrainingFocusOf(player));
     changes.push({name:player.n,pos:player.pos,previous:player.r,current:next.r,age:next.career.age});
     return next;
   });
@@ -465,26 +486,52 @@ function holRenderCareerFinance(body) {
     (!closed&&finance.choice==null?'<button type="button" class="subtle" data-sponsor="'+index+'">계약</button>':
       index===finance.choice?'<span class="hol-sp-tag">계약</span>':'')+'</div>'
   ).join("");
-  const training=HOL_TRAINING_PLANS[finance.training];
-  const trainingOptions=HOL_TRAINING_PLANS.map((plan,index)=>
-    '<option value="'+index+'"'+(index===finance.training?' selected':'')+'>'
-    +plan.name+' · '+plan.price+'억</option>').join("");
   body.insertAdjacentHTML("afterbegin",
     '<section class="hol-finance-panel"><h3>메인 스폰서</h3><p class="tiny hol-sp-head">'+header+'</p>'+
     (closed?'':'<div class="hol-sp-list">'+offerRows+'</div>')+(finance.choice==null&&!closed?'<p class="tiny">미계약 상태로 시즌을 끝내면 지역 파트너 계약이 적용됩니다.</p>':'')+
-    '</section><section class="hol-finance-panel"><h3>선수 육성</h3>'+
-    (closed?'<p class="tiny">'+training.name+' · '+training.price+'억 정산</p>':
-      '<label for="careerTraining">이번 시즌 훈련</label> <select id="careerTraining">'+trainingOptions+
-      '</select><p class="tiny">어린 선수의 성장폭을 늘립니다. 훈련비는 시즌 종료 시 지불합니다.</p>')+'</section>');
+    '</section>');
   body.querySelectorAll("[data-sponsor]").forEach(button=>button.onclick=()=>{
     if(finance.choice!=null||closed)return;
     finance.choice=Number(button.dataset.sponsor);save();openDock("finance");
   });
-  const select=body.querySelector("#careerTraining");
-  if(select)select.onchange=()=>{
-    finance.training=Number(select.value);
+}
+function holTrainingFocusMarkup() {
+  holInitCareerRoster();
+  const rows=(state.roster||[]).map(player=>{
+    const data=player.career||{}, a=player.abilities||data.abilities||{}, current=holTrainingFocusOf(player);
+    const gap=Math.max(0,Math.round((Number(data.potential)||player.r)-player.r));
+    const declining=Array.isArray(data.longevity)&&data.age+1>=data.longevity[0];
+    const status=declining?'<em class="is-aging">노화 구간</em>':gap?'<em>성장 여지 +'+gap+'</em>':'<em class="is-capped">성장 한계</em>';
+    const chips=HOL_TRAINING_FOCUS.map(f=>{
+      const value=f.group?Math.round(Number(a[f.key])||0):null;
+      return '<button type="button" role="radio" aria-checked="'+(f.key===current)+'" class="hol-tf-chip'+(f.key===current?' is-on':'')+
+        (f.group==="core"?' is-core':'')+'" data-focus-player="'+fmSafeText(holCareerKey(player))+'" data-focus="'+f.key+'">'+
+        '<span>'+f.label+'</span>'+(value!=null?'<b>'+value+'</b>':'')+'</button>';
+    }).join("");
+    return '<div class="hol-tf-row"><div class="hol-tf-who"><span class="hol-tf-pos">'+fmSafeText(player.pos)+'</span>'+
+      '<span class="hol-tf-name"><b>'+fmSafeText(player.n)+'</b><small>'+(data.age||"-")+'세 · OVR '+player.r+' · 잠재력 '+(data.potential??"-")+'</small></span>'+status+
+      '</div><div class="hol-tf-chips" role="radiogroup" aria-label="'+fmSafeText(player.n)+' 육성 방향">'+chips+'</div></div>';
+  }).join("");
+  return '<section class="hol-finance-panel hol-training-focus"><h3>선수 육성 방향</h3>'+
+    '<p class="tiny hol-tf-help">시즌이 끝날 때 성장분을 어느 능력치에 몰아줄지 정해요. 방향은 분배일 뿐이라 성장 총량은 같고, '+
+    '라인전·교전·운영(OVR 능력치)을 고르면 OVR 안에서, 메카닉·안정감·챔피언 폭을 고르면 그 셋 안에서 나눠요.</p>'+
+    '<div class="hol-tf-list">'+rows+'</div>'+
+    '<p class="tiny">코칭스태프·분석관 인건비 등 육성 관련 비용은 재정 탭의 시즌 고정 지출로 나가요.</p></section>';
+}
+function holRenderTrainingFocus(body) {
+  if(!body||!state?.roster?.length)return;
+  body.querySelector(".hol-training-focus")?.remove();
+  const anchor=body.querySelector(".roster")?.nextElementSibling;
+  if(anchor)anchor.insertAdjacentHTML("afterend",holTrainingFocusMarkup());
+  else body.insertAdjacentHTML("beforeend",holTrainingFocusMarkup());
+  body.querySelectorAll("[data-focus-player]").forEach(button=>button.onclick=()=>{
+    const career=holCareerState(), focus=career.focus??={};
+    if(button.dataset.focus==="balanced")delete focus[button.dataset.focusPlayer];
+    else focus[button.dataset.focusPlayer]=button.dataset.focus;
     save();
-  };
+    const row=button.closest(".hol-tf-row");
+    row.querySelectorAll("[data-focus]").forEach(b=>{const on=b===button;b.classList.toggle("is-on",on);b.setAttribute("aria-checked",on)});
+  });
 }
 function holShowCareerChanges() {
   const root=$("reportContent"), career=state?.careerSystems;
@@ -525,12 +572,9 @@ function holPayroll(roster) {
 function holLuxuryTax(payroll) {
   return holRoundCareer(Math.max(0,payroll-HOL_LUXURY_TAX_LINE)*HOL_LUXURY_TAX_RATE);
 }
-function holTrainingCost() {
-  try{return (HOL_TRAINING_PLANS[holCareerFinance().training]||HOL_TRAINING_PLANS[0]).price}catch(e){return 0}
-}
 // 다음 시즌 정산 때 확정적으로 나가는 돈과, 성적과 상관없이 확정적으로 들어오는 돈.
 function holSeasonOutlook(roster) {
-  const payroll=holPayroll(roster), tax=holLuxuryTax(payroll), fixed=holRoundCareer(HOL_SEASON_FIXED_COST+holTrainingCost());
+  const payroll=holPayroll(roster), tax=holLuxuryTax(payroll), fixed=holRoundCareer(HOL_SEASON_FIXED_COST);
   const sponsorBase=holSponsorOffers(state?.careerSystems?.lastPlacements||{})[0].base;
   const guaranteed=holRoundCareer((Number(state?.seasonIncome)||90)+sponsorBase);
   const cash=Number(state?.cash)||0;
