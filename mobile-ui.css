@@ -1,0 +1,76 @@
+/* V5.49 모바일 세로 디자인 언어: 플로팅 알약 탭바, 큰 곡률 카드, 큰 굵은 제목, 알약 칩. 데스크톱은 영향 없음. */
+.hol-tab-ico,.hol-more-btn,.hol-more-sheet,.hol-more-scrim{display:none!important}
+.dock-inner .hol-tab-label{display:inline!important}
+
+@media (max-width:760px) and (orientation:portrait){
+  :root{--hol-m-bg:#F2F3F5;--hol-m-card:#fff;--hol-m-ink:#20232A;--hol-m-sub:#737780;--hol-m-line:#E6E8EC;--hol-m-red:#c30010;--hol-m-btn:#b3262f;--hol-m-tint:#FBE9EB;--hol-m-r:24px;--hol-m-bar:64px;--hol-m-gap:calc(12px + env(safe-area-inset-bottom))}
+  html:root body{background:var(--hol-m-bg)!important;letter-spacing:-.01em}
+  html:root body .wrap{padding-bottom:calc(var(--hol-m-bar) + 110px + env(safe-area-inset-bottom))!important}
+  html:root body.has-bottom-nav .wrap{padding-bottom:24px!important}
+  html:root body.has-bottom-nav #visualAssetCredits{padding-bottom:calc(var(--hol-m-bar) + 100px + env(safe-area-inset-bottom))!important}
+
+  /* ── 하단 탭바 ── */
+  html:root body nav#dock.dock{position:fixed!important;left:12px!important;right:12px!important;bottom:var(--hol-m-gap)!important;top:auto!important;width:auto!important;height:var(--hol-m-bar)!important;padding:0!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important;display:flex!important;align-items:stretch!important;gap:10px!important;z-index:26!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  html:root body nav#dock.dock.hidden{display:none!important}
+  html:root body nav#dock .dock-brand{display:none!important}
+  html:root body nav#dock .dock-inner{flex:1 1 auto!important;min-width:0!important;width:auto!important;height:100%!important;max-height:none!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:2px!important;padding:5px!important;margin:0!important;overflow:hidden!important;border-radius:999px!important;background:rgba(255,255,255,.97)!important;border:1px solid rgba(0,0,0,.06)!important;box-shadow:0 8px 28px rgba(20,24,32,.14),0 1px 3px rgba(20,24,32,.08)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4)!important;backdrop-filter:blur(18px) saturate(1.4)!important}
+  html:root body nav#dock .dock-inner>button[data-tab]{display:none!important}
+  html:root body nav#dock .dock-inner>button[data-tab].hol-tab-main{background-image:none!important;text-shadow:none!important;display:flex!important;flex:1 1 0!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;min-width:0!important;width:auto!important;max-width:none!important;height:100%!important;min-height:0!important;padding:0 2px!important;margin:0!important;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;color:#3A3E46!important;font-size:11px!important;font-weight:700!important;line-height:1.1!important;white-space:nowrap!important;transform:none!important}
+  html:root body nav#dock .dock-inner>button[data-tab].hol-tab-main::before,html:root body nav#dock .dock-inner>button[data-tab].hol-tab-main::after{display:none!important}
+  html:root body nav#dock .dock-inner>button[data-tab].hol-tab-main.active{background:var(--hol-m-tint)!important;color:var(--hol-m-red)!important}
+  html:root body nav#dock .hol-tab-ico{display:flex!important;width:22px!important;height:22px!important;align-items:center!important;justify-content:center!important}
+  html:root body nav#dock .hol-tab-label{display:block!important;overflow:hidden!important;text-overflow:ellipsis!important;max-width:100%!important}
+  html:root body nav#dock.dock button.hol-more-btn{background-image:none!important;display:flex!important;flex:0 0 var(--hol-m-bar)!important;width:var(--hol-m-bar)!important;height:var(--hol-m-bar)!important;align-items:center!important;justify-content:center!important;padding:0!important;margin:0!important;border-radius:50%!important;border:1px solid rgba(0,0,0,.06)!important;background:rgba(255,255,255,.97)!important;color:var(--hol-m-ink)!important;box-shadow:0 8px 28px rgba(20,24,32,.14),0 1px 3px rgba(20,24,32,.08)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4)!important;backdrop-filter:blur(18px) saturate(1.4)!important;cursor:pointer!important}
+  html:root body nav#dock.dock button.hol-more-btn svg{width:24px!important;height:24px!important}
+  html:root body nav#dock.dock button.hol-more-btn.active{color:var(--hol-m-red)!important;background:var(--hol-m-tint)!important}
+  html:root body.hol-more-open nav#dock.dock button.hol-more-btn{background:var(--hol-m-ink)!important;color:#fff!important}
+
+  /* 더보기 시트 */
+  html:root body.hol-more-open .hol-more-scrim{display:block!important;position:fixed!important;inset:0!important;z-index:24!important;background:rgba(20,24,32,.28)!important}
+  html:root body.hol-more-open .hol-more-sheet{display:block!important;position:fixed!important;left:12px!important;right:12px!important;bottom:calc(var(--hol-m-gap) + var(--hol-m-bar) + 10px)!important;z-index:25!important;padding:16px 14px 14px!important;border-radius:28px!important;background:#fff!important;box-shadow:0 14px 40px rgba(20,24,32,.22)!important;animation:holMoreIn .18s ease-out!important}
+  @keyframes holMoreIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  html:root body .hol-more-title{font-size:13px!important;font-weight:800!important;color:var(--hol-m-sub)!important;padding:0 6px 10px!important}
+  html:root body .hol-more-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+  html:root body .hol-more-sheet .hol-more-grid button{background-image:none!important;text-shadow:none!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:6px!important;min-height:76px!important;padding:10px 4px!important;border:0!important;border-radius:20px!important;background:var(--hol-m-bg)!important;color:var(--hol-m-ink)!important;font-size:13px!important;font-weight:700!important}
+  html:root body .hol-more-grid button svg{width:24px!important;height:24px!important}
+  html:root body .hol-more-sheet .hol-more-grid button.active{background:var(--hol-m-tint)!important;color:var(--hol-m-red)!important}
+  html:root body:has(#matchOverlay:not(.hidden)) nav#dock,html:root body:has(#matchOverlay:not(.hidden)) .hol-more-sheet{display:none!important}
+
+  /* 탭바 위 진행 버튼·맨 위로 */
+  html:root body #quickActionDock.quick-action-dock{left:12px!important;right:12px!important;bottom:calc(var(--hol-m-gap) + var(--hol-m-bar) + 10px)!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;justify-content:center!important;z-index:23!important}
+  html:root body #quickActionDock.quick-action-dock button{width:100%!important;max-width:none!important;min-height:52px!important;height:52px!important;margin:0!important;padding:0 22px!important;border:0!important;border-radius:999px!important;background:var(--hol-m-btn)!important;color:#fff!important;font-size:16px!important;font-weight:800!important;box-shadow:0 8px 22px rgba(179,38,47,.32)!important;display:flex!important;align-items:center!important;justify-content:space-between!important}
+  html:root body #quickActionDock.quick-action-dock button *{color:#fff!important}
+  html:root body #backToTopButton{bottom:calc(var(--hol-m-gap) + var(--hol-m-bar) + 74px)!important;border-radius:999px!important}
+  html:root body.hol-more-open #quickActionDock,html:root body.hol-more-open #backToTopButton{visibility:hidden!important}
+
+  /* ── 카드 ── */
+  html:root body :is(.wrap,#holM) .panel,html:root body :is(.wrap,#holM) .hero{border-radius:var(--hol-m-r)!important;border:0!important;box-shadow:0 1px 2px rgba(20,24,32,.04)!important}
+  html:root body :is(.wrap,#holM) .hero{overflow:hidden!important}
+  html:root body :is(.wrap,#holM) .panel{background:var(--hol-m-card)!important;padding:18px 16px!important}
+  html:root body :is(.wrap,#holM) .panel>.row:first-child{align-items:center!important;margin-bottom:12px!important}
+  html:root body :is(.wrap,#holM) .panel h2{font-size:22px!important;font-weight:800!important;letter-spacing:-.03em!important;color:var(--hol-m-ink)!important;line-height:1.2!important}
+  html:root body :is(.wrap,#holM) .panel>.row .pill{border:0!important;border-radius:999px!important;background:var(--hol-m-bg)!important;color:#515762!important;font-size:12px!important;font-weight:700!important;padding:6px 12px!important;min-height:0!important;box-shadow:none!important}
+  html:root body :is(.wrap,#holM) .match-card,html:root body :is(.wrap,#holM) .roadmap-current{border-radius:20px!important}
+
+  /* 시즌 로드맵 단계 → 알약 칩 */
+  html:root body :is(.wrap,#holM) .stage-list{display:flex!important;gap:6px!important;overflow-x:auto!important;scrollbar-width:none;padding-bottom:2px}
+  html:root body :is(.wrap,#holM) .stage-list::-webkit-scrollbar{display:none}
+  html:root body :is(.wrap,#holM) .stage-list .stage{flex:0 0 auto!important;min-height:36px!important;height:36px!important;padding:0 14px!important;display:flex!important;align-items:center!important;justify-content:center!important;border-radius:999px!important;border:1px solid #DADDE2!important;background:#fff!important;color:#3A3E46!important;font-size:13px!important;font-weight:700!important;box-shadow:none!important;white-space:nowrap!important}
+  html:root body :is(.wrap,#holM) .stage-list .stage::before,html:root body :is(.wrap,#holM) .stage-list .stage::after{display:none!important}
+  html:root body :is(.wrap,#holM) .stage-list .stage.current.current{background:var(--hol-m-ink)!important;border-color:var(--hol-m-ink)!important;color:#fff!important}
+  html:root body :is(.wrap,#holM) .stage-list .stage.done{color:var(--hol-m-sub)!important;background:var(--hol-m-bg)!important;border-color:transparent!important}
+
+  /* 메인 버튼 */
+  html:root body :is(.wrap,#holM) .panel button.primary,html:root body :is(.wrap,#holM) .panel .btn-primary{border-radius:999px!important}
+
+  /* ── 탭 화면(dockOverlay) → 회색 전체 화면 + 큰 제목 ── */
+  html:root body #dockOverlay.overlay{align-items:stretch!important;justify-content:stretch!important;padding:0!important;background:var(--hol-m-bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  html:root body #dockOverlay>.modal{width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;padding:calc(14px + env(safe-area-inset-top)) 14px calc(var(--hol-m-bar) + 40px + env(safe-area-inset-bottom))!important;overflow-y:auto!important;animation:none!important;transform:none!important}
+  html:root body #dockOverlay .modal-head{position:static!important;display:flex!important;align-items:center!important;justify-content:space-between!important;padding:6px 4px 16px!important;margin:0!important;border:0!important;background:transparent!important}
+  html:root body #dockOverlay .modal-head::before,html:root body #dockOverlay .modal-head::after{display:none!important}
+  html:root body #dockOverlay #dockTitle{font-size:30px!important;font-weight:800!important;letter-spacing:-.035em!important;color:var(--hol-m-ink)!important;line-height:1.15!important}
+  html:root body #dockOverlay #closeDock{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;padding:0!important;border-radius:50%!important;border:1px solid #DADDE2!important;background:#fff!important;box-shadow:0 2px 8px rgba(20,24,32,.08)!important;font-size:0!important;color:transparent!important;position:relative!important;flex:0 0 auto;margin-right:50px!important}
+  html:root body #dockOverlay #closeDock::before,html:root body #dockOverlay #closeDock::after{content:""!important;display:block!important;position:absolute!important;left:50%!important;top:50%!important;width:18px!important;height:2.2px!important;border-radius:2px!important;background:var(--hol-m-ink)!important;margin:0!important;transform:translate(-50%,-50%) rotate(45deg)!important;box-shadow:none!important;opacity:1!important}
+  html:root body #dockOverlay #closeDock::after{transform:translate(-50%,-50%) rotate(-45deg)!important}
+  html:root body #dockOverlay #dockBody{background:var(--hol-m-card)!important;border-radius:var(--hol-m-r)!important;padding:14px 14px!important;box-shadow:0 1px 2px rgba(20,24,32,.04)!important;overflow:visible!important;max-height:none!important}
+}
