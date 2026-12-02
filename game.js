@@ -2308,7 +2308,9 @@ function proChampionPreference(name,champ,role){
  const signature=fmSignatureInfo(name,champ,role,rosterCard?.season||state?.season||2026);
  const signatureBonus=signature?.bonus||0;
  // 대표픽(시그니처)은 선수의 상징 픽이라 메타 픽과 견줄 만큼 무겁게 본다(칸 제이스·너구리 케넨·도인비 노틸 등). 1·2순위 대표픽은 더.
- const sigPref=signature?7+signatureBonus*1.4+(signature.rank===0?4:signature.rank===1?2.5:signature.rank===2?1:0):0;
+ let sigPref=signature?7+signatureBonus*1.4+(signature.rank===0?4:signature.rank===1?2.5:signature.rank===2?1:0):0;
+ // 자동 밴픽은 현재 메타 위주: 대표픽이라도 지금 프로 메타에서 그 라인으로 안 쓰는 챔피언이면 선호 가점 없음(2015 페이커 미드 제드 등). 직접 고르는 건 자유.
+ if(sigPref&&typeof HOL_PRO_DRAFT_2026!=="undefined"){const n=HOL_PRO_DRAFT_2026.role[role]?.[holProKey(champ.id)]||0;sigPref*=n>=40?1:n>=10?.5:0;}
  if(row){const sample=Math.min(1,row.games/16);return 9+sample*13+Math.max(-3,Math.min(5,(row.wr-50)*.08+(row.kda-3)*.35))+sigPref*.6;}
  const stats=getLeaguePlayerStats(name,state.league);
  if(stats?.role===role)return 1.5+Math.min(2,(stats.pool||0)*.08)+sigPref;
@@ -2403,7 +2405,7 @@ function chooseDraftCandidate(d,side,kind){
    const banReal=typeof holProBanRealism==="function"?holProBanRealism(c):0;
    // 상대가 실제로 쓸 수 없는 라인 픽은 밴 가치도 낮게.
    const usable=typeof holProRoleRealism==="function"?Math.max(...POS.map(r=>championRoleHints(c.id).includes(r)?holProRoleRealism(c,r,enemyByRole[r]):-40)):0;
-   return {c,score:playerThreat+metaThreat+directThreat+roleTarget+contestedThreat+banReal+Math.min(0,usable)*.3+Math.random()*10};
+   return {c,score:holDraftCalib("ban",null,c.id)+playerThreat+metaThreat+directThreat+roleTarget+contestedThreat+banReal+Math.min(0,usable)*.3+Math.random()*10};
   }).sort((a,b)=>b.score-a.score);
   // Choose from several credible threats, not the same top ban every game.
   const viableBans=scored.filter(x=>x.score>-900),shortlist=(viableBans.length?viableBans:scored).slice(0,7);
@@ -2436,13 +2438,15 @@ function chooseDraftCandidate(d,side,kind){
   // Player-specific champion pool and opponent tendencies are meaningful, but not deterministic.
   // 라인 현실성(holProRoleRealism)은 plan.score에 이미 들어 있어 여기선 봇 듀오 궁합만 더한다.
   const proReal=typeof holProDuoRealism==="function"?holProDuoRealism(c,role,ownPicks,plan,player):0;
-  const score=proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
+  const calib=holDraftCalib("role",role,c.id);
+  const score=calib+proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
   return {c,score,role};
  }).sort((a,b)=>b.score-a.score);
  // Weighted choice among the strongest viable options produces varied, still coherent drafts.
- const viable=scored.filter(x=>x.score>-1000).slice(0,Math.min(6,scored.length));
+ // 실제 프로처럼 상위 몇 개에만 몰리지 않도록 상위 10개 안에서 점수 차에 비례한 확률(소프트맥스)로 고른다.
+ const viable=scored.filter(x=>x.score>-1000).slice(0,Math.min(10,scored.length));
  if(!viable.length)return pool[0];
- const weights=viable.map((x,i)=>Math.max(1,8-i*1.15));
+ const top=viable[0].score,weights=viable.map(x=>Math.exp((x.score-top)/7));
  let roll=Math.random()*weights.reduce((a,b)=>a+b,0);
  for(let i=0;i<viable.length;i++){roll-=weights[i];if(roll<=0)return viable[i].c;}
  return viable[0].c;
@@ -4516,6 +4520,8 @@ for(const [pos,name,team,year,r,ach] of [
    출처: Leaguepedia ScoreboardGames, 2026-03~11 LCK·LPL·LEC·LCS·LCP·MSI·월즈 1,500경기(팀 3,000개).
    라인별로 실제 대회에서 거의 안 나오는 픽(애니·갈리오 서폿 등)은 선수 대표픽이 아니면 크게 감점,
    자주 나오는 픽·밴과 실제 바텀 듀오는 가점. 양쪽 자동밴픽에 똑같이 적용되므로 동전력 승률에는 영향 없음. */
+// 자동 밴픽 프로 분포 보정표(V5.50): 자동 밴픽을 반복 실행해 2026 프로 라인별 픽·밴·봇듀 비율에 맞춘 챔피언별 가감점.
+var HOL_DRAFT_CALIB={"role":{"TOP":{"Aatrox":30,"Ambessa":-15.3,"Anivia":18.4,"Aurora":30,"Camille":30,"DrMundo":30,"Fiora":30,"Galio":30,"Gnar":-18.3,"Gragas":27.4,"Gwen":25.5,"Jax":29.8,"Jayce":1.7,"KSante":-6.4,"Kennen":30,"Kled":28.5,"Malphite":28.8,"Olaf":14.9,"Ornn":-2.8,"Renekton":-6.1,"Rumble":-30,"Shen":30,"Sion":6.4,"Trundle":30,"TwistedFate":30,"Varus":30,"Vayne":30,"Volibear":30,"Yorick":24.8,"Zaahen":18.6},"JUG":{"Aatrox":17.9,"Ambessa":-1.6,"ChoGath":30,"DrMundo":-5,"Hecarim":30,"JarvanIV":-30,"Jayce":24.4,"LeeSin":-5.1,"Maokai":20.1,"MonkeyKing":4.5,"Naafiri":9.7,"Nidalee":23.8,"Nocturne":-6.9,"Olaf":18.4,"Poppy":13.1,"Qiyana":30,"Sejuani":10.3,"Shyvana":25.2,"Skarner":30,"Sylas":-0.9,"Trundle":27.1,"Vi":-17.6,"XinZhao":-14.6,"Zaahen":-0.5},"MID":{"Ahri":-3.7,"Akali":-1.2,"Anivia":17.8,"Annie":26.8,"Aurora":14.6,"Azir":-6.8,"Cassiopeia":1.2,"Galio":13.7,"Hwei":30,"Jayce":25.1,"KSante":-2.6,"LeBlanc":17.2,"Lissandra":30,"Locke":29.9,"Mel":30,"Orianna":-21.2,"Ryze":-30,"Sylas":25.1,"Syndra":4.3,"Taliyah":7.3,"Tristana":30,"TwistedFate":30,"Viktor":6.8,"Yone":7.6,"Zoe":-0.7},"ADC":{"Aphelios":16.4,"Ashe":-12.9,"Caitlyn":12.6,"Cassiopeia":30,"Corki":5.5,"Draven":30,"Ezreal":-27.4,"Jhin":-3.5,"Jinx":30,"KaiSa":10.6,"Kalista":20.1,"KogMaw":-1.1,"Lucian":0.6,"Mel":30,"MissFortune":4.7,"Senna":12.7,"Sivir":17.9,"Syndra":30,"Taliyah":13.9,"Tristana":30,"Varus":-11.1,"Viktor":30,"Xayah":1.1,"Xerath":30,"Yunara":-24.9,"Zeri":30,"Ziggs":21.8},"SUP":{"Alistar":-16.3,"Bard":-14.8,"Blitzcrank":30,"Braum":30,"Camille":30,"Elise":30,"Karma":1,"Leona":9,"Lulu":-18.1,"Lux":17.8,"Milio":0.8,"Nami":9.2,"Nautilus":-9.2,"Neeko":-8.2,"Poppy":30,"Pyke":30,"Rakan":-5.1,"Rell":13.9,"RenataGlasc":17.1,"Seraphine":-10.3,"Shen":29.4,"Thresh":22.7,"Yuumi":30}},"ban":{"Ahri":-12.6,"Akali":4.4,"Alistar":-16.1,"Ambessa":-16.3,"Anivia":3,"Annie":4.5,"Ashe":-19.8,"Azir":-10,"Bard":-14.4,"Caitlyn":3.2,"Camille":10.1,"Cassiopeia":5.9,"Corki":-2.8,"Ezreal":-24.3,"Galio":-0.8,"Gnar":-16.9,"JarvanIV":-30,"Jayce":-3.5,"Jhin":-10.8,"KSante":-12.2,"KaiSa":5.4,"LeeSin":-5.5,"Locke":18,"Lucian":-4.1,"Lulu":-15.9,"Milio":-7.8,"MonkeyKing":-3.4,"Naafiri":-3.1,"Nautilus":-9.5,"Neeko":-13.5,"Nocturne":11.5,"Olaf":6.8,"Orianna":-9.9,"Pantheon":-7.6,"Poppy":14.3,"Qiyana":7.9,"Rakan":-4.2,"RenataGlasc":0.6,"Renekton":-8.8,"Rumble":-23.7,"Ryze":-28.9,"Seraphine":-13,"Shen":8.9,"Sion":-5.3,"Sivir":5.3,"Skarner":6.8,"Sylas":5.3,"Syndra":-2.9,"Taliyah":-3.7,"Trundle":6.2,"TwistedFate":9,"Varus":-8.4,"Vayne":14.4,"Vi":9.8,"Viktor":-5.3,"XinZhao":-16.8,"Yunara":-25.6,"Ziggs":8.4},"duo":{"Aphelios+Thresh":16.1,"Ashe+Seraphine":3.6,"Caitlyn+Bard":-4.5,"Caitlyn+Karma":20,"Caitlyn+Lux":17.8,"Caitlyn+Neeko":2.7,"Corki+Alistar":-8.5,"Corki+Nami":9.8,"Corki+Nautilus":-16.1,"Corki+Rell":6.1,"Corki+Shen":3.6,"Ezreal+Alistar":-20,"Ezreal+Bard":-20,"Ezreal+Camille":-12.1,"Ezreal+Karma":-8,"Ezreal+Leona":-17.2,"Ezreal+Nautilus":-20,"Ezreal+Neeko":-20,"Ezreal+Rell":-12.9,"Ezreal+Seraphine":-19.6,"Ezreal+Shen":-10.7,"Jhin+Alistar":-14.5,"Jhin+Bard":-11.5,"Jhin+Camille":5.3,"Jhin+Karma":11.2,"Jhin+Leona":-8.8,"Jhin+Nautilus":-6.8,"Jhin+Rell":3.8,"Jhin+Shen":3.9,"KaiSa+Alistar":-4.4,"KaiSa+Leona":-2.9,"KaiSa+Nautilus":-0.6,"KaiSa+Neeko":2.7,"KaiSa+Rell":11.1,"KaiSa+Shen":20,"Kalista+RenataGlasc":20,"KogMaw+Lulu":-3.3,"Lucian+Milio":11.4,"Lucian+Nami":6.8,"MissFortune+Nautilus":-6.2,"MissFortune+Neeko":0.5,"MissFortune+Rell":-3.5,"Senna+Nautilus":-2,"Sivir+Alistar":-9,"Sivir+Bard":-6.3,"Sivir+Karma":12,"Sivir+Shen":4.2,"Varus+Alistar":-17,"Varus+Bard":-17.3,"Varus+Nautilus":-16.4,"Varus+Neeko":-15.1,"Varus+Rell":-12.9,"Xayah+Rakan":-8.7,"Yunara+Lulu":-14.7,"Zeri+Yuumi":20,"Ziggs+Alistar":-9.5,"Ziggs+Camille":20,"Ziggs+Nautilus":-3.9,"Ziggs+Rell":6.7,"Ziggs+Shen":17.7}};
 const HOL_PRO_DRAFT_2026={
  role:{
   TOP:{Rumble:392,Ambessa:307,KSante:293,Olaf:250,Gnar:247,Jayce:244,Renekton:151,Jax:92,Yorick:92,Camille:86,Sion:85,Ornn:64,Zaahen:62,Gwen:50,Galio:50,Vayne:46,Aatrox:46,DrMundo:39,Kled:38,Varus:37,Shen:35,Gragas:24,TwistedFate:21,Kennen:19,Malphite:19,Aurora:18,Trundle:18,Anivia:17,Volibear:14,Fiora:13,Irelia:11,Tristana:11,Yasuo:9,ChoGath:9,Yone:8,Poppy:8,Mordekaiser:8,Akali:7,Nasus:7,Gangplank:5},
@@ -4532,11 +4538,9 @@ function holProKey(id){const k=normalizeChampionId(id),l=String(k).toLowerCase()
 function holProMetaWeight(){const y=Number(state?.season)||2027;return y>=2025?1:.35}
 function holProRoleRealism(c,role,player){
  const id=holProKey(c.id),w=holProMetaWeight(),n=HOL_PRO_DRAFT_2026.role[role]?.[id]||0;
- // 그 선수의 대표픽(시그니처 표)일 때만 비주류 라인이라도 인정(예: 도인비 미드 노틸러스). 숙련도 수치만 높은 건 면제 안 함.
- const card=player?(state?.roster?.find(p=>p.n===player)||null):null;
- const signature=player&&typeof fmSignatureInfo==="function"?fmSignatureInfo(player,c,role,card?.season||state?.season||2026):null;
- if(n===0)return signature?6:-60*w;
- if(n<10)return signature?9:-(role==="ADC"||role==="SUP"?32:20)*w;
+ // 대표픽이어도 현재 메타 밖 라인 픽은 자동 밴픽에서 면제 안 함(사용자 확정 2026-12-02: 자동 밴픽은 메타픽 위주).
+ if(n===0)return -60*w;
+ if(n<10)return -(role==="ADC"||role==="SUP"?32:20)*w;
  return Math.log1p(n)*4.2*w; // 10판≈10점, 100판≈19점, 390판≈25점
 }
 // 봇 듀오 궁합: 프로에서 자주 나온 조합은 가산, 안 나온 조합은 유형에 따라 감점(코그모+니코처럼 안 쓰는 조합은 크게).
@@ -4554,8 +4558,8 @@ function holProDuoRealism(c,role,ownPicks,plan,player){
  const other=(plan?.assign||[]).find(x=>x&&x.role===want&&x.champ.id!==c.id)?.champ||(ownPicks||[]).find(p=>p.id!==c.id&&championRoleHints(p.id).includes(want)&&!championRoleHints(p.id).includes("MID"));
  if(!other)return 0;
  const adc=holProKey(role==="ADC"?c.id:other.id),sup=holProKey(role==="SUP"?c.id:other.id);
- const n=HOL_PRO_DRAFT_2026.duo[adc+"+"+sup]||0,w=holProMetaWeight();
- if(n)return Math.log1p(n)*4.5*w;
+ const n=HOL_PRO_DRAFT_2026.duo[adc+"+"+sup]||0,w=holProMetaWeight(),cal=(HOL_DRAFT_CALIB.duo?.[adc+"+"+sup]||0)*w;
+ if(n)return Math.log1p(n)*4.5*w+cal;
  const hyper=HOL_DUO_HYPER.includes(adc);
  // V5.49: 표에 없는 조합 감점을 조금 올림(아펠+레나타처럼 프로에서 거의 안 나오는 조합이 자주 나오던 문제).
  // V5.49b: 표(2026 프로 상위 60개 조합, 전체 듀오의 75%)에 없는 조합은 확실히 감점. 원딜 자리 챔피언이 프로 원딜 40판 미만이면(세라핀·마법사 원딜) 더 크게.
@@ -4564,6 +4568,11 @@ function holProDuoRealism(c,role,ownPicks,plan,player){
  // 선수 대표픽이면 어색한 조합이라도 덜 깎는다.
  if(player&&(proChampionPreference(player,c,role)||0)>8)pen*=.8;
  return -pen*w;
+}
+// 프로 분포 보정표: 자동 밴픽을 여러 번 돌려 실제 2026 프로 픽·밴·봇듀 비율과 맞도록 맞춘 챔피언별 가감점(scripts/draft-calibrate 결과).
+function holDraftCalib(kind,role,id){
+ const T=kind==="ban"?HOL_DRAFT_CALIB.ban:HOL_DRAFT_CALIB.role?.[role];
+ return (T?.[holProKey(id)]||0)*holProMetaWeight();
 }
 function holProBanRealism(c){const n=HOL_PRO_DRAFT_2026.ban[holProKey(c.id)]||0;return Math.log1p(n)*2.6*holProMetaWeight()}
 // 팀 컬러: 팀마다 고정된 주 성향(70%) + 가끔 다른 성향(30%).
