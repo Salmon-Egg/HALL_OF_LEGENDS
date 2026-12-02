@@ -970,5 +970,7 @@ html body .hol-sp-head .hol-sp-current .hol-sp-logo.is-local{font-size:8px}
 html body .hol-sp-logo[title="레노버"] svg{width:34px;height:34px}
 html body .hol-sp-logo{overflow:hidden}
 html body .hol-sp-logo.is-light{box-shadow:inset 0 0 0 1px #E0E2E6}
-html body .hol-sp-logo img{display:block;width:72%!important;height:72%!important;max-width:none;object-fit:contain}
-html body .hol-sp-logo.is-full img{width:100%!important;height:100%!important;object-fit:cover}
+html body .hol-sp-logo img{display:block;width:26px!important;height:26px!important;max-width:none;object-fit:contain}
+@media (max-width:760px){html body .hol-sp-logo img{width:23px!important;height:23px!important}}
+html body .hol-sp-head .hol-sp-current .hol-sp-logo img{width:18px!important;height:18px!important}
+html body .hol-sp-list .hol-sp-logo.is-full img,html body .hol-sp-head .hol-sp-logo.is-full img{width:100%!important;height:100%!important;object-fit:cover}
