@@ -1,5 +1,5 @@
-const CACHE_NAME="hol-v5-52-locker-talk-v1";
-const CORE=["./","./index.html","./game-base.css","./game.css","./game.js","./career-systems.js","./match-live.js","./match-live.css","./mobile-ui.css","./mobile-ui.js","./menu-tour.css","./menu-tour.js","./locker-talk.css","./locker-talk-data.js","./locker-talk.js","./rift-map.js","./assets/riot-map11/map-data.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
+const CACHE_NAME="hol-v5-53-sponsors-v1";
+const CORE=["./","./index.html","./game-base.css","./game.css","./game.js","./sponsors.js","./career-systems.js","./match-live.js","./match-live.css","./mobile-ui.css","./mobile-ui.js","./menu-tour.css","./menu-tour.js","./locker-talk.css","./locker-talk-data.js","./locker-talk.js","./rift-map.js","./assets/riot-map11/map-data.js","./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 // 이미지는 첫 방문에 한꺼번에 받지 않고, 화면에서 처음 쓸 때 아래 fetch 핸들러가 캐시합니다.
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("hol-")&&k!==CACHE_NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

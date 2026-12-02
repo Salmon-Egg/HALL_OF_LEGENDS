@@ -938,3 +938,33 @@ html body #updateNotice .update-prev>summary::after{content:"▾";transition:tra
 html body #updateNotice .update-prev[open]>summary::after{transform:rotate(180deg)}
 html body #updateNotice .update-prev .update-list{padding:0 10px 10px}
 html body #updateNotice .update-prev .update-list li{background:#fff!important}
+
+/* hol-v553-sponsors: 메인 스폰서 브랜드 로고 */
+html body .hol-sp-list .hol-finance-entry.hol-sp-offer{justify-content:flex-start;gap:12px;padding:10px 0}
+html body .hol-sp-offer .hol-sp-text{flex:1;min-width:0}
+html body .hol-sp-offer .hol-sp-text b{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#20232A;font-size:14px}
+html body .hol-sp-offer .hol-sp-text em{font-style:normal;font-size:10.5px;font-weight:700;color:#737780;background:#F2F3F5;border:1px solid #E0E2E6;border-radius:999px;padding:1px 7px}
+html body .hol-sp-offer .hol-sp-text small{margin-top:3px;color:#737780}
+html body .hol-sp-offer button{flex:none}
+html body .hol-sp-list .hol-finance-entry.hol-sp-offer.is-chosen{background:#FFF5F5;padding:10px;border-radius:10px;border-bottom-color:transparent}
+html body .hol-sp-tag{flex:none;font-size:11px;font-weight:800;color:#fff;background:#c30010;border-radius:999px;padding:3px 10px}
+html body .hol-sp-logo{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--sp,#20232A);color:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+html body .hol-sp-logo svg{width:22px;height:22px;fill:currentColor}
+html body .hol-sp-logo i{font-style:normal;font-weight:900;font-size:16px;letter-spacing:-.02em;line-height:1}
+html body .hol-sp-logo i.len-2{font-size:13px}
+html body .hol-sp-logo.is-local{background:#F2F3F5;color:#737780;font-size:11px;font-weight:800;box-shadow:inset 0 0 0 1px #E0E2E6}
+html body .hol-sp-head .hol-sp-current{display:inline-flex;align-items:center;gap:8px;color:#20232A}
+html body .hol-sp-head .hol-sp-current .hol-sp-logo{width:26px;height:26px;border-radius:7px}
+html body .hol-sp-head .hol-sp-current .hol-sp-logo svg{width:15px;height:15px}
+html body .hol-sp-head .hol-sp-current .hol-sp-logo i{font-size:11px}
+html body .hol-sp-head .hol-sp-current .hol-sp-logo.is-local{font-size:8px}
+@media (min-width:1100px){
+  html body .hol-sp-list{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+  html body .hol-sp-list .hol-finance-entry.hol-sp-offer{border-bottom:1px solid #edf0f3}
+}
+@media (max-width:760px){
+  html body .hol-sp-logo{width:34px;height:34px;border-radius:9px}
+  html body .hol-sp-logo svg{width:19px;height:19px}
+  html body .hol-sp-offer .hol-sp-text b{font-size:13.5px}
+}
+html body .hol-sp-logo[title="레노버"] svg{width:34px;height:34px}
