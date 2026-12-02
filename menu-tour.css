@@ -1,0 +1,36 @@
+/* V5.52 첫 플레이 메뉴 안내 투어 */
+.hol-tour-block{position:fixed;inset:0;z-index:2147482990;background:transparent}
+.hol-tour-ring{position:fixed;z-index:2147482995;pointer-events:none;border:3px solid #c30010;box-shadow:0 0 0 4px rgba(195,0,16,.22),0 0 0 9999px rgba(16,18,24,.58);transition:left .22s ease,top .22s ease,width .22s ease,height .22s ease,opacity .15s;box-sizing:border-box}
+.hol-tour-card{position:fixed;z-index:2147483000;width:min(340px,calc(100vw - 24px));box-sizing:border-box;padding:18px 18px 14px;border-radius:16px;background:#fff;color:#20232A;border:1px solid #E0E2E6;box-shadow:0 18px 44px rgba(16,18,24,.28);font-family:inherit;text-align:left;transition:left .22s ease,top .22s ease}
+.hol-tour-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.hol-tour-kicker{font-size:12px;font-weight:800;letter-spacing:.02em;color:#c30010}
+.hol-tour-count{font-size:12px;font-weight:800;color:#fff;background:#c30010;border-radius:999px;padding:3px 9px;font-variant-numeric:tabular-nums}
+.hol-tour-title{margin:0 0 6px!important;font-size:19px!important;font-weight:800!important;color:#20232A!important;line-height:1.3!important;letter-spacing:0!important;text-transform:none!important;background:none!important;-webkit-text-fill-color:#20232A!important}
+.hol-tour-text{margin:0 0 12px!important;font-size:14px!important;line-height:1.55!important;color:#4a4e57!important;word-break:keep-all}
+.hol-tour-dots{display:flex;gap:4px;margin-bottom:12px}
+.hol-tour-dots i{flex:1;height:3px;border-radius:3px;background:#E0E2E6}
+.hol-tour-dots i.done{background:#e8a3a8}.hol-tour-dots i.on{background:#c30010}
+.hol-tour-actions{display:flex;align-items:center;gap:6px}
+.hol-tour-gap{flex:1}
+html:root body .hol-tour-card button{all:unset!important;box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important;font-family:inherit!important;font-size:14px!important;font-weight:700!important;border-radius:10px!important;padding:9px 14px!important;line-height:1.2!important;-webkit-tap-highlight-color:transparent;box-shadow:none!important;text-shadow:none!important;width:auto!important;min-height:0!important;margin:0!important}
+html:root body .hol-tour-card button.hol-tour-skip{padding:9px 4px!important;color:#737780!important;font-weight:600!important;background:transparent!important}
+html:root body .hol-tour-card button.hol-tour-prev{background:#F2F3F5!important;color:#20232A!important}
+html:root body .hol-tour-card button.hol-tour-prev:disabled{opacity:.45!important;cursor:default!important}
+html:root body .hol-tour-card button.hol-tour-next{background:#b3262f!important;color:#fff!important;min-width:76px!important}
+html:root body .hol-tour-card button:focus-visible{outline:2px solid #c30010!important;outline-offset:2px!important}
+.hol-tour-card-side::before{content:"";position:absolute;left:-7px;top:50%;width:12px;height:12px;margin-top:-6px;background:#fff;border-left:1px solid #E0E2E6;border-bottom:1px solid #E0E2E6;transform:rotate(45deg)}
+/* 투어 중엔 더보기 시트가 블록 레이어 위로 보이도록(클릭은 막힘) */
+body.hol-tour-on .hol-more-scrim{display:none!important}
+/* 다시 보기 버튼: 데스크톱 사이드바 아래 */
+html:root body nav#dock .hol-tour-replay{all:unset!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;width:auto!important;margin:0 12px auto!important;padding:8px 10px!important;border-radius:10px!important;font-size:12px!important;font-weight:600!important;color:#737780!important;background:transparent!important;cursor:pointer!important;font-family:inherit!important;flex:0 0 auto!important}
+html:root body nav#dock .hol-tour-replay:hover{background:#ECEDF0!important;color:#20232A!important}
+@media (min-width:761px),(orientation:landscape){html:root body nav#dock.dock:has(.hol-tour-replay)>.dock-inner{margin-bottom:6px!important}}
+html body nav#dock.hidden .hol-tour-replay{display:none!important}
+.hol-tour-replay-sheet{display:none}
+html body.hol-landscape-nav nav#dock .hol-tour-replay span{display:none}
+@media (max-width:760px) and (orientation:portrait){
+  html:root body nav#dock .hol-tour-replay{display:none!important}
+  html:root body .hol-more-sheet button.hol-tour-replay-sheet{all:unset!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;width:100%!important;margin-top:10px!important;padding:11px 10px!important;border-radius:16px!important;background:#F2F3F5!important;color:#737780!important;font-size:13px!important;font-weight:700!important;font-family:inherit!important;cursor:pointer!important;box-shadow:none!important;text-shadow:none!important}
+  .hol-tour-card{padding:16px 16px 12px;border-radius:22px}
+  .hol-tour-title{font-size:18px!important}
+}
