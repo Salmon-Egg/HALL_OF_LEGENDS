@@ -66,7 +66,7 @@ function rerouteLive(){
  chans.forEach(c=>{if(c.gain)return;route(c);if(!c.gain)return;const v=voices.find(x=>x.c===c&&!x.dead);if(v){clearInterval(v.iv);c.gain.gain.value=v.level;v.el.volume=1}});
  applyMaster(true);
 }
-function dbg(){const d=document.getElementById("holBgmDbg");if(!d)return;if(!IOS&&!/bgmdebug/.test(location.search)){d.hidden=true;return}d.hidden=false;const vs=voices.filter(v=>!v.dead);d.textContent="진단: "+(VOL_OK?"el":master?"wa":"none")+" · ctx "+(ctx?ctx.state:"없음")+" · 연결 "+chans.filter(c=>c.gain).length+"/"+chans.length+" · 재생 "+vs.filter(v=>v.c.gain).length+"/"+vs.length+(window.__bgmErr?" · 오류 "+window.__bgmErr:"")}
+function dbg(){const d=document.getElementById("holBgmDbg");if(!d)return;if(!/bgmdebug/.test(location.search)){d.hidden=true;return}d.hidden=false;const vs=voices.filter(v=>!v.dead);d.textContent="진단: "+(VOL_OK?"el":master?"wa":"none")+" · ctx "+(ctx?ctx.state:"없음")+" · 연결 "+chans.filter(c=>c.gain).length+"/"+chans.length+" · 재생 "+vs.filter(v=>v.c.gain).length+"/"+vs.length+(window.__bgmErr?" · 오류 "+window.__bgmErr:"")}
 function masterLevel(){return cfg.muted?0:Math.max(0,Math.min(1,cfg.vol))}
 function applyMaster(now){
  if(master){const t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(masterLevel(),t,now?0.001:0.08)}
