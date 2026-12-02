@@ -169,7 +169,7 @@ function ui(){
 #holBgmNow{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #eceef1;padding-top:8px}
 #holBgmNow[hidden]{display:none}
 #holBgmNow small{color:#6b7380;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#holBgmPop input{width:auto;flex:1 1 70px;min-width:60px;accent-color:#b3262f}
+#holBgmWarn{flex:1 0 100%;font-size:11px;line-height:1.35;color:#737780}#holBgmWarn[hidden]{display:none}#holBgmPop input{width:auto;flex:1 1 70px;min-width:60px;accent-color:#b3262f}
 #holBgmPop button{border:1px solid #d8dce2!important;background:#f5f5f3!important;border-radius:8px!important;padding:6px 10px!important;font:inherit;font-size:12px!important;color:#303640!important;cursor:pointer;min-height:0!important;box-shadow:none!important;width:auto!important}
 #holBgm[hidden]{display:none}
 #holBgm.in-head{position:relative!important;left:auto!important;bottom:auto!important;top:auto!important;right:auto!important;z-index:5;margin-left:auto;margin-right:10px;flex:0 0 auto}
@@ -184,18 +184,18 @@ body.has-side-nav #holBgm{left:calc(10px + env(safe-area-inset-left))}
  const on=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
  const off=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><path d="M3 3l18 18"/></svg>`;
  const box=document.createElement("div");box.id="holBgm";
- box.innerHTML=`<div id="holBgmPop" hidden><span>배경음악</span><input type="range" min="0" max="100" step="1" aria-label="배경음악 볼륨"><button type="button" id="holBgmMute"></button><div id="holBgmNow"><small></small><button type="button" id="holBgmNext" aria-label="다음 곡">다음 곡 ⏭</button></div></div><button type="button" id="holBgmBtn" aria-haspopup="true" aria-expanded="false"></button>`;
+ box.innerHTML=`<div id="holBgmPop" hidden><span>배경음악</span><input type="range" min="0" max="100" step="1" aria-label="배경음악 볼륨"><button type="button" id="holBgmMute"></button><small id="holBgmWarn" hidden>이 브라우저는 음악 볼륨 조절을 지원하지 않아요. 휴대폰 볼륨 버튼이나 끄기를 써 주세요.</small><div id="holBgmNow"><small></small><button type="button" id="holBgmNext" aria-label="다음 곡">다음 곡 ⏭</button></div></div><button type="button" id="holBgmBtn" aria-haspopup="true" aria-expanded="false"></button>`;
  document.body.appendChild(box);
  const btn=box.querySelector("#holBgmBtn"),pop=box.querySelector("#holBgmPop"),rng=pop.querySelector("input"),mute=pop.querySelector("#holBgmMute"),now=pop.querySelector("#holBgmNow"),nowT=now.querySelector("small"),next=pop.querySelector("#holBgmNext");
  const paintNow=()=>{const list=Array.isArray(TRACKS[scene]);now.hidden=!list||!want;nowT.textContent=nowPlaying()?"♪ "+nowPlaying():""};onTrack=()=>setTimeout(paintNow,0);
  next.addEventListener("click",e=>{e.stopPropagation();skip();paintNow()});
- const paint=()=>{const isOff=cfg.muted||cfg.vol<=0;box.classList.toggle("off",isOff);btn.innerHTML=isOff?off:on;btn.setAttribute("aria-label",isOff?"배경음악 꺼짐":"배경음악 켜짐");mute.textContent=cfg.muted?"켜기":"끄기";rng.value=Math.round(cfg.vol*100)};
+ const paint=()=>{const isOff=cfg.muted||cfg.vol<=0;box.classList.toggle("off",isOff);btn.innerHTML=isOff?off:on;btn.setAttribute("aria-label",isOff?"배경음악 꺼짐":"배경음악 켜짐");mute.textContent=cfg.muted?"켜기":"끄기";rng.value=Math.round(cfg.vol*100);const w=box.querySelector("#holBgmWarn");if(w)w.hidden=VOL_OK||!!master||!unlocked};
  paint();place();
  btn.addEventListener("click",e=>{e.stopPropagation();paintNow();pop.hidden=!pop.hidden;btn.setAttribute("aria-expanded",String(!pop.hidden))});
  mute.addEventListener("click",()=>{cfg.muted=!cfg.muted;if(!cfg.muted&&cfg.vol<=0)cfg.vol=.55;saveCfg();paint();applyMaster();sync()});
- rng.addEventListener("input",()=>{cfg.vol=rng.value/100;if(cfg.vol>0&&cfg.muted)cfg.muted=false;saveCfg();paint();applyMaster();sync()});
+ rng.addEventListener("input",()=>{if(!ctx)setupCtx();if(ctx&&ctx.state!=="running")ctx.resume().then(rerouteLive).catch(()=>{});else rerouteLive();cfg.vol=rng.value/100;if(cfg.vol>0&&cfg.muted)cfg.muted=false;saveCfg();paint();applyMaster();sync()});
  document.addEventListener("click",e=>{if(!pop.hidden&&!box.contains(e.target)){pop.hidden=true;btn.setAttribute("aria-expanded","false")}});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{ui();watch()});else{ui();watch()}
-window.holBgm={skip,get scene(){return scene},get voices(){return voices.map(v=>({src:v.src,t:+v.el.currentTime.toFixed(1),lvl:v.level,paused:v.el.paused,webaudio:!!v.c.gain,_el:v.el}))},get ctx(){return ctx&&ctx.state},get cfg(){return cfg},tracks:TRACKS};
+window.holBgm={skip,get scene(){return scene},get voices(){return voices.map(v=>({src:v.src,t:+v.el.currentTime.toFixed(1),lvl:v.level,paused:v.el.paused,webaudio:!!v.c.gain,_el:v.el}))},get ctx(){return ctx&&ctx.state},get mode(){return VOL_OK?"element":master?"webaudio":"none"},get audioSession(){return !!navigator.audioSession},get cfg(){return cfg},tracks:TRACKS};
 })();
