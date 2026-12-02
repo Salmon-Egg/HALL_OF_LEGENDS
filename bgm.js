@@ -56,7 +56,7 @@ function unlockChans(){ // 클릭 순간마다 아직 안 풀린 채널을 무�
 }
 function route(c){ // Web Audio 연결(볼륨·페이드가 iOS에서도 되게). 컨텍스트가 실제로 돌 때만.
  if(c.gain||!ctx||ctx.state!=="running")return;
- try{const n=ctx.createMediaElementSource(c.el);c.gain=ctx.createGain();c.gain.gain.value=0;n.connect(c.gain);c.gain.connect(master)}catch(e){c.gain=null}
+ try{const n=ctx.createMediaElementSource(c.el);c.gain=ctx.createGain();c.gain.gain.value=0;n.connect(c.gain);c.gain.connect(master)}catch(e){c.gain=null;window.__bgmErr=String(e&&e.name||e).slice(0,40)}
 }
 /* 첫 탭 때는 컨텍스트가 아직 suspended라 첫 곡이 Web Audio 없이 재생됨 → iOS에선 그 곡이 끝날 때까지 볼륨이 안 먹었음.
    컨텍스트가 running이 되는 순간 이미 재생 중인 채널도 GainNode로 옮겨서 바로 볼륨이 먹게 함. */
@@ -65,6 +65,7 @@ function rerouteLive(){
  chans.forEach(c=>{if(c.gain)return;route(c);if(!c.gain)return;const v=voices.find(x=>x.c===c&&!x.dead);if(v){clearInterval(v.iv);c.gain.gain.value=v.level;v.el.volume=1}});
  applyMaster(true);
 }
+function dbg(){const d=document.getElementById("holBgmDbg");if(!d)return;if(!IOS&&!/bgmdebug/.test(location.search)){d.hidden=true;return}d.hidden=false;const vs=voices.filter(v=>!v.dead);d.textContent="진단: "+(VOL_OK?"el":master?"wa":"none")+" · ctx "+(ctx?ctx.state:"없음")+" · 연결 "+chans.filter(c=>c.gain).length+"/"+chans.length+" · 재생 "+vs.filter(v=>v.c.gain).length+"/"+vs.length+(window.__bgmErr?" · 오류 "+window.__bgmErr:"")}
 function masterLevel(){return cfg.muted?0:Math.max(0,Math.min(1,cfg.vol))}
 function applyMaster(now){
  if(master){const t=ctx.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(masterLevel(),t,now?0.001:0.08)}
@@ -165,11 +166,11 @@ function ui(){
 #holBgm.off #holBgmBtn{color:#9aa3af}
 #holBgmPop{position:absolute;z-index:70;font-size:12px;left:0;bottom:46px;background:#fff;border:1px solid #d8dce2;border-radius:12px;box-shadow:0 8px 24px rgba(30,38,50,.18);padding:10px 12px;display:flex;align-items:center;gap:10px;white-space:nowrap;color:#303640}
 #holBgmPop[hidden]{display:none}
-#holBgmPop{flex-wrap:wrap;max-width:min(300px,calc(100vw - 24px))}
+#holBgmPop{flex-wrap:wrap;width:min(280px,calc(100vw - 24px));max-width:min(280px,calc(100vw - 24px));box-sizing:border-box}#holBgmPop>span{flex:0 0 auto}#holBgmPop #holBgmMute{flex:0 0 48px!important;width:48px!important;text-align:center;padding:6px 0!important}#holBgmPop #holBgmNext{flex:0 0 auto!important}#holBgmNow small{flex:1 1 auto;min-width:0;display:block}#holBgmNow small>span{display:inline-block;white-space:nowrap}#holBgmNow small.mq>span{padding-right:32px;animation:holBgmMq var(--mqd,8s) linear infinite}@keyframes holBgmMq{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(var(--mqx,0))}}#holBgmDbg{flex:1 0 100%;font-size:10px;color:#9aa3af;white-space:normal}#holBgmDbg[hidden]{display:none}
 #holBgmNow{flex-basis:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #eceef1;padding-top:8px}
 #holBgmNow[hidden]{display:none}
 #holBgmNow small{color:#6b7380;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#holBgmWarn{flex:1 0 100%;font-size:11px;line-height:1.35;color:#737780}#holBgmWarn[hidden]{display:none}#holBgmPop input{width:auto;flex:1 1 70px;min-width:60px;accent-color:#b3262f}
+#holBgmWarn{flex:1 0 100%;font-size:11px;line-height:1.35;color:#737780}#holBgmWarn[hidden]{display:none}#holBgmPop input{width:auto;flex:1 1 0;min-width:0;accent-color:#b3262f}
 #holBgmPop button{border:1px solid #d8dce2!important;background:#f5f5f3!important;border-radius:8px!important;padding:6px 10px!important;font:inherit;font-size:12px!important;color:#303640!important;cursor:pointer;min-height:0!important;box-shadow:none!important;width:auto!important}
 #holBgm[hidden]{display:none}
 #holBgm.in-head{position:relative!important;left:auto!important;bottom:auto!important;top:auto!important;right:auto!important;z-index:5;margin-left:auto;margin-right:10px;flex:0 0 auto}
@@ -184,12 +185,12 @@ body.has-side-nav #holBgm{left:calc(10px + env(safe-area-inset-left))}
  const on=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`;
  const off=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><path d="M3 3l18 18"/></svg>`;
  const box=document.createElement("div");box.id="holBgm";
- box.innerHTML=`<div id="holBgmPop" hidden><span>배경음악</span><input type="range" min="0" max="100" step="1" aria-label="배경음악 볼륨"><button type="button" id="holBgmMute"></button><small id="holBgmWarn" hidden>이 브라우저는 음악 볼륨 조절을 지원하지 않아요. 휴대폰 볼륨 버튼이나 끄기를 써 주세요.</small><div id="holBgmNow"><small></small><button type="button" id="holBgmNext" aria-label="다음 곡">다음 곡 ⏭</button></div></div><button type="button" id="holBgmBtn" aria-haspopup="true" aria-expanded="false"></button>`;
+ box.innerHTML=`<div id="holBgmPop" hidden><span>배경음악</span><input type="range" min="0" max="100" step="1" aria-label="배경음악 볼륨"><button type="button" id="holBgmMute"></button><small id="holBgmDbg" hidden></small><small id="holBgmWarn" hidden>이 브라우저는 음악 볼륨 조절을 지원하지 않아요. 휴대폰 볼륨 버튼이나 끄기를 써 주세요.</small><div id="holBgmNow"><small></small><button type="button" id="holBgmNext" aria-label="다음 곡">다음 곡 ⏭</button></div></div><button type="button" id="holBgmBtn" aria-haspopup="true" aria-expanded="false"></button>`;
  document.body.appendChild(box);
  const btn=box.querySelector("#holBgmBtn"),pop=box.querySelector("#holBgmPop"),rng=pop.querySelector("input"),mute=pop.querySelector("#holBgmMute"),now=pop.querySelector("#holBgmNow"),nowT=now.querySelector("small"),next=pop.querySelector("#holBgmNext");
- const paintNow=()=>{const list=Array.isArray(TRACKS[scene]);now.hidden=!list||!want;nowT.textContent=nowPlaying()?"♪ "+nowPlaying():""};onTrack=()=>setTimeout(paintNow,0);
+ const paintNow=()=>{const list=Array.isArray(TRACKS[scene]);now.hidden=!list||!want;const t=nowPlaying()?"♪ "+nowPlaying():"";nowT.classList.remove("mq");nowT.innerHTML="";const sp=document.createElement("span");sp.textContent=t;nowT.appendChild(sp);requestAnimationFrame(()=>{const over=sp.scrollWidth-nowT.clientWidth;if(over>2){nowT.style.setProperty("--mqx",-(over+4)+"px");nowT.style.setProperty("--mqd",Math.max(5,over/18+3)+"s");nowT.classList.add("mq")}});dbg()};onTrack=()=>setTimeout(paintNow,0);
  next.addEventListener("click",e=>{e.stopPropagation();skip();paintNow()});
- const paint=()=>{const isOff=cfg.muted||cfg.vol<=0;box.classList.toggle("off",isOff);btn.innerHTML=isOff?off:on;btn.setAttribute("aria-label",isOff?"배경음악 꺼짐":"배경음악 켜짐");mute.textContent=cfg.muted?"켜기":"끄기";rng.value=Math.round(cfg.vol*100);const w=box.querySelector("#holBgmWarn");if(w)w.hidden=VOL_OK||!!master||!unlocked};
+ const paint=()=>{const isOff=cfg.muted||cfg.vol<=0;box.classList.toggle("off",isOff);btn.innerHTML=isOff?off:on;btn.setAttribute("aria-label",isOff?"배경음악 꺼짐":"배경음악 켜짐");mute.textContent=cfg.muted?"켜기":"끄기";rng.value=Math.round(cfg.vol*100);const w=box.querySelector("#holBgmWarn");if(w)w.hidden=VOL_OK||!!master||!unlocked;dbg()};
  paint();place();
  btn.addEventListener("click",e=>{e.stopPropagation();paintNow();pop.hidden=!pop.hidden;btn.setAttribute("aria-expanded",String(!pop.hidden))});
  mute.addEventListener("click",()=>{cfg.muted=!cfg.muted;if(!cfg.muted&&cfg.vol<=0)cfg.vol=.55;saveCfg();paint();applyMaster();sync()});
