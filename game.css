@@ -1015,3 +1015,6 @@ html body .finance-trend-legend .cash-dot{background:#20232A}
 html body .finance-trend-legend small{flex-basis:100%;color:#737780}
 html body .hol-finance-chart .finance-trend-svg.hol-fin-line{max-width:760px;margin:6px auto 0}
 html body .hol-finance-chart .fin-chart-title{font-size:15px;color:#20232A}
+/* 가용 금액 카드는 회색(마이너스일 때만 빨강) */
+html body .hol-outlook .hol-outlook-available:not(.is-negative){background:#F2F3F5!important;border:1px solid #C9CED6!important}
+html body .hol-outlook .hol-outlook-available:not(.is-negative) b{color:#20232A!important}
