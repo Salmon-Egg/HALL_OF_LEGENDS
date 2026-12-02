@@ -2755,7 +2755,8 @@ function finalizeDraft(d,ours,theirs){
  const objectiveEdge=(Number(paceProfile.objective||0)-Number(enemyPaceProfile.objective||0))*.42;
  const draftEdge=compEdge+metaEdge+masteryEdge+roleEdge+matchupEdge+tempoEdge+objectiveEdge;
  // 양쪽 같은 기준으로만 비교한다(내 쪽 숙련도·밴 점수만 더하던 쏠림 제거).
- const bonus=Math.max(-18,Math.min(18,draftEdge+proDataEdge));
+ // 하한은 -25(이상한 밴픽은 더 크게 손해), 상한 +18은 그대로(정상 밴픽 밸런스 유지).
+ const bonus=Math.max(-25,Math.min(18,draftEdge+proDataEdge));
  // 밴픽 노트: 노트에 적어 둔 챔피언을 실제로 가져가면, 그 선수가 잘 다루는 챔피언일수록 추가 이득.
  ensureDraftNotes();
  const noteRows=ours.map((c,i)=>{const hit=!!c&&(state.draftNotes[POS[i]]||[]).includes(c.id);return hit?{role:POS[i],champion:c.name,mastery:masteryRows[i].score}:null}).filter(Boolean);
@@ -3073,7 +3074,8 @@ function* simulateMatchSteps(m,live=null){
  // 밴: 상대 선수가 잘 다루는 챔피언을 밴할수록 우리 쪽 이득, 반대면 손해
  const banEdge=(()=>{try{const b=draft.bans||{},s=draft.side||"blue",o=s==="blue"?"red":"blue";const val=(list,ros)=>(list||[]).reduce((t,c)=>t+Math.max(0,...ros.map((p,i)=>getChampionMastery(p.n,c,POS[i],p.r||85)-72)),0)*.03;return val(b[s],enemyRoster)-val(b[o],myRoster)}catch(e){return 0}})();
  // draft.bonus에는 조합·메타·숙련·포지션·프로데이터가 이미 합산돼 있으므로 한 번만 반영. 같은 전력에서 최상 드래프트 승률이 약 70%가 되도록 맞춘 비중.
- const draftEdge=Math.max(-10,Math.min(10,Number(draft.bonus)||0))*.2;
+ // 음수 쪽은 -25까지 그대로 반영(이상한 밴픽 손해), 양수 쪽은 +10 상한 유지(최상 드래프트 승률 약 70%).
+ const draftEdge=Math.max(-25,Math.min(10,Number(draft.bonus)||0))*.2;
  // 경기별 컨디션 변수: 전력 차가 몇 점만 나도 승률이 100%에 가까워지던 문제를 막는다.
  // 표준편차 HOL_MATCH_FORM_SD 점의 정규분포. 전력 차 4점이면 약 70%, 8점이면 약 85%, 15점이면 약 97%.
  const form=(()=>{let u=0,v=0;while(!u)u=R();while(!v)v=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)*(typeof HOL_MATCH_FORM_SD==="number"?HOL_MATCH_FORM_SD:7)})();
@@ -3111,7 +3113,7 @@ function* simulateMatchSteps(m,live=null){
  let G=0,t=0,fb=0,ended=-1,nextDrg=5,nextBaron=20,herald=0,soul=-1,soulT=0,elder=0,firstTower=0;
  const drg=[0,0],tw=[0,0],buff=[0,0],bar=[0,0],eld=[0,0],hd=[0,0],gh=[0];
  // 실시간 경기는 밴픽 영향이 빠른 경기보다 약하게 나와 이전 비중(.5)만큼 보정한다.
- if(live)live.bind({ctx,myRoster,enemyRoster,draft,mine,theirs,base:base+Math.max(-10,Math.min(10,Number(draft.bonus)||0))*.12,K,D,A,k,events:ev,teams:[myLabel,oppLabel]});
+ if(live)live.bind({ctx,myRoster,enemyRoster,draft,mine,theirs,base:base+Math.max(-25,Math.min(10,Number(draft.bonus)||0))*.12,K,D,A,k,events:ev,teams:[myLabel,oppLabel]});
  for(t=1;(live||t<=52)&&ended<0;t++){
   if(live){
    for(let second=0;second<60;second++){
