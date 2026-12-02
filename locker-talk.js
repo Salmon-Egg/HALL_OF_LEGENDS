@@ -381,9 +381,9 @@ function close(){
 }
 function footer(extra=""){
  const s=S();
- return `<footer class="ht-foot"><label class="ht-auto"><input type="checkbox" id="htAuto" ${s.auto?"checked":""}> 경기 후 자동으로 건너뛰기</label>${extra}</footer>`;
+ return `<footer class="ht-foot">${extra}</footer>`;
 }
-function bindFooter(){const a=document.getElementById("htAuto");if(a)a.onchange=()=>{S().auto=a.checked;try{save()}catch(e){}}}
+function bindFooter(){}
 
 function showLocker(){
  const c=current.c,ph=c.win?`예: ${c.mvp||"Faker"} 오늘 한타 최고였다!`:`예: 괜찮아, 다음 경기에서 갚아주자`;
@@ -421,7 +421,7 @@ function finish(){
 }
 function open(m,r){
  if(!hasState()||current)return;
- const s=S();if(s.auto)return;
+ const s=S();delete s.auto; // 예전 "자동 건너뛰기" 저장값은 무시(이번 경기만 건너뛰기만 남김)
  const c=context(m,r);
  const entry={season:state.season,stage:c.stage,label:String(m?.label||""),opp:c.opp,score:c.score,win:c.win,locker:null,qa:[]};
  const root=document.createElement("div");root.className="ht-overlay";root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");root.setAttribute("aria-label","라커룸 토크와 인터뷰");
