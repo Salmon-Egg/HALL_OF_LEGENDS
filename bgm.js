@@ -38,7 +38,8 @@ const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQAC
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const chans=[];
 // audio.volume이 먹는 브라우저(크롬·사파리 데스크톱·안드로이드)는 Web Audio 없이 그냥 재생. iOS만 볼륨용으로 Web Audio 사용.
-const VOL_OK=(()=>{try{const a=new Audio();a.volume=.5;return Math.abs(a.volume-.5)<.01}catch(e){return false}})();
+// 최신 iOS는 volume 값을 읽으면 바꾼 값이 나오지만 실제 소리는 안 바뀜 → iOS는 무조건 Web Audio로.
+const VOL_OK=!IOS&&(()=>{try{const a=new Audio();a.volume=.5;return Math.abs(a.volume-.5)<.01}catch(e){return false}})();
 function setupCtx(){
  if(ctx||!(window.AudioContext||window.webkitAudioContext))return;
  // iOS: 무음 스위치가 켜져 있으면 Web Audio 소리가 꺼짐. audioSession(사파리 16.4+)이 없으면 Web Audio를 쓰지 않음.
