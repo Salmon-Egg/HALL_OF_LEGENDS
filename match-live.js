@@ -299,6 +299,7 @@ function holMatchResultMarkup(m,r){
   const ticks=[];for(let t=step;t<mins;t+=step)ticks.push(`<line x1="${x(t)}" y1="0" x2="${x(t)}" y2="${H}"/><text x="${x(t)}" y="${H+16}">${t}</text>`);
   return `<svg class="hol-bc-gold-chart" viewBox="0 -4 ${W} ${H+24}" role="img" aria-label="분당 골드 차이 그래프. 최대 ${kText(top)}"><defs><clipPath id="${id}-up"><rect x="0" y="-4" width="${W}" height="${mid+4}"/></clipPath><clipPath id="${id}-down"><rect x="0" y="${mid}" width="${W}" height="${mid}"/></clipPath></defs><g class="grid">${ticks.join("")}</g><line class="zero" x1="0" y1="${mid}" x2="${W}" y2="${mid}"/><polygon class="ours" clip-path="url(#${id}-up)" points="${area}"/><polygon class="theirs" clip-path="url(#${id}-down)" points="${area}"/><polyline class="edge" points="${line}"/><text class="cap" x="4" y="12">+${kText(top)}</text><text class="cap" x="4" y="${H-4}">-${kText(top)}</text><text class="cap end" x="${W-4}" y="${H+16}">${mins}분</text></svg>`;
  };
+ const bans=d=>{if(!d?.bans)return "";const ourSide=d.side==="red"?"red":"blue",list=side=>(d.bans[side]||[]).filter(Boolean),pic=c=>`<img src="${safe(c.img||DD_PLACEHOLDER)}" alt="${safe(c.name||"")}" title="${safe(c.name||"")}" onerror="ddImgFix(this)">`,cell=side=>list(side).length?list(side).map(pic).join(""):"<b>—</b>";return `<div class="hol-bc-stat bans"><span class="l">${cell(ourSide)}</span><b>밴</b><span class="r">${cell(ourSide==="red"?"blue":"red")}</span></div>`;};
  const statPanel=(set,index)=>{
   const st=set.stats||{},ourGold=Number.isFinite(set.gold)?set.gold:null,theirGold=Number.isFinite(set.enemyGold)?set.enemyGold:null;
   const row=(label,left,right,cls="")=>`<div class="hol-bc-stat ${cls}"><span class="l">${left}</span><b>${label}</b><span class="r">${right}</span></div>`;
@@ -310,7 +311,8 @@ function holMatchResultMarkup(m,r){
    st.heralds?row("전령",count(st.heralds[0],"riftherald","협곡의 전령"),count(st.heralds[1],"riftherald","협곡의 전령"),"icons"):"",
    st.dragons?row("드래곤",dragons(0),dragons(1),"icons"):"",
    st.elders?row("장로",count(st.elders[0],"dragon_elder","장로 드래곤"),count(st.elders[1],"dragon_elder","장로 드래곤"),"icons"):"",
-   st.barons?row("바론",count(st.barons[0],"baron","내셔 남작"),count(st.barons[1],"baron","내셔 남작"),"icons"):""].join("");
+   st.barons?row("바론",count(st.barons[0],"baron","내셔 남작"),count(st.barons[1],"baron","내셔 남작"),"icons"):"",
+   bans(set.draft)].join("");
   const dmg=st.damage||[[],[]],maxDmg=Math.max(1,...dmg.flat());
   const dmgSide=(side,i)=>{const list=(side?set.opponentRows:set.playerRows)||(side?enemyRows:rows),row=list[i],sd=set.draft||r.draft,champ=(side?sd?.theirs:sd?.ours)?.[i],value=dmg[side]?.[i]||0;return `<div class="hol-bc-dmg-side ${side?"theirs":"ours"}">${champ?.img?`<img src="${safe(champ.img)}" alt="" onerror="ddImgFix(this)">`:"<i></i>"}<div><span><strong>${safe(row?.p?.n||POS[i])}</strong><b>${kText(value)}</b></span><i style="--w:${(value/maxDmg*100).toFixed(1)}%"></i></div></div>`;};
   const damage=dmg[0]?.length?`<section class="hol-bc-panel hol-bc-damage"><h3>챔피언 딜량</h3>${POS.map((pos,i)=>`<div class="hol-bc-dmg-row">${dmgSide(0,i)}${dmgSide(1,i)}</div>`).join("")}</section>`:"";
@@ -375,11 +377,16 @@ function showLiveMatch(m){
   if(wins<target&&losses<target){
    $("liveAnnouncement").textContent=`${result.win?state.club:m.opponent} ${session.results.length}세트 승리. 피어리스 밴픽으로 다음 세트를 준비합니다.`;
    // 피어리스: 다음 세트는 새로 밴픽하고, 지금까지 양 팀이 쓴 챔피언은 잠긴다.
+   // 넥서스 파괴 장면을 잠깐 보여준 뒤 세트 결과 화면 → 버튼을 눌러야 다음 세트 밴픽.
    session.between=2.5;session.nextSet=()=>{
     session.done=true;cancelAnimationFrame(session.frame);holLiveSession=null;
-    holSeriesPending={m,results:session.results};
-    const locked=session.results.flatMap(r=>holDraftChampionIds(r.draft));
-    holOpenDraft(m,{locked,side:holSeriesNextSide(result),game:session.results.length+1});
+    const results=session.results;
+    holSeriesPending={m,results};
+    const openNext=()=>{
+     const locked=results.flatMap(r=>holDraftChampionIds(r.draft));
+     holOpenDraft(m,{locked,side:holSeriesNextSide(result),game:results.length+1});
+    };
+    try{holShowSetResult(m,results,target,openNext);}catch(error){console.error("Set result render error",error);openNext();}
    };return;
   }
   session.done=true;cancelAnimationFrame(session.frame);holLiveSession=null;
@@ -406,6 +413,28 @@ function showLiveMatch(m){
   if(!session.done)session.frame=requestAnimationFrame(tick);
  };
  try{startSet();$("livePause").focus();session.frame=requestAnimationFrame(tick);}catch(error){fail(error);}
+}
+
+/* 다전제 중간 세트 결과(방송 세트 결과 화면). 점수는 시리즈 스코어, 승패·기록·MVP는 방금 끝난 세트 기준. */
+function holShowSetResult(m,results,target,onNext){
+ const last=results.at(-1),n=results.length,wins=results.filter(r=>r.win).length,losses=n-wins;
+ const series=holLiveSeriesResult(results,m);
+ const r={...series,win:last.win,score:`${wins}-${losses}`,duration:last.duration,playerRows:last.playerRows,opponentRows:last.opponentRows,mvp:last.mvp,draft:last.draft,events:last.events||series.events};
+ setModalMode("result");
+ const body=$("matchBody");$("closeMatch").classList.add("hidden");
+ body.innerHTML=holMatchResultMarkup(m,r);
+ const root=body.querySelector(".hol-bc");root.classList.add("is-set-result");
+ if(wins===losses&&wins===target-1&&target>=3)root.dataset.decider="1";
+ const time=root.querySelector(".hol-bc-time small");if(time)time.textContent=`${n}세트 종료 · ${target}선승`;const clock=root.querySelector(".hol-bc-time strong");if(clock)clock.textContent=`${last.duration}분`;
+ const pogLabel=root.querySelector(".hol-bc-pog-info>span");if(pogLabel)pogLabel.textContent=`${n}세트 MVP`;root.querySelector(".hol-bc-pog")?.setAttribute("aria-label",`${n}세트 MVP`);
+ root.querySelectorAll(".hol-result-details").forEach(el=>el.remove());
+ const action=body.querySelector(".hol-result-action"),btn=$("resultContinue");
+ btn.id="setResultNext";btn.textContent=`${n+1}세트 밴픽으로`;
+ $("matchModal").querySelector(".modal-head").append(action);
+ btn.onclick=()=>{btn.disabled=true;onNext();};
+ showMatchOutcomeSplash({win:last.win});
+ const kicker=document.querySelector("#matchOutcomeSplash .match-outcome-kicker");if(kicker)kicker.textContent=`GAME ${n} ${last.win?"VICTORY":"DEFEAT"}`;
+ btn.focus();
 }
 
 function holLiveClock(second){return `${String(Math.floor(second/60)).padStart(2,"0")}:${String(Math.floor(second%60)).padStart(2,"0")}`;}

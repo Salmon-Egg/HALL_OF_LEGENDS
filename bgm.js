@@ -121,7 +121,7 @@ function detect(){
  const ov=document.getElementById("matchOverlay"),md=document.getElementById("matchModal");
  if(ov&&md&&!ov.classList.contains("hidden")){
   const m=md.dataset.mode;
-  if(m==="draft"){if(document.querySelector("#draftMain .hol-pc"))return"pickdone";return isDecider()?"decider":"draft"}if(m==="live")return"live";if(m==="result")return"result";
+  if(m==="draft"){if(document.querySelector("#draftMain .hol-pc"))return"pickdone";return isDecider()?"decider":"draft"}if(m==="live")return"live";if(m==="result")return document.querySelector("#matchBody .hol-bc[data-decider]")?"decider":"result";
  }
  return"menu";
 }
@@ -138,7 +138,7 @@ function watch(){
  if(!ov||!md)return setTimeout(watch,500);
  const mo=new MutationObserver(onDom);
  mo.observe(ov,{attributes:true,attributeFilter:["class"]});mo.observe(md,{attributes:true,attributeFilter:["data-mode"]});
- const body=document.getElementById("matchBody");if(body)new MutationObserver(()=>{if(scene==="draft"||scene==="decider"||scene==="pickdone")onDom()}).observe(body,{childList:true,subtree:true});
+ const body=document.getElementById("matchBody");if(body)new MutationObserver(()=>{if(scene!=="live")onDom()}).observe(body,{childList:true,subtree:true});
  onDom();
 }
 

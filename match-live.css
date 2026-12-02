@@ -586,3 +586,9 @@ html body #matchModal .hol-live-series[hidden]{display:none}
 html body #matchModal [data-color=red] .hol-live-series{background:#c30010;color:#fff}
 html body #matchModal [data-color=blue] .hol-live-series{background:#2b6cd6;color:#fff}
 #matchModal .hol-result-tables[hidden]{display:none}
+
+/* 다전제 세트 결과: 밴 줄 */
+#matchModal .hol-bc-stat.bans .l,#matchModal .hol-bc-stat.bans .r{gap:4px;flex-wrap:nowrap}
+#matchModal .hol-bc-stat.bans img{width:28px;height:28px;border-radius:4px;object-fit:cover;filter:grayscale(.55);opacity:.9;flex:0 1 28px;min-width:0}
+#matchModal .hol-bc-stat.bans b{color:#7d8a98}
+@media(max-width:700px){#matchModal .hol-bc-stat.bans img{width:22px;height:22px;flex-basis:22px}#matchModal .hol-bc-stat.bans .l,#matchModal .hol-bc-stat.bans .r{gap:2px}}
