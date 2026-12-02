@@ -2326,6 +2326,12 @@ function pickSynergyScore(champ,role,picks){
  if(groups.pick.includes(id)&&ids.some(x=>groups.pick.includes(x)))v+=1;
  return v;
 }
+// 탑 갈리오는 상대 럼블 카운터일 때만 정석. 라인 계획·최종 배정에서도 같은 기준으로 본다.
+let holPlanEnemyPicks=null;
+function holSituationalRolePenalty(champ,role,enemyPicks){
+ if(champ?.id==="Galio"&&role==="TOP"&&!(enemyPicks||[]).some(e=>e?.id==="Rumble"))return 30;
+ return 0;
+}
 function rolePlanForPartialPicks(picks,roster){
  const roles=POS,used=new Set();let best={coverage:-1,score:-1e9,assign:[]};
  function walk(i,assign,score){
@@ -2342,7 +2348,7 @@ function rolePlanForPartialPicks(picks,roster){
    // 프로 라인 현실성도 배치 점수에 넣는다: 뒤 픽 때문에 앞 픽이 정글 럼블·탑 노틸처럼 이상한 라인으로 밀리는 것 방지.
    const real=typeof holProRoleRealism==="function"?holProRoleRealism(champ,role,player):0;
    used.add(role);assign.push({champ,role});
-   walk(i+1,assign,score+meta*.30+pref*1.4+mastery*.06+real+pickSynergyScore(champ,role,picks.slice(0,i)));
+   walk(i+1,assign,score+meta*.30+pref*1.4+mastery*.06+real-holSituationalRolePenalty(champ,role,holPlanEnemyPicks)+pickSynergyScore(champ,role,picks.slice(0,i)));
    assign.pop();used.delete(role);assigned=true;
   });
   // Unassigned champion remains in the draft but incurs a very heavy cost.
@@ -2400,6 +2406,7 @@ function chooseDraftCandidate(d,side,kind){
   const viableBans=scored.filter(x=>x.score>-900),shortlist=(viableBans.length?viableBans:scored).slice(0,7);
   return shortlist[Math.floor(Math.random()*shortlist.length)]?.c||scored[0]?.c||pool[0];
  }
+ holPlanEnemyPicks=enemyPicks;
  const currentPlan=rolePlanForPartialPicks(ownPicks,roster);
  const scored=pool.map(c=>{
   const hints=championRoleHints(c.id);if(!hints.length)return {c,score:-9999};
@@ -2419,7 +2426,8 @@ function chooseDraftCandidate(d,side,kind){
   const roleCoverageGain=(plan.coverage-currentPlan.coverage)*52;
   const roleDup=plan.assign.filter(x=>x&&x.role===role).length>1?42:0;
   // Rare flex is legal, but should not crowd out the champion's normal professional role.
-  const rareFlexPenalty=(c.id==="Jayce"&&role==="JUG")?13:0;
+  // 탑 갈리오는 상대 럼블 카운터용으로만 가끔 나온다: 상대에 럼블이 없으면 크게 감점, 있으면 카운터 가점만 받는 선택지 중 하나.
+  const rareFlexPenalty=(c.id==="Jayce"&&role==="JUG")?13:holSituationalRolePenalty(c,role,enemyPicks);
   const styleFit=styleBonus[style]?.includes(c.id)?7:0;
   const enemyTarget=enemyPicks.some(e=>counterPickScore(c,e,role)>0)?4:0;
   // Player-specific champion pool and opponent tendencies are meaningful, but not deterministic.
@@ -2475,7 +2483,7 @@ const HOL_LANE_COUNTERS={
   Malphite:["Mordekaiser","Sylas","Kayle","Gwen","Vladimir","Olaf"],Mordekaiser:["Vayne","Fiora","Gwen","Olaf","Quinn"],Nasus:["Vayne","Quinn","Teemo","Darius","Kennen","Gnar"],
   Olaf:["Gnar","Kennen","Quinn","Vayne","Teemo"],Ornn:["Fiora","Gwen","Vayne","Mordekaiser","Kayle"],Pantheon:["Malphite","Ornn","Poppy","Sion"],
   Poppy:["Gwen","Mordekaiser","Vladimir","Kayle"],Renekton:["Vayne","Quinn","Teemo","Kennen","Gnar","Poppy"],Riven:["Renekton","Poppy","Malphite","Jax","Pantheon"],
-  Rumble:["Irelia","Riven","Jax","Renekton"],Sett:["Vayne","Quinn","Teemo","Gnar"],Shen:["Gwen","Mordekaiser","Vayne","Darius","Riven"],
+  Rumble:["Irelia","Riven","Jax","Renekton","Galio"],Sett:["Vayne","Quinn","Teemo","Gnar"],Shen:["Gwen","Mordekaiser","Vayne","Darius","Riven"],
   Sion:["Fiora","Gwen","Vayne","Mordekaiser","Olaf","Kayle"],Teemo:["Pantheon","Jayce","Malphite","Kennen"],Tryndamere:["Malphite","Poppy","Teemo","Quinn","Renekton"],
   Urgot:["Fiora","Gwen","Vayne","Quinn"],Vayne:["Malphite","Poppy","Jayce","Pantheon","Renekton"],Vladimir:["Irelia","Jayce","Riven","Darius","Kled"],
   Volibear:["Vayne","Quinn","Gwen","Fiora","Kennen"],Yasuo:["Malphite","Poppy","Renekton","Pantheon","Jax"],Yone:["Malphite","Poppy","Renekton","Pantheon"],
@@ -2569,6 +2577,7 @@ function holQuickAutoDraft(m,opts={}){
 }
 function bestRoleAssignment(picks,roster,side){
  const roles=POS,used=new Set();let best=null,bestScore=-1e9;
+ const enemyPicks=activeDraft&&side?activeDraft.picks?.[side==="blue"?"red":"blue"]||[]:[];
  function walk(i,order,score){
   if(i===roles.length){
    // 같은 정석 배치끼리는 프로에서 쓰는 봇 듀오 조합 쪽으로 기운다(예: 진+애쉬보다 정석 서폿).
@@ -2588,7 +2597,7 @@ function bestRoleAssignment(picks,roster,side){
    const tier=typeof holRoleTier==="function"?holRoleTier(c.id,role):(legalFit?2:0);
    // 정석 라인은 표 순서가 아니라 실제 프로 픽 빈도로 판단(탑 갈리오·정글 사이온·미드 나피리처럼 꼬이던 배정 수정).
    const real=typeof holProRoleRealism==="function"?holProRoleRealism(c,role,player):0;
-   const value=(tier===2?1000:tier===1?700:-1500)+(primaryFit?40:0)+real*8+(rareJayceJg?-180:0)+pref*1.8+meta*.12;
+   const value=(tier===2?1000:tier===1?700:-1500)+(primaryFit?40:0)+real*8-holSituationalRolePenalty(c,role,enemyPicks)*8+(rareJayceJg?-180:0)+pref*1.8+meta*.12;
    used.add(j);order.push(c);walk(i+1,order,score+value);order.pop();used.delete(j);
   });
  }
