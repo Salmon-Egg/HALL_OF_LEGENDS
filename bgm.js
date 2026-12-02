@@ -9,13 +9,14 @@
 "use strict";
 const TRACKS={
  draft:"assets/audio/bgm-draft-v1.m4a",     // 밴픽 진행: Prelude To Battle (사용자 제공, 3분 컷)
+ decider:"assets/audio/bgm-decider-v1.m4a", // 다전제 5세트(2:2 동률) 밴픽 진행 전용: Silver Scrapes (사용자 제공, NCS)
  pickdone:"assets/audio/bgm-pickdone-v1.m4a", // 밴픽 확정(라인 배정·밴픽 완료): Crossroads (사용자 제공)
  live:"assets/audio/bgm-live-v1.m4a",        // 실시간 경기: Summoner's Rift (사용자 제공, 3분 7초)
  // 시작화면·메인(홈 등 나머지 화면): 여러 곡을 무작위 순서로 계속 재생
  menu:["assets/audio/bgm-menu1-v1.m4a","assets/audio/bgm-menu2-v1.m4a","assets/audio/bgm-menu3-v1.m4a","assets/audio/bgm-menu4-v1.m4a","assets/audio/bgm-menu5-v1.m4a","assets/audio/bgm-menu6-v1.m4a","assets/audio/bgm-menu7-v1.m4a"]
  ,result:"assets/audio/bgm-result-v1.m4a"     // 경기 결과(평점·골드 그래프): We Are Stars (사용자 제공)
 };
-const NAMES={"bgm-menu1-v1.m4a":"Awakening Legends","bgm-menu2-v1.m4a":"Legends Reborn","bgm-menu3-v1.m4a":"Faster Than a Bullet","bgm-menu4-v1.m4a":"Lights, Chaos and Karma","bgm-menu5-v1.m4a":"2021 LCK Ending - Greatest Weakness","bgm-menu6-v1.m4a":"2022 LCK Ending","bgm-menu7-v1.m4a":"2022 LCK Opening","bgm-draft-v1.m4a":"Prelude To Battle","bgm-pickdone-v1.m4a":"Crossroads","bgm-live-v1.m4a":"Summoner's Rift","bgm-result-v1.m4a":"We Are Stars"};
+const NAMES={"bgm-menu1-v1.m4a":"Awakening Legends","bgm-menu2-v1.m4a":"Legends Reborn","bgm-menu3-v1.m4a":"Faster Than a Bullet","bgm-menu4-v1.m4a":"Lights, Chaos and Karma","bgm-menu5-v1.m4a":"2021 LCK Ending - Greatest Weakness","bgm-menu6-v1.m4a":"2022 LCK Ending","bgm-menu7-v1.m4a":"2022 LCK Opening","bgm-draft-v1.m4a":"Prelude To Battle","bgm-pickdone-v1.m4a":"Crossroads","bgm-live-v1.m4a":"Summoner's Rift","bgm-result-v1.m4a":"We Are Stars","bgm-decider-v1.m4a":"Silver Scrapes"};
 const trackName=src=>NAMES[String(src||"").split("/").pop()]||"";
 let onTrack=()=>{};
 const FADE=1.2;        // 장면 전환 페이드(초)
@@ -118,10 +119,12 @@ function detect(){
  const ov=document.getElementById("matchOverlay"),md=document.getElementById("matchModal");
  if(ov&&md&&!ov.classList.contains("hidden")){
   const m=md.dataset.mode;
-  if(m==="draft")return document.querySelector("#draftMain .hol-pc")?"pickdone":"draft";if(m==="live")return"live";if(m==="result")return"result";
+  if(m==="draft"){if(document.querySelector("#draftMain .hol-pc"))return"pickdone";return isDecider()?"decider":"draft"}if(m==="live")return"live";if(m==="result")return"result";
  }
  return"menu";
 }
+/* 5세트는 BO5에서 2:2일 때만 열림 → 밴픽 세트 번호가 5면 결승 세트 */
+function isDecider(){try{return typeof activeDraft!=="undefined"&&!!activeDraft&&activeDraft.seriesGame===5}catch(e){return false}}
 let st=0;
 function onDom(){place();if(st)return;st=setTimeout(()=>{st=0;const s=detect();if(s!==scene){scene=s;sync()}place()},250)}
 /* 경기 모달이 열려 있으면 모달 머리(닫기 버튼 옆)에, 아니면 메뉴 곡이 있을 때만 화면 왼쪽 아래에 띄움 */
@@ -133,7 +136,7 @@ function watch(){
  if(!ov||!md)return setTimeout(watch,500);
  const mo=new MutationObserver(onDom);
  mo.observe(ov,{attributes:true,attributeFilter:["class"]});mo.observe(md,{attributes:true,attributeFilter:["data-mode"]});
- const body=document.getElementById("matchBody");if(body)new MutationObserver(()=>{if(scene==="draft"||scene==="pickdone")onDom()}).observe(body,{childList:true,subtree:true});
+ const body=document.getElementById("matchBody");if(body)new MutationObserver(()=>{if(scene==="draft"||scene==="decider"||scene==="pickdone")onDom()}).observe(body,{childList:true,subtree:true});
  onDom();
 }
 
