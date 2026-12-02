@@ -2307,10 +2307,12 @@ function proChampionPreference(name,champ,role){
  const rosterCard=state?.roster?.find(p=>p.n===name);
  const signature=fmSignatureInfo(name,champ,role,rosterCard?.season||state?.season||2026);
  const signatureBonus=signature?.bonus||0;
- if(row){const sample=Math.min(1,row.games/16);return 9+sample*13+Math.max(-3,Math.min(5,(row.wr-50)*.08+(row.kda-3)*.35))+signatureBonus*1.6;}
+ // 대표픽(시그니처)은 선수의 상징 픽이라 메타 픽과 견줄 만큼 무겁게 본다(칸 제이스·너구리 케넨·도인비 노틸 등). 1·2순위 대표픽은 더.
+ const sigPref=signature?7+signatureBonus*1.4+(signature.rank===0?4:signature.rank===1?2.5:signature.rank===2?1:0):0;
+ if(row){const sample=Math.min(1,row.games/16);return 9+sample*13+Math.max(-3,Math.min(5,(row.wr-50)*.08+(row.kda-3)*.35))+sigPref*.6;}
  const stats=getLeaguePlayerStats(name,state.league);
- if(stats?.role===role)return 1.5+Math.min(2,(stats.pool||0)*.08)+signatureBonus*1.6;
- return signatureBonus*1.6;
+ if(stats?.role===role)return 1.5+Math.min(2,(stats.pool||0)*.08)+sigPref;
+ return sigPref;
 }
 function pickSynergyScore(champ,role,picks){
  const ids=picks.map(x=>x.id),id=champ.id;
@@ -2337,8 +2339,10 @@ function rolePlanForPartialPicks(picks,roster){
    const pref=proChampionPreference(player,champ,role);
    const meta=championMetaScore(champ,role);
    const mastery=getChampionMastery(player,champ,role,roster[ri]?.r||88);
+   // 프로 라인 현실성도 배치 점수에 넣는다: 뒤 픽 때문에 앞 픽이 정글 럼블·탑 노틸처럼 이상한 라인으로 밀리는 것 방지.
+   const real=typeof holProRoleRealism==="function"?holProRoleRealism(champ,role,player):0;
    used.add(role);assign.push({champ,role});
-   walk(i+1,assign,score+meta*.30+pref*1.4+mastery*.06+pickSynergyScore(champ,role,picks.slice(0,i)));
+   walk(i+1,assign,score+meta*.30+pref*1.4+mastery*.06+real+pickSynergyScore(champ,role,picks.slice(0,i)));
    assign.pop();used.delete(role);assigned=true;
   });
   // Unassigned champion remains in the draft but incurs a very heavy cost.
@@ -2419,7 +2423,8 @@ function chooseDraftCandidate(d,side,kind){
   const styleFit=styleBonus[style]?.includes(c.id)?7:0;
   const enemyTarget=enemyPicks.some(e=>counterPickScore(c,e,role)>0)?4:0;
   // Player-specific champion pool and opponent tendencies are meaningful, but not deterministic.
-  const proReal=typeof holProRoleRealism==="function"?holProRoleRealism(c,role,player)+holProDuoRealism(c,role,ownPicks,plan,player):0;
+  // 라인 현실성(holProRoleRealism)은 plan.score에 이미 들어 있어 여기선 봇 듀오 궁합만 더한다.
+  const proReal=typeof holProDuoRealism==="function"?holProDuoRealism(c,role,ownPicks,plan,player)*1.6:0;
   const score=proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
   return {c,score,role};
  }).sort((a,b)=>b.score-a.score);
@@ -2445,7 +2450,13 @@ function normalizeChampionId(id){
  const aliases={
   chogath:"ChoGath",chogathchampion:"ChoGath",
  };
- return aliases[raw]||Object.keys(CHAMPION_ROLE_MAP).find(k=>k.toLowerCase().replace(/[^a-z0-9]/g,"")===raw)||raw;
+ if(aliases[raw])return aliases[raw];
+ // 밴픽 계산에서 수십만 번 불리므로 찾은 키는 캐시(표 전체를 매번 훑으면 자동 밴픽 한 판에 수 초 걸림).
+ const memo=normalizeChampionId.memo||(normalizeChampionId.memo=new Map());
+ if(memo.has(raw))return memo.get(raw);
+ const key=Object.keys(CHAMPION_ROLE_MAP).find(k=>k.toLowerCase().replace(/[^a-z0-9]/g,"")===raw);
+ if(key)memo.set(raw,key);
+ return key||raw;
 }
 const CHAMPION_ROLE_MAP={
  Aatrox:["TOP","JUG"],Ahri:["MID"],Akali:["TOP","MID"],Akshan:["MID","TOP"],Alistar:["SUP"],Ambessa:["TOP","JUG"],Amumu:["JUG","SUP"],Anivia:["TOP","MID"],Annie:["MID","SUP"],Aphelios:["ADC"],Ashe:["ADC","SUP"],Azir:["MID"],Bard:["SUP"],Belveth:["JUG"],Blitzcrank:["SUP"],Braum:["SUP"],Caitlyn:["ADC"],Camille:["TOP"],Cassiopeia:["MID"],ChoGath:["TOP","JUG"],Darius:["TOP"],Diana:["JUG","MID"],Draven:["ADC"],Ekko:["MID","JUG"],Elise:["JUG"],Ezreal:["ADC"],Fiora:["TOP"],Fizz:["MID","JUG"],Galio:["TOP","MID","SUP"],Gangplank:["TOP"],Garen:["TOP","MID"],Gnar:["TOP"],Gragas:["TOP","JUG"],Graves:["JUG"],Gwen:["TOP","JUG"],Hecarim:["JUG"],Heimerdinger:["TOP","MID","SUP"],Hwei:["MID","SUP"],Illaoi:["TOP"],Irelia:["TOP","MID"],Janna:["SUP"],JarvanIV:["JUG"],Jax:["TOP","JUG"],Jayce:["TOP","MID","JUG"],Jhin:["ADC"],Jinx:["ADC"],KaiSa:["ADC"],Kalista:["ADC","TOP"],Karma:["MID","SUP"],Karthus:["JUG","MID","ADC"],KSante:["TOP"],Kassadin:["MID"],Katarina:["MID"],Kayle:["TOP"],Kayn:["JUG"],Kennen:["TOP"],Khazix:["JUG"],Kindred:["JUG"],Kled:["TOP"],KogMaw:["ADC"],LeBlanc:["MID"],LeeSin:["JUG"],Leona:["SUP"],Lillia:["JUG"],Lissandra:["MID"],Lucian:["ADC"],Lulu:["SUP"],Lux:["MID","SUP"],Malphite:["TOP"],Malzahar:["MID"],Maokai:["TOP","JUG","SUP"],MasterYi:["JUG"],Mel:["MID","SUP","ADC"],MissFortune:["ADC"],Mordekaiser:["TOP"],Morgana:["SUP"],Nami:["SUP"],Nasus:["TOP"],Nautilus:["SUP"],Neeko:["MID","SUP"],Nidalee:["JUG"],Nocturne:["JUG"],Olaf:["TOP","JUG"],Orianna:["MID"],Ornn:["TOP"],Pantheon:["TOP","JUG","MID","SUP"],Poppy:["TOP","JUG","SUP"],Pyke:["SUP"],Qiyana:["MID","JUG"],Quinn:["TOP"],Rakan:["SUP"],Rell:["SUP","JUG"],RenataGlasc:["SUP"],Renekton:["TOP"],Rengar:["JUG","TOP"],Riven:["TOP"],Rumble:["TOP","JUG"],Ryze:["MID"],Samira:["ADC"],Sejuani:["JUG","TOP"],Senna:["ADC","SUP"],Seraphine:["MID","SUP","ADC"],Sett:["TOP","SUP"],Shen:["TOP","SUP"],Shyvana:["JUG"],Singed:["TOP"],Sion:["TOP","JUG"],Sivir:["ADC"],Skarner:["JUG","TOP"],Smolder:["ADC","MID"],Sona:["SUP"],Soraka:["SUP"],Swain:["MID","SUP","ADC"],Sylas:["MID"],Syndra:["MID"],TahmKench:["SUP","TOP"],Taliyah:["MID","JUG"],Talon:["MID","JUG"],Taric:["SUP"],Teemo:["TOP"],Thresh:["SUP"],Tristana:["ADC","MID"],Trundle:["TOP","JUG"],Tryndamere:["TOP"],TwistedFate:["MID"],Twitch:["ADC"],Udyr:["JUG","TOP"],Urgot:["TOP"],Varus:["ADC","TOP"],Vayne:["ADC","TOP"],Veigar:["MID","ADC"],Velkoz:["SUP","MID","ADC"],Vex:["MID"],Vi:["JUG"],Viego:["JUG"],Viktor:["MID"],Vladimir:["TOP","MID"],Volibear:["TOP","JUG"],Warwick:["JUG","TOP"],MonkeyKing:["TOP","JUG"],Xayah:["ADC"],Xerath:["MID","SUP"],XinZhao:["JUG"],Yasuo:["MID","TOP"],Yone:["MID","TOP"],Yorick:["TOP"],Yuumi:["SUP"],Zac:["JUG","TOP"],Zed:["MID","TOP"],Zeri:["ADC"],Ziggs:["ADC","MID"],Zilean:["SUP","MID"],Zoe:["MID"],Zyra:["SUP","JUG"],
@@ -2532,7 +2543,9 @@ function holLaneCounterEdge(a,b,role){
 function championRoleHints(id){
  const raw=String(id||"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const aliases={chogath:"ChoGath",renata:"RenataGlasc",drmundo:"DrMundo",nunuandwillump:"NunuWillump",belveth:"Belveth",monkeyking:"MonkeyKing",wukong:"MonkeyKing",velkoz:"Velkoz",reksai:"RekSai",kaisa:"KaiSa",yunara:"Yunara"};
- const key=aliases[raw]||Object.keys(CHAMPION_ROLE_MAP).find(k=>k.toLowerCase().replace(/[^a-z0-9]/g,"")===raw);
+ const memo=championRoleHints.memo||(championRoleHints.memo=new Map());
+ let key=aliases[raw]||memo.get(raw);
+ if(!key){key=Object.keys(CHAMPION_ROLE_MAP).find(k=>k.toLowerCase().replace(/[^a-z0-9]/g,"")===raw);if(key)memo.set(raw,key);}
  return key?CHAMPION_ROLE_MAP[key]:[];
 }
 function autoFinishDraft(){while(activeDraft&&activeDraft.index<activeDraft.actions.length){const d=activeDraft,act=d.actions[d.index],c=chooseDraftCandidate(d,act.side,act.kind);if(!c)break;(act.kind==="ban"?d.bans[act.side]:d.picks[act.side]).push(c);d.used.push(c.id);d.index++}if(activeDraft)activeDraft.autoAssign=true;finishDraft()}
@@ -2573,7 +2586,9 @@ function bestRoleAssignment(picks,roster,side){
    const primaryRole=championRoleHints(c.id)[0]||"";
    const primaryFit=primaryRole===role;
    const tier=typeof holRoleTier==="function"?holRoleTier(c.id,role):(legalFit?2:0);
-   const value=(tier===2?1000:tier===1?700:-1500)+(primaryFit?260:0)+(rareJayceJg?-180:0)+pref*1.8+meta*.12;
+   // 정석 라인은 표 순서가 아니라 실제 프로 픽 빈도로 판단(탑 갈리오·정글 사이온·미드 나피리처럼 꼬이던 배정 수정).
+   const real=typeof holProRoleRealism==="function"?holProRoleRealism(c,role,player):0;
+   const value=(tier===2?1000:tier===1?700:-1500)+(primaryFit?40:0)+real*8+(rareJayceJg?-180:0)+pref*1.8+meta*.12;
    used.add(j);order.push(c);walk(i+1,order,score+value);order.pop();used.delete(j);
   });
  }
@@ -4505,10 +4520,11 @@ function holProKey(id){const k=normalizeChampionId(id),l=String(k).toLowerCase()
 function holProMetaWeight(){const y=Number(state?.season)||2027;return y>=2025?1:.35}
 function holProRoleRealism(c,role,player){
  const id=holProKey(c.id),w=holProMetaWeight(),n=HOL_PRO_DRAFT_2026.role[role]?.[id]||0;
- const signature=player?(proChampionPreference(player,c,role)||0):0;
- // 그 선수의 대표픽이면 비주류 라인이라도 인정(예: 특정 선수의 시그니처 서폿).
- if(n===0)return signature>=12?-4*w:-60*w;
- if(n<10)return (signature>=12?2:-20)*w;
+ // 그 선수의 대표픽(시그니처 표)일 때만 비주류 라인이라도 인정(예: 도인비 미드 노틸러스). 숙련도 수치만 높은 건 면제 안 함.
+ const card=player?(state?.roster?.find(p=>p.n===player)||null):null;
+ const signature=player&&typeof fmSignatureInfo==="function"?fmSignatureInfo(player,c,role,card?.season||state?.season||2026):null;
+ if(n===0)return signature?6:-60*w;
+ if(n<10)return signature?9:-20*w;
  return Math.log1p(n)*4.2*w; // 10판≈10점, 100판≈19점, 390판≈25점
 }
 // 봇 듀오 궁합: 프로에서 자주 나온 조합은 가산, 안 나온 조합은 유형에 따라 감점(코그모+니코처럼 안 쓰는 조합은 크게).
@@ -4529,7 +4545,8 @@ function holProDuoRealism(c,role,ownPicks,plan,player){
  const n=HOL_PRO_DRAFT_2026.duo[adc+"+"+sup]||0,w=holProMetaWeight();
  if(n)return Math.log1p(n)*4.5*w;
  const hyper=HOL_DUO_HYPER.includes(adc);
- let pen=HOL_DUO_ENGAGE.includes(sup)?8:HOL_DUO_ENCHANT.includes(sup)?(hyper?5:11):(hyper?30:20);
+ // V5.49: 표에 없는 조합 감점을 조금 올림(아펠+레나타처럼 프로에서 거의 안 나오는 조합이 자주 나오던 문제).
+ let pen=HOL_DUO_ENGAGE.includes(sup)?11:HOL_DUO_ENCHANT.includes(sup)?(hyper?10:14):(hyper?30:22);
  // 선수 대표픽이면 어색한 조합이라도 덜 깎는다.
  if(player&&(proChampionPreference(player,c,role)||0)>8)pen*=.5;
  return -pen*w;
@@ -4897,3 +4914,15 @@ function holRoleTier(id,role){
  const raw=String(normalizeChampionId(id?.id||id)).toLowerCase(),key=Object.keys(globalThis.HOL_ROLE_MAIN||{}).find(k=>k.toLowerCase()===raw);
  return key&&HOL_ROLE_MAIN[key].includes(role)?2:1;
 }
+/* V5.49 대표픽 라인 인정: 선수 대표픽(FM_SIGNATURE_CATALOG)이 챔피언 포지션 표에 없는 라인이면(도인비 미드 노틸러스 등) 그 라인을 부 포지션으로 추가.
+   다른 선수에겐 holProRoleRealism이 비주류 라인으로 크게 감점하므로 대표픽 주인만 실제로 고른다. */
+(function(){
+ const ids=Object.keys(CHAMPION_ROLE_MAP),find=v=>{const k=fmPickKey(v);const al={renata:"renataglasc",nunu:"nunuwillump",wukong:"monkeyking",jarvan:"jarvaniv",tahm:"tahmkench"}[k]||k;return ids.find(x=>x.toLowerCase().replace(/[^a-z0-9]/g,"")===al)};
+ for(const pos of POS)for(const p of (PLAYERS[pos]||[])){
+  const cards=FM_SIGNATURE_CATALOG[String(p.n||"").toLowerCase()];if(!cards)continue;
+  for(const card of Object.values(cards))for(const row of (card?.rows||[])){
+   if((Number(row[1])||0)<3)continue;const id=find(row[0]);if(!id)continue;
+   const list=CHAMPION_ROLE_MAP[id];if(!list.includes(pos))list.push(pos);
+  }
+ }
+})();
