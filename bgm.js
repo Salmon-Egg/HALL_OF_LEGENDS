@@ -9,6 +9,7 @@
 "use strict";
 const TRACKS={
  draft:"assets/audio/bgm-draft-v1.m4a",     // 밴픽 진행: Prelude To Battle (사용자 제공, 3분 컷)
+ setresult:"assets/audio/bgm-setresult-v1.m4a", // 다전제 중간 세트 결과 화면: Curiosity (Match 1 Recap, 사용자 제공)
  decider:"assets/audio/bgm-decider-v1.m4a", // 다전제 5세트(2:2 동률) 밴픽 진행 전용: Silver Scrapes (사용자 제공, NCS)
  pickdone:"assets/audio/bgm-pickdone-v1.m4a", // 밴픽 확정(라인 배정·밴픽 완료): Crossroads (사용자 제공)
  live:"assets/audio/bgm-live-v1.m4a",        // 실시간 경기: Summoner's Rift (사용자 제공, 3분 7초)
@@ -16,7 +17,7 @@ const TRACKS={
  menu:["assets/audio/bgm-menu1-v1.m4a","assets/audio/bgm-menu2-v1.m4a","assets/audio/bgm-menu3-v1.m4a","assets/audio/bgm-menu4-v1.m4a","assets/audio/bgm-menu5-v1.m4a","assets/audio/bgm-menu6-v1.m4a","assets/audio/bgm-menu7-v1.m4a"]
  ,result:"assets/audio/bgm-result-v1.m4a"     // 경기 결과(평점·골드 그래프): We Are Stars (사용자 제공)
 };
-const NAMES={"bgm-menu1-v1.m4a":"Awakening Legends","bgm-menu2-v1.m4a":"Legends Reborn","bgm-menu3-v1.m4a":"Faster Than a Bullet","bgm-menu4-v1.m4a":"Lights, Chaos and Karma","bgm-menu5-v1.m4a":"2021 LCK Ending - Greatest Weakness","bgm-menu6-v1.m4a":"2022 LCK Ending","bgm-menu7-v1.m4a":"2022 LCK Opening","bgm-draft-v1.m4a":"Prelude To Battle","bgm-pickdone-v1.m4a":"Crossroads","bgm-live-v1.m4a":"Summoner's Rift","bgm-result-v1.m4a":"We Are Stars","bgm-decider-v1.m4a":"Silver Scrapes"};
+const NAMES={"bgm-menu1-v1.m4a":"Awakening Legends","bgm-menu2-v1.m4a":"Legends Reborn","bgm-menu3-v1.m4a":"Faster Than a Bullet","bgm-menu4-v1.m4a":"Lights, Chaos and Karma","bgm-menu5-v1.m4a":"2021 LCK Ending - Greatest Weakness","bgm-menu6-v1.m4a":"2022 LCK Ending","bgm-menu7-v1.m4a":"2022 LCK Opening","bgm-draft-v1.m4a":"Prelude To Battle","bgm-pickdone-v1.m4a":"Crossroads","bgm-live-v1.m4a":"Summoner's Rift","bgm-result-v1.m4a":"We Are Stars","bgm-decider-v1.m4a":"Silver Scrapes","bgm-setresult-v1.m4a":"Curiosity"};
 const trackName=src=>NAMES[String(src||"").split("/").pop()]||"";
 let onTrack=()=>{};
 const FADE=1.2;        // 장면 전환 페이드(초)
@@ -121,7 +122,7 @@ function detect(){
  const ov=document.getElementById("matchOverlay"),md=document.getElementById("matchModal");
  if(ov&&md&&!ov.classList.contains("hidden")){
   const m=md.dataset.mode;
-  if(m==="draft"){if(document.querySelector("#draftMain .hol-pc"))return"pickdone";return isDecider()?"decider":"draft"}if(m==="live")return"live";if(m==="result")return document.querySelector("#matchBody .hol-bc[data-decider]")?"decider":"result";
+  if(m==="draft"){if(document.querySelector("#draftMain .hol-pc"))return"pickdone";return isDecider()?"decider":"draft"}if(m==="live")return"live";if(m==="result"){const bc=document.querySelector("#matchBody .hol-bc");return bc&&bc.dataset.decider?"decider":bc&&bc.classList.contains("is-set-result")?"setresult":"result"}
  }
  return"menu";
 }
