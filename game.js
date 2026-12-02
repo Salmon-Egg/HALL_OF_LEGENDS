@@ -3796,7 +3796,7 @@ function openDock(tab){applyTeamTheme();const overlay=$("dockOverlay"),title=$("
   const chartRows=recent.length?recent:[{type:"income",amount:Number(state.seasonIncome)||90,label:"기본 시즌 수입"},{type:"expense",amount:payroll,label:"예상 선수단 연봉"},{type:"expense",amount:HOL_SEASON_FIXED_COST,label:"예상 구단 운영비",category:"operating"}];
   body.innerHTML=`<section class="hol-finance-panel"><h3>이번 시즌 자금 계획</h3>${holOutlookMarkup()}</section>
    <section class="hol-finance-panel"><h3>수입 · 지출 누계</h3><div class="hol-finance-kpis"><div><small>누적 수입</small><b class="fin-income">+${income.toFixed(1)}억</b></div><div><small>누적 지출</small><b class="fin-expense">-${expense.toFixed(1)}억</b></div><div><small>순현금 흐름</small><b>${(income-expense)>=0?"+":""}${(income-expense).toFixed(1)}억</b></div></div>
-   <div class="hol-finance-chart"><div class="fin-chart-title">시즌별 수입 · 지출 · 보유 자금</div>${holFinanceSeasonSvg(ledger)}</div><div class="operating-cost-summary"><b>구단 운영비</b><span>시설 · 코칭스태프 · 선수 케어 등 <strong>${operatingSummary}</strong></span><small>시즌 전환 시 ${HOL_OPERATING_COSTS.map(x=>`${x.label} ${x.amount}억`).join(", ")}을 지출 내역에 반영합니다.</small></div></section>
+   <div class="hol-finance-chart"><div class="fin-chart-title">시즌별 수입 · 지출 · 가용 금액</div>${holFinanceSeasonSvg(ledger)}</div><div class="operating-cost-summary"><b>구단 운영비</b><span>시설 · 코칭스태프 · 선수 케어 등 <strong>${operatingSummary}</strong></span><small>시즌 전환 시 ${HOL_OPERATING_COSTS.map(x=>`${x.label} ${x.amount}억`).join(", ")}을 지출 내역에 반영합니다.</small></div></section>
    <section class="hol-finance-panel"><h3>수입 · 지출 내역</h3>${recent.slice().reverse().map(x=>`<div class="hol-finance-entry"><span><b>${fmSafeText(x.label||"거래")}</b><small>${fmSafeText(x.date||"시즌 "+state.season)}</small></span><strong class="${x.type==="income"?"fin-income":"fin-expense"}">${x.type==="income"?"+":"−"}${Number(x.amount||0).toFixed(1)}억</strong></div>`).join("")||'<p class="tiny">거래 내역이 없습니다.</p>'}</section>
    <p class="tiny">금액 단위는 억 원입니다. 시즌 운영비에는 전기세·시설 임대료·선수단 식비와 코칭스태프 인건비·선수 케어·스크림·원정 경비가 포함되며 지출 내역에서 항목별로 확인할 수 있습니다.</p>`;
   holRenderCareerFinance(body);
@@ -4043,28 +4043,47 @@ function holAllowedTier(player){
  const max=[2,3,4,6][level-1]||6;
  return rank[tier]<=max;
 }
-// 시즌별 막대(수입·지출) + 시즌 말 보유 자금 선. 예전 그래프는 최근 거래 10건을 0부터 다시 누적해서 실제 흐름과 맞지 않았다.
+// V5.56 시즌별 꺾은선: 수입(초록)·지출(빨강)·시즌 말 보유 자금(검정), 마지막 점은 다음 시즌 예상(점선)과 가용 금액.
 function holFinanceSeasonSvg(ledger){
  const bySeason=new Map();
  (ledger||[]).forEach(x=>{const y=Number(String(x.date||"").match(/\d{4}/)?.[0])||Number(state.season)||0;const row=bySeason.get(y)||{y,income:0,expense:0};if(x.type==="income")row.income+=Number(x.amount)||0;else row.expense+=Number(x.amount)||0;bySeason.set(y,row)});
- const rows=[...bySeason.values()].sort((a,b)=>a.y-b.y).slice(-6);
- if(!rows.length)return '<p class="tiny">시즌이 끝나면 시즌별 수입과 지출이 여기에 표시돼요.</p>';
+ const all=[...bySeason.values()].sort((a,b)=>a.y-b.y);
  // 시즌 말 잔액은 현재 보유 자금에서 거꾸로 계산한다.
  let bal=Number(state.cash)||0;const balances=[];
- for(let i=[...bySeason.values()].length-1,all=[...bySeason.values()].sort((a,b)=>a.y-b.y);i>=0;i--){balances[i]=bal;bal-=all[i].income-all[i].expense}
- const allSorted=[...bySeason.values()].sort((a,b)=>a.y-b.y),offset=allSorted.length-rows.length;
- const cash=rows.map((r,i)=>balances[offset+i]);
- const W=640,H=190,L=40,B=150,T=18;
- const max=Math.max(10,...rows.map(r=>Math.max(r.income,r.expense)),...cash.map(v=>Math.abs(v)))*1.1;
- const min=Math.min(0,...cash);const span=max-min;
+ for(let i=all.length-1;i>=0;i--){balances[i]=bal;bal-=all[i].income-all[i].expense}
+ const hist=all.slice(-5).map((r,i,arr)=>({label:String(r.y),income:r.income,expense:r.expense,cash:balances[all.length-arr.length+i]}));
+ let o=null;try{o=holSeasonOutlook()}catch(e){}
+ const pts=hist.slice();
+ if(!pts.length)pts.push({label:"현재",income:null,expense:null,cash:Number(state.cash)||0});
+ if(o)pts.push({label:"다음 시즌",income:o.guaranteed,expense:o.spend,cash:o.available,projected:true});
+ const mobile=typeof innerWidth==="number"&&innerWidth<=760;
+ const W=mobile?360:640,H=mobile?230:220,L=mobile?34:42,R=mobile?18:24,T=26,B=H-46;
+ const vals=pts.flatMap(p=>[p.income,p.expense,p.cash]).filter(v=>v!=null);
+ const max=Math.max(10,...vals)*1.12,min=Math.min(0,...vals);const span=max-min||1;
  const y=v=>B-((v-min)/span)*(B-T);
- const slot=(W-L-10)/rows.length,bw=Math.min(34,slot/3);
- const cx=i=>L+slot*i+slot/2;
- const grid=[min,0,max/2,max].filter((v,i,a)=>a.indexOf(v)===i).map(v=>`<line x1="${L}" y1="${y(v)}" x2="${W-10}" y2="${y(v)}" stroke="${v===0?"#C9CED6":"#E8EBEF"}" stroke-width="1"/><text x="${L-6}" y="${y(v)+3}" text-anchor="end" fill="#858C96" font-size="10">${Math.round(v)}</text>`).join("");
- const bars=rows.map((r,i)=>`<rect x="${cx(i)-bw-2}" y="${y(r.income)}" width="${bw}" height="${Math.max(0,y(0)-y(r.income))}" rx="3" fill="#1B9A59"><title>${r.y} 수입 ${r.income.toFixed(1)}억</title></rect><rect x="${cx(i)+2}" y="${y(r.expense)}" width="${bw}" height="${Math.max(0,y(0)-y(r.expense))}" rx="3" fill="#D64545"><title>${r.y} 지출 ${r.expense.toFixed(1)}억</title></rect><text x="${cx(i)}" y="${H-22}" text-anchor="middle" fill="#535B66" font-size="11">${r.y}</text><text x="${cx(i)}" y="${H-8}" text-anchor="middle" fill="${r.income-r.expense>=0?"#1B9A59":"#D64545"}" font-size="10">${r.income-r.expense>=0?"+":""}${(r.income-r.expense).toFixed(0)}</text>`).join("");
- const line=cash.length>1?`<polyline points="${cash.map((v,i)=>`${cx(i)},${y(v)}`).join(" ")}" fill="none" stroke="#2F5DA8" stroke-width="2.5"/>`:"";
- const dots=cash.map((v,i)=>`<circle cx="${cx(i)}" cy="${y(v)}" r="3.5" fill="#2F5DA8"><title>${rows[i].y} 시즌 말 보유 자금 ${v.toFixed(1)}억</title></circle>`).join("");
- return `<div class="finance-trend-legend"><span><i class="income-dot"></i>수입</span><span><i class="expense-dot"></i>지출</span><span><i class="income-dot" style="background:#2F5DA8"></i>시즌 말 보유 자금</span><small>억 원 · 아래 숫자는 시즌 순이익</small></div><svg class="finance-trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="시즌별 수입과 지출 막대, 보유 자금 선 그래프">${grid}${bars}${line}${dots}</svg>`;
+ const x=i=>pts.length===1?(L+W-R)/2:L+(W-L-R)*i/(pts.length-1);
+ const fmt=v=>(Math.round(v*10)/10).toFixed(0);
+ const step=max>300?100:max>120?50:max>60?20:10;
+ const ticks=[];for(let v=Math.ceil(min/step)*step;v<=max;v+=step)ticks.push(v);
+ const grid=ticks.map(v=>`<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="${v===0?"#C9CED6":"#EEF0F3"}" stroke-width="1"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" fill="#737780" font-size="11">${v}</text>`).join("");
+ const series=(key,color,width)=>{
+  const idx=pts.map((p,i)=>p[key]==null?null:i).filter(i=>i!=null);
+  const solid=idx.filter(i=>!pts[i].projected),last=idx[idx.length-1];
+  let out="";
+  if(solid.length>1)out+=`<polyline points="${solid.map(i=>`${x(i)},${y(pts[i][key])}`).join(" ")}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if(last!=null&&pts[last].projected&&solid.length)out+=`<line x1="${x(solid[solid.length-1])}" y1="${y(pts[solid[solid.length-1]][key])}" x2="${x(last)}" y2="${y(pts[last][key])}" stroke="${color}" stroke-width="${width}" stroke-dasharray="5 5" stroke-linecap="round"/>`;
+  out+=idx.map(i=>`<circle cx="${x(i)}" cy="${y(pts[i][key])}" r="${pts[i].projected?4.5:3.5}" fill="${pts[i].projected?"#fff":color}" stroke="${color}" stroke-width="2"><title>${pts[i].label} ${key==="income"?"수입":key==="expense"?"지출":pts[i].projected?"가용 금액":"시즌 말 보유 자금"} ${pts[i][key].toFixed(1)}억</title></circle>`).join("");
+  return out;
+ };
+ const xl=pts.map((p,i)=>{const net=p.income==null?"":(p.income-p.expense>=0?"+":"")+fmt(p.income-p.expense)+"억";
+  const anc=pts.length>1&&i===pts.length-1?"end":pts.length>1&&i===0?"start":"middle",ax=anc==="end"?x(i)+8:anc==="start"?x(i)-8:x(i);
+  return `<text x="${ax}" y="${B+18}" text-anchor="${anc}" fill="${p.projected?"#20232A":"#737780"}" font-size="11.5" font-weight="${p.projected?700:500}">${p.label}${p.projected?" (예상)":""}</text>`+
+  (net?`<text x="${ax}" y="${B+34}" text-anchor="${anc}" fill="${p.income-p.expense>=0?"#1B9A59":"#D64545"}" font-size="11" font-weight="700">${net}</text>`:"");}).join("");
+ const lp=pts[pts.length-1],li=pts.length-1,neg=lp.cash<0;
+ const tagW=mobile?96:112,tx=Math.min(W-R-tagW/2,Math.max(L+tagW/2,x(li)-(pts.length>1?tagW/2-6:0))),ty=Math.max(4,y(lp.cash)-34);
+ const tag=`<g><rect x="${tx-tagW/2}" y="${ty}" width="${tagW}" height="24" rx="12" fill="${neg?"#c30010":"#20232A"}"/><text x="${tx}" y="${ty+16}" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">${lp.projected?"가용":"보유"} ${fmt(lp.cash)}억</text></g>`;
+ const endVals=["income","expense"].filter(k=>lp[k]!=null).map(k=>`<text x="${x(li)-10}" y="${y(lp[k])+4}" text-anchor="end" fill="${k==="income"?"#1B9A59":"#D64545"}" font-size="11.5" font-weight="700" stroke="#fff" stroke-width="4" paint-order="stroke">${k==="income"?"수입":"지출"} ${fmt(lp[k])}</text>`).join("");
+ return `<div class="finance-trend-legend"><span><i class="income-dot"></i>수입</span><span><i class="expense-dot"></i>지출</span><span><i class="cash-dot"></i>보유 자금 · 가용 금액</span><small>억 원 · 점선은 다음 시즌 예상(보장 수입·확정 지출)</small></div><svg class="finance-trend-svg hol-fin-line" viewBox="0 0 ${W} ${H}" role="img" aria-label="시즌별 수입 초록선, 지출 빨간선, 보유 자금 검은선 그래프">${grid}${series("income","#1B9A59",2.5)}${series("expense","#D64545",2.5)}${series("cash","#20232A",3)}${xl}${endVals}${tag}</svg>`;
 }
 function holOutlookMarkup(){
  const o=holSeasonOutlook();

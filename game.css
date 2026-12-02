@@ -1009,3 +1009,9 @@ html body #dockBody .hol-tf-chip.is-on b{color:#fff!important;opacity:.75!import
 html body .hol-outlook>div:not(.is-income):not(.hol-outlook-available){background:#fbecec!important;border:1px solid #f0c4c4}
 html body .hol-outlook>div:not(.is-income):not(.hol-outlook-available) small{color:#9b3a3a}
 html body .hol-outlook>div:not(.is-income):not(.hol-outlook-available) b{color:#c30010}
+
+/* hol-v556-finance-line: 재정 꺾은선 그래프 */
+html body .finance-trend-legend .cash-dot{background:#20232A}
+html body .finance-trend-legend small{flex-basis:100%;color:#737780}
+html body .hol-finance-chart .finance-trend-svg.hol-fin-line{max-width:760px;margin:6px auto 0}
+html body .hol-finance-chart .fin-chart-title{font-size:15px;color:#20232A}
