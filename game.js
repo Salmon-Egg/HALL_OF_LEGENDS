@@ -4388,13 +4388,42 @@ $("quickSeason").onclick=async()=>{
  if(matchBusy||!state||state.phase>=4)return;
  const name=holStageName(),key=holStageKey();
  if(!await holConfirm(`${name}의 남은 경기를 자동 진행할까요?`))return;
+ const startLen=(state.results||[]).length;let failed=false;
  quickMode=true;
  try{let g=0;while(state.phase<4&&holStageKey()===key&&g++<60){const m=makeMatch();state.currentDraft=null;applyMatchResult(simulateMatch(m));}}
- catch(e){console.error("Stage simulation error",e);if(state&&(state.phase>=4||state.finished)){state.phase=4;state.finished=true;finishSeason()}else toast(`자동 진행 오류: ${String(e?.message||e).slice(0,100)}`)}
+ catch(e){failed=true;console.error("Stage simulation error",e);if(state&&(state.phase>=4||state.finished)){state.phase=4;state.finished=true;finishSeason()}else toast(`자동 진행 오류: ${String(e?.message||e).slice(0,100)}`)}
  finally{quickMode=false}
- if(state&&state.phase<4){try{save()}catch{}renderDashboard();show("dashboard");toast(`${name} 결과가 반영됐습니다. 다음: ${holStageName()}`);}
+ if(state&&state.phase<4){try{save()}catch{}renderDashboard();show("dashboard");if(!failed){try{holShowStageSkipResult(key,name,startLen)}catch(e){console.error("Stage result view error",e);toast(`${name} 결과가 반영됐습니다. 다음: ${holStageName()}`)}}}
  holSyncStageSkipLabel();
 };
+/* hol-v5-47 대회 스킵 결과 화면: 스킵 후 토스트만 뜨던 것을 최종 순위·우승팀·우리 팀 성적 창으로 (시즌 마지막 대회는 시즌 보고서가 대신 보여줌) */
+function holStageSkipSummary(key,name){
+ if(key==="0r"||key==="2r"){
+  const ph=Number(key[0]),{order,place}=leagueFinal(ph),info={};
+  (state.leagueTable||[]).forEach(x=>info[x.n]=`${x.w}승 ${x.l}패`);
+  return {ph,name:PHASES[ph]?.name||name,kind:"regular",order,info,place};
+ }
+ const ph=key.endsWith("p")?Number(key[0])+10:Number(key);
+ const x=(state.summaries||[]).find(y=>y.ph===ph);
+ if(x)x.shown=1;
+ return x||null;
+}
+function holShowStageSkipResult(key,name,startLen){
+ const x=holStageSkipSummary(key,name);
+ if(!x||!x.order?.length){toast(`${name} 결과가 반영됐습니다. 다음: ${holStageName()}`);return}
+ const played=(state.results||[]).slice(startLen),w=played.filter(r=>r?.win).length,l=played.length-w;
+ const champ=x.kind==="regular"?null:(x.champion||x.order[0]);
+ const placeLabel=x.kind==="regular"?`정규 ${x.place}위`:(x.place===1?"🏆 우승":`최종 ${x.place}위`);
+ const nextName=state.phase>=4?"시즌 종료":holStageName();
+ const chips=[
+  `<div><small>우리 팀 순위</small><b>${placeLabel}</b></div>`,
+  `<div><small>자동 진행 전적</small><b>${played.length?`${w}승 ${l}패`:"—"}</b></div>`,
+  champ?`<div><small>우승팀</small><b>${teamBadgeMarkup(champ)} ${fmSafeText(champ)}</b></div>`:`<div><small>1위</small><b>${teamBadgeMarkup(x.order[0])} ${fmSafeText(x.order[0])}</b></div>`,
+  `<div><small>다음 대회</small><b>${fmSafeText(nextName)}</b>${key==="0p"?`<em class="${state.seasonQualification?.msi?"ok":"no"}">${state.seasonQualification?.msi?"MSI 진출 확정":"MSI 진출 실패"}</em>`:""}</div>`
+ ].join("");
+ openSum(`${name} 결과`,`<div class="hol-skip-result">${sumRows(x).replace(/^(<div class="sum-hero">[\s\S]*?<\/div>)/,`$1<div class="hol-skip-chips">${chips}</div><div class="hol-skip-sub">최종 순위</div>`)}<button class="hol-skip-ok" onclick="document.getElementById('closeMatch').click()">확인</button></div>`);
+ [$("matchBody"),$("matchModal")].forEach(el=>{if(el)el.scrollTop=0});
+}
 {const holRenderDashboardBeforeStageSkip=renderDashboard;renderDashboard=function(...args){const result=holRenderDashboardBeforeStageSkip.apply(this,args);try{holSyncStageSkipLabel()}catch{}return result};}
 
 
