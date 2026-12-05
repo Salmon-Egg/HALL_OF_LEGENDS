@@ -133,3 +133,44 @@ html body .hcal-chip.done{color:#737780;background:#F2F3F5}
 
 html:root body button#holContinue.hcal-continue.hidden{display:none!important}
 html body .hcs-actions button,html body .hcal-panel button,html body .hcs-sort button{width:auto!important}
+
+/* 팀 색깔 (team-identity.js) */
+html body .tid-card{background:#fff;border:1px solid #E6E8EC;border-radius:14px;padding:14px 16px;margin:12px 0;display:grid;gap:10px;color:#20232A}
+html body .hcal-panel .tid-card{margin:4px 0 0;padding:12px 14px;background:#FAFAFB}
+html body .tid-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+html body .tid-head>div:first-child{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+html body .tid-head small{display:block;width:100%;color:#737780;font-size:12px;font-weight:700}
+html body .tid-name{font-size:20px;font-weight:900;letter-spacing:-.02em}
+html body .tid-name.tid-teamfight{color:#c30010}
+html body .tid-name.tid-late{color:#2155c4}
+html body .tid-name.tid-snowball{color:#c26a00}
+html body .tid-name.tid-all{color:#6b3fc4}
+html body .tid-name.tid-none{color:#737780}
+html body .tid-tag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;background:#F2F3F5;color:#4A4E57;white-space:nowrap}
+html body .tid-edge{text-align:right;white-space:nowrap}
+html body .tid-edge small{display:block;color:#737780;font-size:11px}
+html body .tid-edge b{font-size:18px}
+html body .tid-desc{margin:0;font-size:14px;color:#4A4E57}
+html body .tid-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+html body .tid-bar{display:grid;grid-template-columns:6.2em minmax(0,1fr) 2.2em;align-items:center;gap:8px;font-size:13px;font-weight:700}
+html body .tid-bar i{position:relative;height:8px;border-radius:99px;background:#EEF0F3;overflow:visible;display:block}
+html body .tid-bar i b{display:block;height:100%;border-radius:99px;background:#c30010}
+html body .tid-bar i u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#20232A;opacity:.45;text-decoration:none}
+html body .tid-bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+html body .tid-help{color:#737780;font-size:12px;line-height:1.45}
+html body .tid-target{display:grid;grid-template-columns:auto minmax(0,220px);align-items:center;gap:4px 10px;font-size:14px;font-weight:700}
+html body .tid-target small{grid-column:1/-1;color:#737780;font-weight:500;font-size:12px}
+html body .tid-target select{min-height:40px!important;font-size:16px!important;border:1px solid #E0E2E6!important;border-radius:10px!important;padding:0 8px!important;background:#fff!important;color:#20232A!important;width:100%!important}
+html body .tid-sub{font-size:13px;font-weight:800;margin-bottom:6px}
+html body .tid-champs{display:grid;gap:2px}
+html body .tid-pl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0;border-top:1px solid #F0F1F3;font-size:13px}
+html body .tid-pl>b{min-width:5.5em}
+html body .tid-pl span{background:#F6F7F9;border-radius:8px;padding:2px 8px}
+html body .tid-pl span em{font-style:normal;color:#c30010;font-weight:800}
+html body .tid-pl span.dim{background:none;color:#9A9DA4;padding:0}
+@media (max-width:600px){
+ html body .tid-bars{grid-template-columns:minmax(0,1fr)}
+ html body .tid-head{flex-direction:column}
+ html body .tid-edge{text-align:left}
+ html body .tid-target{grid-template-columns:minmax(0,1fr)}
+}

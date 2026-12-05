@@ -10,7 +10,10 @@ const H=()=>window.HolCoach;
 const esc=v=>typeof fmSafeText==="function"?fmSafeText(v):String(v??"");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const WD=["일","월","화","수","목","금","토"];
-const FOCUS={draft:["밴픽 연습","draft"],lane:["라인전 연습","dev"],macro:["운영·한타 연습","tactics"]};
+const FOCUS={draft:["밴픽 연습","draft"],champ:["챔피언 연습","dev"],teamfight:["한타 연습","tactics"],late:["후반 운영 연습","tactics"],snowball:["스노우볼 연습","tactics"]};
+// 옛 저장의 연습 이름(표시용)
+const FOCUS_OLD={lane:["라인전 연습","dev"],macro:["운영·한타 연습","tactics"]};
+const FL=f=>FOCUS[f]||FOCUS_OLD[f];
 const MAX_SCRIMS=3;
 const has=()=>{try{return typeof state!=="undefined"&&state&&Array.isArray(state.roster)}catch(e){return false}};
 const Y=()=>Number(state?.season)||2027;
@@ -50,12 +53,13 @@ function runScrim(dayKey,partner,focus,by){
  let power=85;try{power=Number(teamPower())||85}catch(e){}
  let pr=82;try{pr=Number(teamRating(partner))||82}catch(e){}
  const win=Math.random()<1/(1+Math.exp(-(power-pr)/4));
- const stat=FOCUS[focus]?.[1]||"tactics";
+ const stat=FL(focus)?.[1]||"tactics";
  const quality=clamp(.7+(Number(my[stat])-55)/40*.6,.6,1.3);
  const gain=Math.round((.08+(win?.04:0)+clamp((pr-power)/40,-.03,.05))*quality*1000)/1000;
  const p=prep(),C=window.HOL_COACH_C||{SCRIM_MAX:.4};
  p.value=Math.min(C.SCRIM_MAX,Math.round(((Number(p.value)||0)+gain)*1000)/1000);
  const entry={day:dayKey,partner,focus,win,gain,by,season:Y()};
+ try{window.HolIdentity?.onScrim(entry,quality)}catch(e){console.warn("팀 숙련도 스크림 실패",e)}
  const c=CAL();c.log.unshift(entry);c.log=c.log.slice(0,30);delete c.plan[dayKey];
  return entry;
 }
@@ -65,7 +69,7 @@ function delegatePick(next){
  let power=85;try{power=Number(teamPower())||85}catch(e){}
  const good=list.filter(x=>x.r>=power-6).sort((a,b)=>b.r-a.r).slice(0,3);
  const pick=good.length?good[(CAL().log.length)%good.length]:list[0];
- const focus=head?.spec==="draft"||head?.spec==="analysis"?"draft":head?.spec==="dev"?"lane":"macro";
+ const focus=window.HolIdentity?window.HolIdentity.coachFocus(head,scrimsBefore(next)):(head?.spec==="draft"||head?.spec==="analysis"?"draft":head?.spec==="dev"?"champ":"teamfight");
  return {partner:pick?.t,focus};
 }
 function delegated(){const s=H()?.S();return !!(s&&s.delegate?.scrim&&s.staff?.head)}
@@ -81,7 +85,7 @@ function step(){const c=CAL(),i=info();if(!i||!i.next||i.matchDay)return i;c.day
 
 /* ---------- 진행 ---------- */
 let ticking=null;
-function scrimText(e){return `${FOCUS[e.focus]?.[0]||"스크림"} vs ${e.partner} · ${e.win?"우세":"열세"} · 준비도 +${Math.round(e.gain*((window.HOL_COACH_C||{}).PCT_PER_POINT||3.9)*10)/10}%p${e.by==="coach"?" (수석코치)":""}`}
+function scrimText(e){const g=window.HolIdentity?.scrimGainText(e);return `${FL(e.focus)?.[0]||"스크림"} vs ${e.partner} · ${e.win?"우세":"열세"} · 준비도 +${Math.round(e.gain*((window.HOL_COACH_C||{}).PCT_PER_POINT||3.9)*10)/10}%p${g?` · ${g}`:""}${e.by==="coach"?" (수석코치)":""}`}
 function cont(){
  if(!has()||ticking)return;
  if(state.phase>=4){$("playMatch")?.click();return}
@@ -163,8 +167,9 @@ function fillPanel(panel){
  panel.innerHTML=`<div class="hcal-head"><div><small>오늘</small><b>${fmt(i.today)}</b><span>${i.next?(i.matchDay?`경기일 · vs ${esc(i.next.opp||"미정")}`:`다음 경기 D-${i.daysLeft} · vs ${esc(i.next.opp||"미정")}`):"남은 경기 없음"}</span></div>
   <button type="button" class="hcal-go" data-hcal-go>${i.matchDay?"경기 시작 ▶":"일정 진행 ▶"}</button></div>
   <div class="hcal-prep"><span>스크림 준비도</span><i><b style="width:${clamp(p.value/C.SCRIM_MAX*100,0,100)}%"></b></i><em>+${pct}%p</em><small>다음 경기에만 적용 · 최대 +${Math.round(C.SCRIM_MAX*PP*10)/10}%p</small></div>
+  ${window.HolIdentity?window.HolIdentity.cardHtml(false):""}
   <label class="hcal-del"><input type="checkbox" data-hcal-del ${del?"checked":""} ${H().S()?.staff?.head?"":"disabled"}><span>스크림을 수석코치에게 위임${H().S()?.staff?.head?" (경기 전 3일, 멈추지 않고 진행)":" — 코칭스태프 탭에서 수석코치를 먼저 영입하세요"}</span></label>
-  ${days.length&&!del?`<div class="hcal-days"><div class="hcal-days-head">경기 없는 날 스크림 <small>${used}/${MAX_SCRIMS}회 · 잡아 둔 날에서 진행이 멈춰요</small></div>${days.map(d=>{const k=key(d),pl=c.plan[k];return `<div class="hcal-day${pl?" planned":""}"><span class="hcal-day-date"><b>${d.getMonth()+1}.${d.getDate()}</b><small>${WD[d.getDay()]}</small></span>${pl?`<span class="hcal-day-plan">${esc(FOCUS[pl.focus][0])} vs ${esc(pl.partner)}</span><button type="button" class="ghost" data-hcal-cancel="${k}">취소</button>`:`<select data-hcal-partner="${k}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일 스크림 상대">${list.map(x=>`<option value="${esc(x.t)}">${esc(x.t)} (${Math.round(x.r)})</option>`).join("")}</select><select data-hcal-focus="${k}" aria-label="연습 내용">${Object.entries(FOCUS).map(([f,v])=>`<option value="${f}">${v[0]}</option>`).join("")}</select><button type="button" data-hcal-plan="${k}" ${used>=MAX_SCRIMS?"disabled":""}>잡기</button>`}</div>`}).join("")}</div>`:""}
+  ${days.length&&!del?`<div class="hcal-days"><div class="hcal-days-head">경기 없는 날 스크림 <small>${used}/${MAX_SCRIMS}회 · 잡아 둔 날에서 진행이 멈춰요</small></div>${days.map(d=>{const k=key(d),pl=c.plan[k];return `<div class="hcal-day${pl?" planned":""}"><span class="hcal-day-date"><b>${d.getMonth()+1}.${d.getDate()}</b><small>${WD[d.getDay()]}</small></span>${pl?`<span class="hcal-day-plan">${esc(FL(pl.focus)?.[0]||"스크림")} vs ${esc(pl.partner)}</span><button type="button" class="ghost" data-hcal-cancel="${k}">취소</button>`:`<select data-hcal-partner="${k}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일 스크림 상대">${list.map(x=>`<option value="${esc(x.t)}">${esc(x.t)} (${Math.round(x.r)})</option>`).join("")}</select><select data-hcal-focus="${k}" aria-label="연습 내용">${Object.entries(FOCUS).map(([f,v])=>`<option value="${f}">${v[0]}</option>`).join("")}</select><button type="button" data-hcal-plan="${k}" ${used>=MAX_SCRIMS?"disabled":""}>잡기</button>`}</div>`}).join("")}</div>`:""}
   ${c.log.length?`<div class="hcal-log"><div class="hcal-days-head">최근 스크림</div>${c.log.slice(0,4).map(e=>`<div><small>${parse(e.day).getMonth()+1}.${parse(e.day).getDate()}</small><span>${esc(scrimText(e))}</span></div>`).join("")}</div>`:""}`;
  panel.querySelector("[data-hcal-go]").onclick=()=>{$("dockOverlay")?.classList.add("hidden");cont()};
  const dl=panel.querySelector("[data-hcal-del]");if(dl)dl.onchange=()=>{const s=H().S();s.delegate.scrim=dl.checked;save();paint()};

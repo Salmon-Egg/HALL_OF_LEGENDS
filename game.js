@@ -3093,7 +3093,9 @@ function* simulateMatchSteps(m,live=null){
  const talkEdge=typeof holTalkMatchEdge==="function"?holTalkMatchEdge(m):0;
  // 코칭스태프(coach-system.js): 밴픽·전술·분석·세트 간 조정·멘탈 몫 최대 약 ±3%p + 스크림 준비도.
  const coachEdge=typeof holCoachMatchEdge==="function"?holCoachMatchEdge(m):0;
- let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge+sanityEdge+talkEdge+coachEdge)*.4;
+ // 팀 색깔(team-identity.js): 밴픽 데이터 + 이번 조합이 요구하는 운영 숙련도(한타·후반·스노우볼), 최대 ±.8점.
+ const identityEdge=typeof holIdentityMatchEdge==="function"?holIdentityMatchEdge(m):0;
+ let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge+sanityEdge+talkEdge+coachEdge+identityEdge)*.4;
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
  // 조합 속도(초반·오브젝트·후반) 차이의 영향. 1.0이면 최상 드래프트가 같은 전력 상대로 80%를 넘겨 0.6으로 낮췄다.
  for(const key in mod)mod[key]*=.6;
