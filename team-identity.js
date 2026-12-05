@@ -112,15 +112,42 @@ function onMatch(r){
  }
 }
 
+/* ---------- AI 팀 색깔 ----------
+   game.js holTeamDraftStyle 고정 표(밴픽 성향)와 같은 기준으로 팀마다 고정 숙련도를 만든다.
+   주 성향 분야 64~74, 나머지 44~54, 밴픽 데이터 48~62 → 리그 평균 약 50. */
+const AI_STYLE={"T1":"teamfight","Gen.G":"scaling","Hanwha Life Esports":"dive","Dplus KIA":"pick","KIWOOM DRX":"teamfight","KT Rolster":"dive","Bilibili Gaming":"dive","Anyone's Legend":"pick","Invictus Gaming":"dive","Top Esports":"teamfight","G2 Esports":"pick","Karmine Corp":"dive","Fnatic":"teamfight","Cloud9":"scaling","Team Liquid":"scaling"};
+const STYLE_OP={teamfight:"teamfight",scaling:"late",poke:"late",dive:"snowball",pick:"snowball",flex:null};
+const hsh=str=>{let h=2166136261;for(const ch of String(str)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+function aiStyle(team){const styles=["teamfight","pick","poke","dive","scaling","flex"];return AI_STYLE[team]||styles[[...String(team||"")].reduce((v,ch)=>v+ch.charCodeAt(0),0)%styles.length]}
+function aiIdentity(team){
+ const h=hsh("aiid|"+team),st=aiStyle(team);
+ // 고정 표에 있는 팀은 그 성향, 나머지는 세 분야(+올라운드)에 고르게 나눈다.
+ const main=AI_STYLE[team]?STYLE_OP[st]:["teamfight","late","snowball",null][(h>>>24)%4],ops={};
+ Object.keys(OPS).forEach((k,i)=>{const r=(h>>>(i*5))%11;ops[k]=main?(k===main?64+r:44+r):(52+(r%7))});
+ return {team,style:st,ops,draft:48+((h>>>20)%15)};
+}
+function idOf(ops,draft){
+ const ord=Object.keys(OPS).sort((a,b)=>ops[b]-ops[a]),top=ord[0],sec=ord[1],v=ops[top],gap=v-ops[sec];
+ if(v<57)return {key:"none",name:"색깔 형성 중",top};
+ if(gap<5&&ops[sec]>=62)return {key:"all",name:v>=75?"완성형 올라운더":"올라운드형",top};
+ let name=COLOR[top][0];if(v>=80)name=name.replace("형"," 장인");
+ return {key:top,name,top};
+}
+
 /* ---------- 경기 반영 ---------- */
+// 우리: 이번 조합·전술이 요구하는 숙련도. 상대: 상대 조합이 요구하는 상대 숙련도(AI 팀 색깔). 차이만 반영.
 function breakdown(m,draftArg){
  const t=T();if(!t)return {draft:0,ops:0,total:0,w:{teamfight:1/3,late:1/3,snowball:1/3}};
  const d=draftArg||state.currentDraft||{};
  const w=compWeights(d.ours,state.tactics);
- const draftE=(t.draft-C.AI)/50*C.EDGE_DRAFT;
- const opsE=Object.keys(OPS).reduce((v,k)=>v+w[k]*(t.ops[k]-C.AI)/50,0)*C.EDGE_OPS;
+ const opp=m?.opponent?aiIdentity(m.opponent):null;
+ const ow=opp?compWeights(d.theirs,null):null;
+ const draftE=(t.draft-(opp?opp.draft:C.AI))/50*C.EDGE_DRAFT;
+ const mine=Object.keys(OPS).reduce((v,k)=>v+w[k]*(t.ops[k]-C.AI)/50,0);
+ const theirs=opp?Object.keys(OPS).reduce((v,k)=>v+ow[k]*(opp.ops[k]-C.AI)/50,0):0;
+ const opsE=(mine-theirs)*C.EDGE_OPS;
  const total=clamp(draftE+opsE,-(C.EDGE_DRAFT+C.EDGE_OPS),C.EDGE_DRAFT+C.EDGE_OPS);
- return {draft:draftE,ops:opsE,total,w};
+ return {draft:draftE,ops:opsE,total,w,opp};
 }
 window.holIdentityMatchEdge=function(m){try{return breakdown(m).total}catch(e){return 0}};
 if(typeof getChampionMastery==="function"){
@@ -168,13 +195,41 @@ function cardHtml(full){
   <div class="tid-champs"><div class="tid-sub">챔피언 숙련도 (연습·경기로 쌓인 보너스, 최대 +${C.CHAMP_MAX})</div>${players}</div>`:""}
  </section>`;
 }
+const COUNTER={
+ teamfight:["한타에 강한 팀이에요.","초반 주도권(운영 방향 '초반')으로 한타 전에 격차를 벌리거나, '끊어먹기'로 큰 한타를 피하세요."],
+ late:["후반 운영에 강한 팀이에요.","게임을 길게 끌면 불리해요. 돌진·초반 조합과 운영 방향 '초반'으로 일찍 끝내세요."],
+ snowball:["초반 주도권에 강한 팀이에요.","초반 라인전을 버티는 안정적인 조합과 운영 방향 '후반'으로 시간을 끌면 상대 강점이 줄어요."],
+ all:["약점이 적은 팀이에요.","우리 팀 색깔에 맞는 조합으로 정면 승부하세요."],
+ none:["뚜렷한 색깔이 없는 팀이에요.","우리 팀 색깔에 맞는 조합을 고르면 유리해요."]
+};
+function scoutHtml(){
+ let m=null;try{if(state.phase<4)m=makeMatch()}catch(e){}
+ if(!m?.opponent)return "";
+ const t=T(),o=aiIdentity(m.opponent),oi=idOf(o.ops,o.draft),mi=identity();
+ const [what,how]=COUNTER[oi.key]||COUNTER.none;
+ const row=(label,a,b)=>`<div class="tid-vs-row"><em>${Math.round(a)}</em><span><i class="me" style="width:${clamp(a,0,100)/2}%"></i><b>${label}</b><i class="op" style="width:${clamp(b,0,100)/2}%"></i></span><em>${Math.round(b)}</em></div>`;
+ return `<section class="tid-card tid-scout" data-tid-scout>
+  <div class="tid-head"><div><small>상대 팀 색깔 · ${esc(m.opponent)}</small><b class="tid-name tid-${oi.key}">${esc(oi.name)}</b></div>
+   <div class="tid-edge"><small>우리 팀</small><b class="tid-name tid-${mi.key}" style="font-size:16px">${esc(mi.name)}</b></div></div>
+  <p class="tid-desc"><b>${esc(what)}</b> ${esc(how)}</p>
+  <div class="tid-vs"><div class="tid-vs-head"><span>${esc(state.club)}</span><span>${esc(m.opponent)}</span></div>
+   ${row("밴픽 데이터",t.draft,o.draft)}${Object.entries(OPS).map(([k,l])=>row(l,t.ops[k],o.ops[k])).join("")}</div>
+  <small class="tid-help">상대 수치는 그 팀의 평소 밴픽 성향으로 추정한 값이에요. 경기에서는 양 팀 모두 그 판 조합이 요구하는 숙련도만 효과가 나요.</small>
+ </section>`;
+}
+function injectPrepare(){
+ const body=document.getElementById("dockBody"),grid=body?.querySelector(".hol-prep-grid");if(!grid||body.querySelector("[data-tid-scout]"))return;
+ const html=scoutHtml();if(!html)return;
+ const anchor=body.querySelector(".hol-tcs-prep")||grid;
+ anchor.insertAdjacentHTML("beforebegin",html);
+}
 function bind(root){const s=root.querySelector("[data-tid-target]");if(s)s.onchange=()=>{const t=T();t.target=s.value;try{save()}catch(e){}}}
 function injectStaff(){
  const root=document.querySelector("#dockBody .hcs-root");if(!root||root.querySelector("[data-tid]"))return;
  const top=root.querySelector(".hcs-top");if(!top)return;
  top.insertAdjacentHTML("afterend",cardHtml(true));bind(root);
 }
-function watch(){const body=document.getElementById("dockBody");if(!body)return;new MutationObserver(()=>{if(body.querySelector(".hcs-root")&&!body.querySelector("[data-tid]"))injectStaff()}).observe(body,{childList:true,subtree:true})}
+function watch(){const body=document.getElementById("dockBody");if(!body)return;new MutationObserver(()=>{if(body.querySelector(".hcs-root")&&!body.querySelector("[data-tid]"))injectStaff();if(body.querySelector(".hol-prep-grid")&&!body.querySelector("[data-tid-scout]")){try{injectPrepare()}catch(e){console.warn("상대 팀 색깔 표시 오류",e)}}}).observe(body,{childList:true,subtree:true})}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",watch);else watch();
 
 // 위임 스크림 연습 방향: 목표가 있으면 3번 중 2번은 그쪽, 아니면 수석코치 전문 분야 + 팀 색깔 강화
@@ -190,5 +245,5 @@ function scrimGainText(e){
  const parts=[];if(g.draft)parts.push(`밴픽 데이터 +${g.draft}`);if(g.champ)parts.push("챔피언 숙련도↑");for(const k in OPS)if(g[k])parts.push(`${OPS[k]} +${g[k]}`);
  return parts.join(" · ");
 }
-window.HolIdentity={T,C,identity,breakdown,compWeights,onScrim,onMatch,champBonus,champXp,mainChamps,cardHtml,bind,coachFocus,scrimGainText,OPS};
+window.HolIdentity={T,C,identity,aiIdentity,idOf,scoutHtml,breakdown,compWeights,onScrim,onMatch,champBonus,champXp,mainChamps,cardHtml,bind,coachFocus,scrimGainText,OPS};
 })();
