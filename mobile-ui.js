@@ -8,6 +8,7 @@
     schedule:svg('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
     roster:svg('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2c2.9 0 5 2.2 5 5.3"/>'),
     players:svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+    staff:svg('<circle cx="12" cy="7.5" r="3.2"/><path d="M5.5 20c0-3.6 2.9-6.3 6.5-6.3s6.5 2.7 6.5 6.3"/><path d="M12 13.7v3.3M10.3 15.5h3.4"/>'),
     finance:svg('<circle cx="12" cy="12" r="8.5"/><path d="M8 8.5l1.6 7 2.4-5 2.4 5 1.6-7M7.5 12h9"/>'),
     standings:svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/>'),
     league:svg('<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5A3.5 3.5 0 0 1 16.5 11M12 14v3M8.5 20h7M10 17h4"/>'),

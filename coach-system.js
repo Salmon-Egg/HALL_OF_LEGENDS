@@ -1,0 +1,380 @@
+/* 코치 시스템 (기획서 https://claude.ai/artifact/XuB7YcfANb7N12nKxAV9vs, 2026-12-05 승인)
+   - 내 팀 감독 = 플레이어. 코칭스태프는 수석코치 1 + 코치 2, 커리어 시작 때 빈자리(코치 시장에서 직접 영입).
+   - AI 팀은 실제 감독(없으면 가상 감독)이 감독. 팀 수치 = 감독 70% + 코치 중 높은 값 30%.
+   - 내 팀 수치 = 수석코치 50% + 코치 2명이 전문 분야(2개)에서 25%씩, 빈 슬롯은 EMPTY.
+   - 경기 보정(점수)은 game.js simulateMatchSteps 의 base 에 더한다. 코치 몫은 ±EDGE_MAX 로 묶는다(승률 약 ±3%p, 1점 ≈ 3.9%p 실측).
+   - 스크림 준비도(hol-calendar.js)는 별도로 최대 SCRIM_MAX 점. */
+(function(){
+"use strict";
+const C={
+ EDGE_MAX:.8, SCRIM_MAX:.5, PCT_PER_POINT:3.9, EMPTY:55, BASE:75,
+ W_DRAFT:.25, W_TAC:.2, W_ANA:.1, SET_ADJ:.2,
+ TIER_BASE:{5:86,4:82,3:78,2:74,1:70},
+ MGR_REP_START:50
+};
+window.HOL_COACH_C=C;
+const STATS=["draft","tactics","dev","mental","analysis","rep"];
+const LABEL={draft:"밴픽",tactics:"전술",dev:"육성",mental:"멘탈",analysis:"분석",rep:"명성"};
+const TRAITS={
+ "밴픽 장인":"밴픽 +4","메타 선도":"밴픽·분석 +2","운영의 신":"전술 +4",
+ "육성 전문가":"21세 이하 선수 성장 추가","카리스마":"연패·부진 때 사기 하락을 더 많이 막음",
+ "분위기 메이커":"멘탈 +5","세트 간 조정":"세트를 내준 뒤 다음 세트 보정 1.6배",
+ "국제전 경험":"MSI·월즈에서 모든 능력치 +3","레전드 출신":"명성 +8",
+ "리빌딩 장인":"육성 +3","엄격함":"부진 때 사기 하락을 조금 더 막음","신예 코치":"시즌마다 능력치가 1~3 오름"
+};
+const STYLES={draft:"밴픽형",tactics:"운영형",dev:"육성형",mental:"분위기형"};
+const NAME_POOL=["Arden","Blaze","Corvo","Dawn","Ember","Flint","Gale","Haze","Iris","Jinn","Kade","Lumen","Moss","Nox","Orin","Pike","Quill","Rook","Sable","Tide","Umbra","Vale","Wren","Yuki","Zeal","Hwan","Seol","Daon","Haru","Jian"];
+const esc=v=>typeof fmSafeText==="function"?fmSafeText(v):String(v??"");
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hash=v=>{let h=2166136261;for(const ch of String(v))h=Math.imul(h^ch.codePointAt(0),16777619);return h>>>0};
+const r1=v=>Math.round((Number(v)||0)*10)/10;
+const has=()=>{try{return typeof state!=="undefined"&&state&&Array.isArray(state.roster)}catch(e){return false}};
+const season=()=>Number(state?.season)||2027;
+const inStove=()=>!!(state.stoveActive||state.finished||state.phase>=4);
+
+/* ---------- 코치 만들기 ---------- */
+function secondSpec(id,spec){const pool=["draft","tactics","dev","mental","analysis"].filter(s=>s!==spec);return pool[hash(id+"|s2")%pool.length]}
+function salaryOf(role,tier){return r1(role==="hc"?1+tier*.6:.4+tier*.25)}
+function make({id,ign,real,team,role,tier,spec,traits,stats,fictional,origin}){
+ const h=hash(id),base=C.TIER_BASE[tier]||74,adj=role==="c"?-3:0,s={};
+ STATS.forEach((k,i)=>{s[k]=base+adj+((h>>>(i*3))%9)-4});
+ s[spec]+=6;s[secondSpec(id,spec)]+=3;
+ if(Array.isArray(stats))STATS.forEach((k,i)=>{if(Number.isFinite(stats[i]))s[k]=stats[i]});
+ (traits||[]).forEach(t=>{if(t==="레전드 출신"&&!stats)s.rep+=8});
+ STATS.forEach(k=>s[k]=clamp(Math.round(s[k]),40,99));
+ return {id,ign,real:real||"",team:team||null,role,tier,spec,spec2:secondSpec(id,spec),traits:[...(traits||[])],stats:s,salary:salaryOf(role,tier),fictional:!!fictional,origin:origin||""};
+}
+const DB=new Map();
+(window.HOL_COACH_ROWS||[]).forEach(([id,ign,real,team,role,tier,spec,traits,stats])=>DB.set(id,make({id,ign,real,team,role,tier,spec,traits,stats})));
+function historicFor(team,year){const row=(window.HOL_HISTORIC_COACHES||{})[`${team}|${year}`];if(!row)return null;const [id,ign,real,tier,spec,traits]=row;const known=DB.get(id);return make({id,ign,real,team:null,role:"hc",tier,spec,traits,stats:known&&Number(year)>=2026?STATS.map(k=>known.stats[k]):null,origin:`${year} ${team} 감독`})}
+function generated(seed,rating,role,extra={}){
+ const h=hash(seed),tier=clamp(rating>=90?4:rating>=86?3:rating>=82?2:1,1,4)-(role==="c"?1:0)||1;
+ const spec=["draft","tactics","dev","mental","analysis"][h%5];
+ const ign=NAME_POOL[h%NAME_POOL.length]+(h%7===0?"":"");
+ const traits=extra.traits||((h>>>8)%4===0?[Object.keys(TRAITS)[(h>>>12)%Object.keys(TRAITS).length]]:[]);
+ return make({id:"gen-"+h.toString(36),ign,real:"",team:extra.team||null,role,tier:Math.max(1,tier),spec,traits,fictional:true,origin:extra.origin||"가상 코치"});
+}
+
+/* ---------- 저장 상태 ---------- */
+function S(){
+ if(!has())return null;
+ const s=state.coachSys=state.coachSys||{};
+ s.staff=s.staff||{head:null,c1:null,c2:null};
+ if(!Number.isFinite(s.mgrRep))s.mgrRep=C.MGR_REP_START;
+ s.style=s.style||"tactics";
+ s.pool=Array.isArray(s.pool)?s.pool:null;
+ s.aiHead=s.aiHead||{};      // AI 팀 감독 교체 {팀: 코치 객체}
+ s.news=Array.isArray(s.news)?s.news:[];
+ s.delegate=s.delegate||{scrim:false};
+ const pk=`${state.club}|${state.rosterYear??""}`;
+ if(!s.pool||(s.poolKey!==pk&&!s.staff.head&&!s.staff.c1&&!s.staff.c2)){s.pool=buildPool();s.poolKey=pk}
+ return s;
+}
+function hiredIds(){const s=state.coachSys?.staff||{};return new Set(["head","c1","c2"].map(k=>s[k]?.id).filter(Boolean))}
+function aiTeams(){try{return [...new Set([...(state.opponentTeams||[]),...(typeof GLOBAL_OPPONENTS!=="undefined"?GLOBAL_OPPONENTS:[])])].filter(t=>t!==state.club)}catch(e){return []}}
+function employedByAi(c){if(!c.team)return false;return c.team!==state.club&&aiTeams().includes(c.team)}
+function buildPool(){
+ const out=new Map(),add=c=>{if(c&&!out.has(c.id))out.set(c.id,c)};
+ const year=Number(state.rosterYear),team=state.archiveTeamName||state.club;
+ const hist=Number.isFinite(year)?historicFor(team,year):null;
+ if(hist)add(hist);
+ for(const c of DB.values()){
+  if(c.team===state.club||(c.team&&c.team===team&&!aiTeams().includes(c.team)))add({...c,origin:"원래 우리 팀 코치진"});
+ }
+ for(const c of DB.values())if(!c.team)add({...c,origin:c.origin||"계약 없음"});
+ for(let i=0;i<6;i++)add(generated(`pool|${season()}|${state.club}|${i}`,[78,80,82,84,86,88][i],i%2?"c":"hc",{traits:i<3?["신예 코치"]:undefined,origin:i<3?"신예":"무소속"}));
+ return [...out.values()];
+}
+function refreshPool(){
+ const s=S();if(!s)return;const keep=s.pool.filter(c=>!hiredIds().has(c.id));
+ const ids=new Set(keep.map(c=>c.id));
+ for(let i=0;i<4;i++){const g=generated(`pool|${season()}|${state.club}|r${i}`,[79,82,85,87][i],i%2?"c":"hc",{traits:i<2?["신예 코치"]:undefined,origin:i<2?"신예":"무소속"});if(!ids.has(g.id)){keep.push(g);ids.add(g.id)}}
+ s.pool=keep.slice(-24);
+}
+
+/* ---------- 팀 수치 ---------- */
+function traitBonus(c,intl){
+ const b={};STATS.forEach(k=>b[k]=0);if(!c)return b;
+ const t=new Set(c.traits||[]);
+ if(t.has("밴픽 장인"))b.draft+=4;
+ if(t.has("메타 선도")){b.draft+=2;b.analysis+=2}
+ if(t.has("운영의 신"))b.tactics+=4;
+ if(t.has("분위기 메이커"))b.mental+=5;
+ if(t.has("리빌딩 장인"))b.dev+=3;
+ if(intl&&t.has("국제전 경험"))STATS.forEach(k=>b[k]+=3);
+ return b;
+}
+function val(c,k,intl,styleKey){if(!c)return C.EMPTY;const tb=traitBonus(c,intl)[k]||0,st=styleKey&&(c.spec===styleKey&&k===styleKey)?3:0;return Number(c.stats[k])+tb+st}
+function isIntl(){return state?.phase===1||state?.phase===3}
+function myValues(intl=isIntl()){
+ const s=S();if(!s)return null;const {head,c1,c2}=s.staff,style=s.style,out={};
+ for(const k of STATS){
+  const hv=val(head,k,intl,style);let sum=hv*.5;
+  // 코치 몫 25%씩: 전문 분야면 그 코치 값, 아니면 수석코치 값, 빈자리면 EMPTY.
+  for(const c of [c1,c2])sum+=(!c?C.EMPTY:(c.spec===k||c.spec2===k)?val(c,k,intl,style):hv)*.25;
+  out[k]=r1(sum);
+ }
+ out.rep=r1(s.mgrRep*.6+(head?val(head,"rep",intl):C.EMPTY)*.4);
+ return out;
+}
+function aiStaff(team){
+ const s=state?.coachSys;let head=s?.aiHead?.[team]||null;
+ const list=[...DB.values()].filter(c=>c.team===team);
+ if(!head)head=list.find(c=>c.role==="hc")||null;
+ if(!head){let rt=85;try{rt=Number(teamRating(team))||85}catch(e){}head=generated("ai|"+team,rt,"hc",{team,origin:"가상 감독"})}
+ const coaches=list.filter(c=>c.role==="c");
+ return {head,coaches};
+}
+function aiValues(team,intl=isIntl()){
+ const {head,coaches}=aiStaff(team),out={};
+ for(const k of STATS){const best=coaches.length?Math.max(...coaches.map(c=>val(c,k,intl))):val(head,k,intl);out[k]=r1(val(head,k,intl)*.7+best*.3)}
+ return out;
+}
+
+/* ---------- 경기 보정 ---------- */
+let seriesCtx=null;
+function lostPrevSet(m){
+ try{if(typeof holLiveSession!=="undefined"&&holLiveSession&&!holLiveSession.done&&holLiveSession.m?.opponent===m?.opponent){const r=holLiveSession.results||[];if(r.length)return !r.at(-1).win}}catch(e){}
+ if(seriesCtx&&seriesCtx.opp===m?.opponent&&seriesCtx.results.length)return !seriesCtx.results.at(-1);
+ return false;
+}
+function talkBase(m){try{return typeof window.holTalkMatchEdge==="function"?window.holTalkMatchEdge(m):0}catch(e){return 0}}
+function breakdown(m){
+ const s=S();if(!s||!m)return null;
+ const intl=isIntl(),my=myValues(intl),op=aiValues(m.opponent,intl);
+ const d={my,op,opp:aiStaff(m.opponent).head};
+ d.draft=(my.draft-op.draft)/25*C.W_DRAFT;
+ d.tactics=(my.tactics-op.tactics)/25*C.W_TAC;
+ d.analysis=(my.analysis-op.analysis)/25*C.W_ANA;
+ const setMul=[s.staff.head,s.staff.c1,s.staff.c2].some(c=>c?.traits?.includes("세트 간 조정"))?1.6:1;
+ d.set=lostPrevSet(m)?C.SET_ADJ*clamp((my.analysis-60)/30,0,1.2)*setMul:0;
+ const talk=talkBase(m);let relief=clamp((my.mental-60)/100,0,.35);
+ const tr=new Set([s.staff.head,s.staff.c1,s.staff.c2].flatMap(c=>c?.traits||[]));
+ if(tr.has("카리스마"))relief*=1.5;else if(tr.has("엄격함"))relief*=1.2;
+ d.mental=talk<0?-talk*relief:0;
+ d.coach=clamp(d.draft+d.tactics+d.analysis+d.set+d.mental,-C.EDGE_MAX,C.EDGE_MAX);
+ d.scrim=clamp(Number(s.prep?.value)||0,0,C.SCRIM_MAX);
+ d.total=r1(d.coach*100)/100+d.scrim;
+ return d;
+}
+window.holCoachMatchEdge=function(m){try{const d=breakdown(m);return d?d.total:0}catch(e){console.warn("코치 보정 오류",e);return 0}};
+// 다전제 세트 결과 추적
+if(typeof simulateMatch==="function"){
+ const baseSim=simulateMatch;
+ simulateMatch=function(m){
+  if(m?.playoff||(m?.bo||1)>1){const prev=seriesCtx;seriesCtx={opp:m.opponent,results:[]};try{return baseSim.apply(this,arguments)}finally{seriesCtx=prev}}
+  return baseSim.apply(this,arguments);
+ };
+}
+if(typeof simulateMatchSteps==="function"){
+ const baseSteps=simulateMatchSteps;
+ simulateMatchSteps=function*(m,live){const r=yield* baseSteps(m,live);try{if(seriesCtx&&r)seriesCtx.results.push(!!r.win)}catch(e){}return r};
+}
+
+/* ---------- 성장·연봉·재정·시즌 정산 ---------- */
+if(typeof holGrowPlayer==="function"){
+ const baseGrow=holGrowPlayer;
+ holGrowPlayer=function(player,performance,games,training,focus){
+  try{
+   if(Number(training)>0&&has()&&state.roster.some(p=>p===player||p.n===player.n)){
+    const my=myValues(false),mul=clamp(1+(my.dev-C.BASE)/50,.7,1.4);
+    let t=Number(training)*mul;
+    const age=Number(player.career?.age)+1;
+    const tr=new Set(["head","c1","c2"].flatMap(k=>state.coachSys?.staff?.[k]?.traits||[]));
+    if(tr.has("육성 전문가")&&age<=21)t+=.3;
+    return baseGrow.call(this,player,performance,games,t,focus);
+   }
+  }catch(e){console.warn("코치 육성 보정 오류",e)}
+  return baseGrow.apply(this,arguments);
+ };
+}
+if(typeof holDemandSalary==="function"){
+ const baseDemand=holDemandSalary;
+ holDemandSalary=function(){
+  const v=baseDemand.apply(this,arguments);
+  try{const my=myValues(false);const disc=clamp((my.rep-70)/30,0,1)*.05;return disc>0?Math.max(.5,r1(v*(1-disc))):v}catch(e){return v}
+ };
+}
+function staffPayroll(){const s=state.coachSys?.staff||{};return r1(["head","c1","c2"].reduce((v,k)=>v+(Number(s[k]?.salary)||0),0))}
+const ANALYST=1.5;
+function syncOperatingCost(){
+ try{const item=(typeof HOL_OPERATING_COSTS!=="undefined"?HOL_OPERATING_COSTS:[]).find(x=>/코칭스태프/.test(x.label));if(item){item.amount=r1(ANALYST+staffPayroll());item.label="코칭스태프·분석관 인건비"}}catch(e){}
+}
+if(typeof holSeasonOutlook==="function"){
+ const baseOutlook=holSeasonOutlook;
+ holSeasonOutlook=function(){const o=baseOutlook.apply(this,arguments);try{const extra=r1(ANALYST+staffPayroll()-5);if(extra){o.fixed=r1(o.fixed+extra);o.spend=r1(o.spend+extra);o.available=r1(o.available-extra)}}catch(e){}return o};
+}
+if(typeof holSettleCareerSeason==="function"){
+ const baseSettle=holSettleCareerSeason;
+ holSettleCareerSeason=function(){
+  const s=S();const before=holCareerState?.().settledYear;
+  syncOperatingCost();
+  const ret=baseSettle.apply(this,arguments);
+  try{
+   if(s&&holCareerState().settledYear===state.season&&before!==state.season&&s.settled!==state.season){
+    s.settled=state.season;
+    const p=holCareerState().lastPlacements||{},w=Number(state.record?.w)||0,l=Number(state.record?.l)||0;
+    let d=((w/Math.max(1,w+l))-.5)*20+(p.worlds===1?12:p.worlds<=4?5:0)+(p.msi===1?6:0)+(p.leagueTitles||0)*5;
+    s.mgrRep=clamp(Math.round(s.mgrRep+d),20,99);
+    s.lastRepDelta=Math.round(d);
+    for(const k of ["head","c1","c2"]){const c=s.staff[k];if(c?.traits?.includes("신예 코치")){const h=hash(c.id+"|grow|"+state.season);STATS.forEach((x,i)=>{if(x!=="rep")c.stats[x]=Math.min(95,c.stats[x]+1+((h>>>(i*2))%3))})}}
+    save();
+   }
+  }catch(e){console.warn("코치 시즌 정산 오류",e)}
+  return ret;
+ };
+}
+
+/* ---------- 영입·해고·재계약 ---------- */
+function remaining(c){return Math.max(0,(Number(c.until)||season())-season()+(inStove()?0:1))}
+function acceptCheck(c,bonus){
+ const s=S(),need=Number(c.stats.rep)-s.mgrRep;
+ if(need<=20)return {ok:true};
+ if(bonus&&need<=30)return {ok:true};
+ return {ok:false,msg:`${c.ign} 코치가 거절했어요. 감독 명성이 ${Math.max(0,Number(c.stats.rep)-(bonus?30:20))} 이상이어야 해요${bonus?"":" (연봉을 30% 더 얹으면 조금 낮아도 돼요)"}.`};
+}
+function hire(id,slot,bonus){
+ const s=S();if(!s)return;const c=s.pool.find(x=>x.id===id);if(!c)return;
+ if(s.staff[slot]){toast("먼저 그 자리의 코치를 내보내야 해요.");return}
+ const chk=acceptCheck(c,bonus);if(!chk.ok){toast(chk.msg);return}
+ const years=c.fictional&&c.traits.includes("신예 코치")?1:2;
+ const hired={...c,stats:{...c.stats},salary:r1(c.salary*(bonus?1.3:1)),until:season()+years-(inStove()?0:1),since:season()};
+ s.staff[slot]=hired;s.pool=s.pool.filter(x=>x.id!==id);
+ s.news.unshift({season:season(),text:`${hired.ign} ${slot==="head"?"수석코치":"코치"} 영입 (${years}시즌, 연 ${hired.salary}억)`});
+ syncOperatingCost();save();toast(`${hired.ign} 코치를 영입했어요.`);render();
+}
+async function fire(slot){
+ const s=S(),c=s?.staff?.[slot];if(!c)return;
+ const pen=r1(c.salary*remaining(c)*.5);
+ const ok=typeof holConfirm==="function"?await holConfirm(`${c.ign} 코치와 계약을 끝낼까요? 위약금 ${pen}억(남은 연봉의 50%)이 나가요.`):confirm("계약 해지?");
+ if(!ok)return;
+ if(pen>0&&typeof holCareerTransaction==="function")holCareerTransaction("expense",pen,`${c.ign} 코치 계약 해지 위약금`,"operating");
+ s.staff[slot]=null;s.pool.unshift({...c,team:null,origin:"계약 해지"});
+ s.news.unshift({season:season(),text:`${c.ign} 코치와 결별 (위약금 ${pen}억)`});
+ syncOperatingCost();save();render();
+}
+function renew(slot){
+ const s=S(),c=s?.staff?.[slot];if(!c)return;
+ c.salary=r1(c.salary*1.1);c.until=season()+2;save();toast(`${c.ign} 코치와 2시즌 재계약했어요 (연 ${c.salary}억).`);render();
+}
+function expiring(c){return c&&inStove()&&Number(c.until)<=season()}
+if(typeof completeStove==="function"){
+ const baseComplete=completeStove;
+ completeStove=function(){
+  try{const s=S();if(s){for(const k of ["head","c1","c2"]){const c=s.staff[k];if(expiring(c)){s.staff[k]=null;s.pool.unshift({...c,origin:"계약 만료"});s.news.unshift({season:season(),text:`${c.ign} 코치 계약 만료로 팀을 떠남`})}}refreshPool();syncOperatingCost()}}catch(e){console.warn(e)}
+  return baseComplete.apply(this,arguments);
+ };
+}
+// 스토브리그 시작 때 AI 팀 감독 이동 0~2건
+if(typeof renderStove==="function"){
+ const baseStove=renderStove;
+ renderStove=function(){
+  try{
+   const s=S();
+   if(s&&s.aiMovesSeason!==season()){
+    s.aiMovesSeason=season();
+    const h=hash(`aimv|${season()}|${state.club}`),n=h%3;
+    const teams=aiTeams().filter(t=>(typeof OPPONENTS!=="undefined")&&Object.values(OPPONENTS).some(l=>l.includes(t)));
+    for(let i=0;i<n&&teams.length;i++){
+     const fa=s.pool.filter(c=>!c.fictional&&c.role==="hc"&&!hiredIds().has(c.id));if(!fa.length)break;
+     const team=teams[(h>>>(i*5))%teams.length],inc=fa[(h>>>(i*7))%fa.length],old=aiStaff(team).head;
+     s.aiHead[team]={...inc,team};s.pool=s.pool.filter(c=>c.id!==inc.id);
+     if(old&&!old.fictional)s.pool.push({...old,team:null,origin:`${team} 결별`});
+     s.news.unshift({season:season(),text:`${team}, ${inc.ign} 감독 선임${old?` (${old.ign} 결별)`:""}`});
+    }
+    refreshPool();save();
+   }
+  }catch(e){console.warn("AI 감독 이동 오류",e)}
+  return baseStove.apply(this,arguments);
+ };
+}
+
+/* ---------- 코칭스태프 탭 ---------- */
+const SLOT={head:"수석코치",c1:"코치 A",c2:"코치 B"};
+function bars(c){return `<div class="hcs-bars">${STATS.map(k=>{const v=Number(c.stats[k])||0;return `<div class="hcs-bar${c.spec===k||c.spec2===k?" spec":""}"><span>${LABEL[k]}</span><i><b style="width:${clamp((v-40)/59*100,4,100)}%"></b></i><em>${v}</em></div>`}).join("")}</div>`}
+function traitsHtml(c){return (c.traits||[]).length?`<div class="hcs-traits">${c.traits.map(t=>`<span title="${esc(TRAITS[t]||"")}">${esc(t)}<small>${esc(TRAITS[t]||"")}</small></span>`).join("")}</div>`:""}
+function nameHtml(c){return `<div class="hcs-name"><b>${esc(c.ign)}</b>${c.real&&c.real!==c.ign?`<small>${esc(c.real)}</small>`:""}${c.fictional?'<em class="hcs-tag">가상</em>':'<em class="hcs-tag est" title="실존 인물의 능력치는 경력·성적으로 매긴 게임용 추정치예요">게임용 추정치</em>'}</div>`}
+function slotCard(k,c){
+ if(!c)return `<article class="hcs-card empty"><header><span class="hcs-slot">${SLOT[k]}</span></header><p>비어 있어요. 아래 코치 시장에서 영입하세요.</p><small>빈자리는 해당 능력치를 ${C.EMPTY}으로 계산해요.</small></article>`;
+ const exp=expiring(c);
+ return `<article class="hcs-card${exp?" expiring":""}"><header><span class="hcs-slot">${SLOT[k]}</span>${nameHtml(c)}</header>
+  <div class="hcs-meta"><span>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]}</span><span>연 ${c.salary}억</span><span>${exp?"계약 만료":`~${c.until} 시즌`}</span></div>
+  ${bars(c)}${traitsHtml(c)}
+  <div class="hcs-actions">${exp?`<button type="button" data-hcs-renew="${k}">재계약 (연봉 +10%)</button>`:""}<button type="button" class="ghost" data-hcs-fire="${k}">내보내기</button></div></article>`;
+}
+function edgeLine(){
+ let m=null;try{if(state.phase<4)m=makeMatch()}catch(e){}
+ if(!m)return "";
+ const d=breakdown(m);if(!d)return "";
+ const pct=v=>{const p=Math.round(v*C.PCT_PER_POINT*10)/10;return (p>0?"+":"")+p+"%p"};
+ return `<div class="hcs-next"><div><small>다음 상대 ${esc(m.opponent)} 감독</small><b>${esc(d.opp.ign)}</b>${d.opp.fictional?'<em class="hcs-tag">가상</em>':""}</div>
+  <ul><li><span>밴픽</span><b>${pct(d.draft)}</b></li><li><span>전술</span><b>${pct(d.tactics)}</b></li><li><span>분석</span><b>${pct(d.analysis)}</b></li><li><span>스크림 준비</span><b>${pct(d.scrim)}</b></li></ul>
+  <p>코치 보정 합계 <b>${pct(d.coach)}</b> (최대 ±3%p)</p></div>`;
+}
+let marketSort="rep";
+function marketHtml(){
+ const s=S(),list=s.pool.slice().sort((a,b)=>(Number(b.stats[marketSort])||0)-(Number(a.stats[marketSort])||0));
+ const empty=Object.keys(SLOT).filter(k=>!s.staff[k]);
+ return `<section class="hcs-market"><div class="hcs-market-head"><h3>코치 시장</h3><div class="hcs-sort" role="group" aria-label="정렬">${STATS.map(k=>`<button type="button" data-hcs-sort="${k}" aria-pressed="${marketSort===k}">${LABEL[k]}</button>`).join("")}</div></div>
+  ${empty.length?"":'<p class="tiny">빈자리가 없어요. 영입하려면 먼저 한 명을 내보내세요.</p>'}
+  <div class="hcs-market-list">${list.map(c=>{const chk=acceptCheck(c,false);return `<article class="hcs-card market"><header>${nameHtml(c)}<span class="hcs-origin">${esc(c.origin||"")}</span></header>
+   <div class="hcs-meta"><span>${c.role==="hc"?"감독 경력":"코치"}</span><span>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]}</span><span>연 ${c.salary}억</span></div>${bars(c)}${traitsHtml(c)}
+   <div class="hcs-actions">${empty.map(k=>`<button type="button" data-hcs-hire="${esc(c.id)}" data-slot="${k}">${SLOT[k]}로 영입</button>`).join("")}${!chk.ok&&empty.length?`<button type="button" class="ghost" data-hcs-hire="${esc(c.id)}" data-slot="${empty[0]}" data-bonus="1">연봉 30% 더 제시</button>`:""}</div>
+   ${!chk.ok?`<small class="hcs-warn">명성 ${c.stats.rep} · 감독 명성이 모자라 거절할 수 있어요</small>`:""}</article>`}).join("")}</div></section>`;
+}
+function render(){
+ const body=$("dockBody");if(!body||!document.querySelector(".hcs-root"))return;
+ renderInto(body);
+}
+function renderInto(body){
+ const s=S();if(!s){body.innerHTML="<p>커리어를 먼저 시작하세요.</p>";return}
+ const my=myValues(false);
+ body.innerHTML=`<div class="hcs-root">
+  <section class="hcs-top">
+   <div class="hcs-mgr"><small>감독</small><b>${esc(state.managerName||"나 (플레이어)")}</b>
+    <div class="hcs-mgr-rep"><span>감독 명성</span><strong>${s.mgrRep}</strong>${s.lastRepDelta?`<em>${s.lastRepDelta>0?"+":""}${s.lastRepDelta} 지난 시즌</em>`:""}</div>
+    <label class="hcs-style">감독 스타일<select id="hcsStyle">${Object.entries(STYLES).map(([k,v])=>`<option value="${k}"${s.style===k?" selected":""}>${v}</option>`).join("")}</select></label>
+    <small class="hcs-help">스타일과 같은 분야가 전문인 코치는 그 능력치 +3. 감독 명성은 시즌 성적으로 오르내리고, 높을수록 이름난 코치가 와요.</small>
+    <label class="hcs-toggle"><input type="checkbox" id="hcsDelegate"${s.delegate.scrim?" checked":""}${s.staff.head?"":" disabled"}><span>스크림을 수석코치에게 위임${s.staff.head?"":" (수석코치 필요)"}</span></label>
+   </div>
+   <div class="hcs-team"><small>팀 코칭 수치</small><div class="hcs-team-grid">${STATS.map(k=>`<div><span>${LABEL[k]}</span><b>${Math.round(my[k])}</b></div>`).join("")}</div>${edgeLine()}</div>
+  </section>
+  <section class="hcs-slots">${Object.keys(SLOT).map(k=>slotCard(k,s.staff[k])).join("")}</section>
+  <p class="hcs-cost">코칭스태프 인건비 <b>${r1(ANALYST+staffPayroll())}억 / 시즌</b> (분석관 ${ANALYST}억 포함, 시즌 정산 때 지출)</p>
+  ${marketHtml()}
+  ${s.news.length?`<section class="hcs-news"><h3>코치 소식</h3><ul>${s.news.slice(0,8).map(n=>`<li><small>${n.season}</small>${esc(n.text)}</li>`).join("")}</ul></section>`:""}
+ </div>`;
+ body.querySelectorAll("[data-hcs-hire]").forEach(b=>b.onclick=()=>hire(b.dataset.hcsHire,b.dataset.slot,!!b.dataset.bonus));
+ body.querySelectorAll("[data-hcs-fire]").forEach(b=>b.onclick=()=>fire(b.dataset.hcsFire));
+ body.querySelectorAll("[data-hcs-renew]").forEach(b=>b.onclick=()=>renew(b.dataset.hcsRenew));
+ body.querySelectorAll("[data-hcs-sort]").forEach(b=>b.onclick=()=>{marketSort=b.dataset.hcsSort;render()});
+ const st=body.querySelector("#hcsStyle");if(st)st.onchange=()=>{s.style=st.value;save();render()};
+ const dl=body.querySelector("#hcsDelegate");if(dl)dl.onchange=()=>{s.delegate.scrim=dl.checked;save();toast(dl.checked?"스크림을 수석코치에게 맡겼어요.":"스크림을 직접 정해요.")};
+}
+if(typeof openDock==="function"){
+ const baseDock=openDock;
+ openDock=function(tab){
+  if(tab!=="staff")return baseDock.apply(this,arguments);
+  if(!has())return;try{applyTeamTheme()}catch(e){}
+  $("dockTitle").textContent="코칭스태프";
+  try{renderInto($("dockBody"))}catch(e){console.error("코칭스태프 탭 오류",e);$("dockBody").innerHTML="<p>코칭스태프를 불러오지 못했어요.</p>"}
+  $("dockOverlay").classList.remove("hidden");
+ };
+}
+// 홈: 코칭스태프가 비어 있으면 알림 한 줄
+if(typeof renderDashboard==="function"){
+ const baseDash=renderDashboard;
+ renderDashboard=function(){
+  const r=baseDash.apply(this,arguments);
+  try{
+   const s=S(),panel=document.querySelector(".dashboard-next-match-panel");
+   let el=document.getElementById("hcsHomeNote");
+   const missing=s?Object.keys(SLOT).filter(k=>!s.staff[k]).length:0;
+   if(panel&&s&&missing){if(!el){el=document.createElement("button");el.id="hcsHomeNote";el.type="button";el.className="hcs-home-note";el.onclick=()=>document.querySelector('#dock [data-tab="staff"]')?.click();panel.insertBefore(el,panel.querySelector("#nextMatch"))}el.innerHTML=`<b>코칭스태프 ${missing}자리가 비어 있어요</b><span>영입하러 가기 →</span>`}
+   else el?.remove();
+  }catch(e){}
+  return r;
+ };
+}
+window.HolCoach={S,myValues,aiValues,aiStaff,breakdown,LABEL,hash,clamp,r1,season,DB,render};
+})();
