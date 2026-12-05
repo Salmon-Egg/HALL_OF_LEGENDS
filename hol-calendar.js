@@ -129,7 +129,9 @@ function ensureButton(){
 function visible(){
  const dash=document.getElementById("dashboard");
  const over=["matchOverlay","dockOverlay"].some(id=>{const el=document.getElementById(id);return el&&!el.classList.contains("hidden")});
- return has()&&dash&&!dash.classList.contains("hidden")&&!over&&!document.body.classList.contains("hol-more-open");
+ // 스토브리그(홈에 스토브 화면이 붙어 있을 때)에는 숨긴다: 이미 시즌 결산이 끝났고 "다음 시즌 시작" 버튼이 따로 있다.
+ const stove=document.getElementById("stoveHomeMount");const inStoveView=!!(stove&&!stove.classList.contains("hidden")&&stove.children.length);
+ return has()&&dash&&!dash.classList.contains("hidden")&&!over&&!inStoveView&&!document.body.classList.contains("hol-more-open");
 }
 function label(i){
  if(state.phase>=4)return {main:"시즌 결산",sub:"스토브리그로"};
@@ -198,7 +200,7 @@ if(typeof openDock==="function"){
 function watch(){
  const body=document.getElementById("dockBody");if(!body)return;
  new MutationObserver(()=>{if(body.querySelector(".hol-sched")&&!body.querySelector(".hcal-panel"))injectSchedule();else if(body.querySelector(".hol-sched:not([data-hcal-marked])")){try{const i=info();if(i)markCalendar(i)}catch(e){}}}).observe(body,{childList:true,subtree:true});
- for(const id of ["dashboard","dockOverlay","matchOverlay"]){const el=document.getElementById(id);if(el)new MutationObserver(paint).observe(el,{attributes:true,attributeFilter:["class"]})}
+ for(const id of ["dashboard","dockOverlay","matchOverlay","stoveHomeMount"]){const el=document.getElementById(id);if(el)new MutationObserver(paint).observe(el,{attributes:true,attributeFilter:["class"]})}
  new MutationObserver(paint).observe(document.body,{attributes:true,attributeFilter:["class"]});
 }
 if(typeof renderDashboard==="function"){const base=renderDashboard;renderDashboard=function(){const r=base.apply(this,arguments);try{paint()}catch(e){}return r}}
