@@ -1258,7 +1258,7 @@ strong,b{font-weight:600}
 
 /* Consolidated CSS: toss-theme */
 
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+/* Pretendard: CSS 중간의 @import는 브라우저가 무시하므로 index.html <head>의 <link>로 옮김 */
 :root{--fm:"Pretendard Variable",Pretendard,"Toss Product Sans","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;--font-main:var(--fm);--font-bold:var(--fm)}
 body,button,input,select,textarea,h1,h2,h3,h4,p,span,div,small,b,strong,td,th,li,label{font-family:var(--fm)!important;letter-spacing:-.01em}
 *{text-shadow:none!important}

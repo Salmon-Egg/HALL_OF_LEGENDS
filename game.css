@@ -1033,3 +1033,11 @@ html body .hol-outlook .hol-outlook-available:not(.is-negative) b{color:#20232A!
 }
 #matchModal #matchBody .hol-skip-chips em{font-style:normal;font-size:12px;font-weight:800;color:#8E2634}
 #matchModal #matchBody .hol-skip-chips em.ok{color:#1F7A4D}
+
+/* hol-perf-blur (성능): 반투명 블러(backdrop-filter)는 스크롤·애니메이션마다 뒤 화면을 다시 흐리게 계산해서 저사양 폰에서 끊김의 원인.
+   - 숨겨진 상태의 JCM 연출 레이어(투명도 0, 화면 전체)는 블러 끔.
+   - 터치 기기·좁은 화면에서는 전체 화면 팝업 배경(업데이트 노트, 승패 연출, 선수 상세, JCM 연출 표시 중)만 블러 유지하고 나머지(하단 메뉴, 버튼 등 거의 불투명한 요소)는 끔. */
+html body #jcmRevealFx:not(.show){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@media (pointer:coarse),(max-width:759px){
+ html body *:not(#updateNotice):not(#jcmRevealFx):not(.match-outcome-splash):not(.hol-player-modal-backdrop){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}

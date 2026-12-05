@@ -1348,7 +1348,15 @@ function renderAchievements(){
 }
 function save(){
  holInitCareerRoster();
- try{evaluateAchievementUnlocks();localStorage.setItem("legendEsportsCareer",JSON.stringify(state))}catch(e){}
+ try{evaluateAchievementUnlocks()}catch(e){}
+ try{localStorage.setItem("legendEsportsCareer",JSON.stringify(state));if(window.holSaveFailed){window.holSaveFailed=0;toast("저장이 다시 정상적으로 되고 있어요.")}}
+ catch(e){
+  // 저장 실패를 조용히 넘기지 않음: 용량 초과·시크릿 모드 등에서 진행 상황이 사라질 수 있으니 알림(30초에 한 번).
+  console.warn("[HOL] save failed",e);
+  const now=Date.now();if(!window.holSaveFailed||now-window.holSaveFailed>30000){window.holSaveFailed=now;
+   const full=e&&(e.name==="QuotaExceededError"||e.name==="NS_ERROR_DOM_QUOTA_REACHED"||e.code===22||e.code===1014);
+   try{const t=$("toast");t.textContent=(full?"⚠ 저장 실패: 브라우저 저장 공간이 가득 찼어요. 진행 상황이 저장되지 않습니다.":"⚠ 저장 실패: 이 브라우저에서는 진행 상황을 저장할 수 없어요(시크릿 모드 등).");t.classList.remove("hidden");clearTimeout(window.holSaveToastT);window.holSaveToastT=setTimeout(()=>t.classList.add("hidden"),5000)}catch(_){}}
+ }
 }
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");setTimeout(()=>t.classList.add("hidden"),2100)}
 let quickActionObserver=null,quickActionPageId="landing";
