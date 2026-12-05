@@ -1,0 +1,88 @@
+/* 이적시장·재계약 협상 패널, 계약 상태, 이적 기록 (transfer-market.js) */
+.tm-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(20,22,28,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.tm-panel{background:#fff;color:#20232A;width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;border-radius:16px;padding:18px 18px 16px;box-shadow:0 20px 60px rgba(0,0,0,.25);font-size:13px}
+.tm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.tm-head small{display:block;color:#C30010;font-weight:800;font-size:11px;letter-spacing:.02em}
+.tm-head b{display:block;font-size:19px;margin:2px 0}
+.tm-head span{color:#737780;font-size:12px}
+#tmBackdrop .tm-close{background:#F2F3F5!important;color:#20232A!important;border:0!important;width:34px;height:34px;min-height:0!important;border-radius:50%!important;padding:0!important;font-size:14px;flex:none}
+.tm-traits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 8px}
+.tm-traits span{background:#F7F8FA;border:1px solid #E3E6EB;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:1px}
+.tm-traits em{font-style:normal;font-size:11px;color:#737780;font-weight:700}
+.tm-traits i{font-style:normal;color:#C30010;font-size:12px;letter-spacing:-1px}
+.tm-rival{margin:6px 0;padding:7px 10px;border-radius:10px;background:#FDECEC;color:#8F0010;font-size:12px}
+.tm-demand{margin:8px 0 2px;font-size:13px}
+.tm-form{margin:0 0 8px;color:#737780;font-size:11.5px}
+.tm-field{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px;margin:9px 0}
+.tm-field label{font-weight:700;color:#4A4F59;font-size:12px}
+.tm-salary{display:flex;align-items:center;gap:8px}
+.tm-salary output{min-width:64px;text-align:center;font-weight:800;font-size:16px}
+#tmBackdrop .tm-salary button{width:34px;height:34px;min-height:0!important;padding:0!important;border-radius:10px!important;background:#F2F3F5!important;color:#20232A!important;border:1px solid #D8DEE6!important;font-size:16px;font-weight:800}
+.tm-salary input[type=range]{flex:1;accent-color:#C30010;min-width:0}
+.tm-seg{display:flex;gap:6px;flex-wrap:wrap}
+#tmBackdrop .tm-seg button{flex:1;min-height:34px!important;padding:6px 8px!important;border-radius:10px!important;background:#fff!important;color:#20232A!important;border:1px solid #D8DEE6!important;font-size:12px;font-weight:700;white-space:nowrap}
+#tmBackdrop .tm-seg button[aria-pressed=true]{background:#20232A!important;color:#fff!important;border-color:#20232A!important}
+.tm-meter{margin:12px 0 6px}
+.tm-meter-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:5px}
+.tm-meter-top b{font-size:15px}
+.tm-patience{display:flex;gap:4px}
+.tm-patience i{width:9px;height:9px;border-radius:50%;background:#E3E6EB}
+.tm-patience i.on{background:#C30010}
+.tm-bar{position:relative;height:10px;border-radius:999px;background:#EEF0F3;overflow:visible}
+.tm-bar i{display:block;height:100%;border-radius:999px;transition:width .2s}
+.tm-bar i.ok{background:#1B9A59}.tm-bar i.mid{background:#E0A100}.tm-bar i.low{background:#D64545}
+.tm-bar b{position:absolute;top:-3px;width:2px;height:16px;background:#20232A;opacity:.5}
+.tm-say{margin:10px 0;padding:9px 12px;background:#F7F8FA;border-radius:12px 12px 12px 4px;font-size:13px;color:#20232A}
+.tm-avail{margin:4px 0 12px;font-size:12px;color:#4A4F59}
+.tm-avail.is-negative b{color:#C30010}
+.tm-actions{display:flex;gap:8px}
+#tmBackdrop .tm-actions button{flex:1;min-height:42px}
+#tmBackdrop .tm-actions button.ghost{background:#fff!important;color:#20232A!important;border:1px solid #C9CED6!important}
+body.tm-open{overflow:hidden}
+@media (max-width:760px){
+ .tm-backdrop{align-items:flex-end;padding:0}
+ .tm-panel{width:100%;max-height:88vh;border-radius:18px 18px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom));animation:tmUp .22s ease-out}
+ .tm-salary input[type=range]{display:none}
+ .tm-salary{justify-content:flex-start}
+ #tmBackdrop .tm-salary button{width:42px;height:38px}
+ .tm-traits{grid-template-columns:repeat(4,auto);gap:4px;overflow-x:auto}
+ .tm-traits span{padding:4px 6px}
+ .tm-traits i{font-size:10px}
+ .tm-field{grid-template-columns:64px 1fr}
+ #tmBackdrop .tm-seg button{padding:6px 4px!important;font-size:11.5px}
+}
+@keyframes tmUp{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
+/* 계약 상태 태그 */
+.tm-tag{display:inline-block;font-style:normal;font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;background:#F2F3F5;color:#4A4F59;vertical-align:middle;margin-left:4px;white-space:nowrap}
+.tm-tag.is-due{background:#FDECEC;color:#C30010}
+.tm-tag.is-soon{background:#FFF4DB;color:#8A5A00}
+.tm-tag.is-bad{background:#20232A;color:#fff}
+.tm-contract-note{margin:0 0 6px}
+.contract-row small.tm-rival-line{color:#C30010!important;font-weight:700}
+/* 홈 계약 만료 임박 */
+.tm-home{margin:10px 0;padding:10px 12px;border:1px solid #F2C9CC;background:#FFF7F7;border-radius:12px}
+.tm-home-head{cursor:pointer;list-style:none}.tm-home-head::-webkit-details-marker{display:none}.tm-home-head b{display:inline-block;font-size:13px;color:#C30010}.tm-home-head b:after{content:' ⌄';color:#737780}.tm-home[open] .tm-home-head b:after{content:' ⌃'}.tm-home-head small{display:block}
+.tm-home-head small{color:#737780;font-size:11px}
+.tm-home-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #F2DADC;margin-top:6px}
+.tm-home-row span b{display:block;font-size:13px}
+.tm-home-row span small{color:#737780;font-size:11px}
+.tm-home-row button{min-height:32px!important;padding:5px 12px!important;font-size:12px;white-space:nowrap}
+/* 기록실 이적 기록 */
+.tm-history-filter{display:flex;gap:6px;margin:4px 0 10px}
+#dockBody .tm-history-filter button{min-height:30px!important;padding:4px 12px!important;font-size:12px;border-radius:999px!important;background:#fff!important;color:#20232A!important;border:1px solid #D8DEE6!important}
+#dockBody .tm-history-filter button[aria-pressed=true]{background:#20232A!important;color:#fff!important}
+.tm-hrow{display:grid;grid-template-columns:52px 1.1fr 1.6fr 96px 1.3fr;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px solid #EEF0F3;font-size:12px}
+.tm-hrow[hidden]{display:none}
+.tm-hrow small{display:block;color:#737780;font-size:10.5px}
+.tm-hhead{font-weight:800;color:#737780;font-size:11px}
+.tm-t-signed,.tm-t-renewed{background:#E8F6EE!important;color:#1B7A47!important}
+.tm-t-poached,.tm-t-rival_signed,.tm-t-expired,.tm-t-released{background:#FDECEC!important;color:#C30010!important}
+@media (max-width:760px){
+ .tm-hhead{display:none}
+ .tm-hrow{grid-template-columns:auto 1fr auto;grid-template-areas:"s p t" "m m m" "f f f";row-gap:2px}
+ .tm-hrow>span:nth-child(1){grid-area:s;color:#737780}
+ .tm-hrow>span:nth-child(2){grid-area:p}
+ .tm-hrow>span:nth-child(3){grid-area:m;color:#4A4F59}
+ .tm-hrow>span:nth-child(4){grid-area:t}
+ .tm-hrow>span:nth-child(5){grid-area:f;color:#737780;font-size:11px}
+}
