@@ -16,8 +16,8 @@ const r1=v=>Math.round(v*10)/10;
 const has=()=>{try{return typeof state!=="undefined"&&state&&Array.isArray(state.roster)}catch(e){return false}};
 const Y=()=>Number(state?.season)||2027;
 const OPS={teamfight:"한타",late:"후반 운영",snowball:"스노우볼링"};
-const C={BASE:45,STYLE:14,AI:50,GROW_SCRIM:3.4,GROW_MATCH:1.4,DRAFT_SCRIM:4.2,DRAFT_MATCH:1.6,
- CHAMP_SCRIM:1.4,CHAMP_MATCH:1.1,CHAMP_WIN:.5,CHAMP_FULL:10,CHAMP_MAX:4,
+const C={BASE:45,STYLE:14,AI:50,GROW_SCRIM:3.4,GROW_MATCH:.42,DRAFT_SCRIM:4.2,DRAFT_MATCH:.5,
+ CHAMP_SCRIM:1.4,CHAMP_MATCH:.6,CHAMP_WIN:.3,CHAMP_FULL:10,CHAMP_MAX:4,
  EDGE_DRAFT:.3,EDGE_OPS:.5,DECAY_OPS:.25,DECAY_DRAFT:.35,DECAY_CHAMP:.5};
 window.HOL_IDENTITY_C=C;
 // 원래 팀 성향(game.js holTeamDraftStyle 고정 표)을 시작 숙련도로
