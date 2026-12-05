@@ -3520,7 +3520,7 @@ async function saveSeasonResultCard(shareImage=false){
   mvpGrad.addColorStop(0,C.redDark);mvpGrad.addColorStop(.5,C.red);mvpGrad.addColorStop(1,"#8E0010");
   txt(mvp?`${mvp.pos} · ${mvp.n}`:"—",W/2,1200,'700 49px Georgia,serif',mvpGrad,"center");
   txt("♛",W/2,1230,'700 25px Georgia,serif',C.gold,"center");
-  txt(mvp?`${mvp.stats?.mvp||0} MVP AWARDS`:"HALL OF LEGENDS",W/2,1265,'500 21px Arial,sans-serif',C.muted,"center");
+  txt(mvp?`${s.holRecords?.current?.season===s.season&&s.holRecords.current.mvp?.ours&&s.holRecords.current.mvp.n===mvp.n?"LEAGUE MVP · ":""}${mvp.stats?.mvp||0} MVP AWARDS`:"HALL OF LEGENDS",W/2,1265,'500 21px Arial,sans-serif',C.muted,"center");
 
   const blob=await new Promise((resolve,reject)=>{
    if(!canvas.toBlob){reject(new Error("현재 브라우저가 PNG 저장을 지원하지 않습니다."));return}
