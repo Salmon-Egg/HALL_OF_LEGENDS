@@ -10,7 +10,7 @@ const TM={
  LOYAL_PER:3, LOYAL_MAX:12,
  APPEAL:[-10,0,5,10],                      // 성적 LEVEL 1~4 팀 매력 (야망 성향 배수)
  BID_RATE:{A:.25,"A+":.45,S:.65,"S+":.65}, // 경쟁 입찰 발생률
- AI_MOVES:3,                               // 오프시즌 AI 간 이동 최대 건수
+ AI_MOVES:5, AI_MOVES_MIN:2,               // 오프시즌 AI 간 이동(맞교환) 건수 범위
  RELEASE_PENALTY:.5,                       // 계약 기간 중 방출 위약금(남은 연봉 비율)
  MIDSEASON:1.05,                           // 시즌 중 조기 재계약 요구 연봉 가산
  BONUS:[0,.15,.3], BONUS_SAT:[0,4,8],      // 우승 보너스(연봉 대비)와 만족도 가산
@@ -24,7 +24,7 @@ const roundStep=v=>Math.max(TM.STEP,Math.round(v/TM.STEP)*TM.STEP);
 const key=p=>holCareerKey(p);
 const inStove=()=>!!(state.stoveActive||state.finished||state.phase>=4);
 const TIER_RANK={"유망주":0,"C":1,"B":2,"A":3,"A+":4,"S":5,"S+":6};
-const TYPE_LABEL={renewed:"재계약",signed:"영입",released:"방출",expired:"계약 만료",poached:"경쟁 구단 이적",rival_signed:"경쟁 구단 영입",ai_move:"구단 간 이적",ai_released:"로스터 정리"};
+const TYPE_LABEL={renewed:"재계약",signed:"영입",released:"방출",expired:"계약 만료",poached:"경쟁 구단 이적",rival_signed:"경쟁 구단 영입",ai_move:"트레이드",ai_released:"로스터 정리"};
 function hist(entry){
  state.transferHistory=Array.isArray(state.transferHistory)?state.transferHistory:[];
  state.transferHistory.push({season:Number(state.season)||0,...entry});
@@ -151,24 +151,33 @@ if(typeof holAiCard==="function"){
   return card;
  };
 }
-// 오프시즌 AI 간 이동: 같은 포지션 선수끼리 맞바꿔 리그 전체 전력은 그대로 둔다(OVR 차 4 이하).
+// 오프시즌 AI 간 이동: 스토브리그가 열릴 때 한 번. 같은 포지션 선수끼리 맞바꿔(리그 간 포함) 팀 수와 전체 전력은 그대로 둔다.
+// OVR 차 4 이하만 허용하고, 주요 선수(OVR 86 이상) 위주로 뽑아 이적 뉴스가 눈에 띄게 한다.
 function simulateAiMoves(){
- const rnd=seeded("aimove|"+state.season),count=1+Math.floor(rnd()*TM.AI_MOVES),season=Number(state.season)||2027;
- const teams=Object.entries(ROSTERS_BY_LEAGUE_2027[state.league]||{}).filter(([t])=>t!==state.club);
+ const rnd=seeded("aimove|"+state.season),count=TM.AI_MOVES_MIN+Math.floor(rnd()*(TM.AI_MOVES-TM.AI_MOVES_MIN+1)),season=Number(state.season)||2027;
+ const teams=[];
+ for(const [league,book] of Object.entries(ROSTERS_BY_LEAGUE_2027))for(const [team,names] of Object.entries(book))if(team!==state.club&&Array.isArray(names))teams.push({team,league,names});
+ const used=new Set(),fee=c=>{try{return holCareerPrice(c).fee}catch(e){return 0}};
  let done=0,guard=0;
- while(done<count&&guard++<60&&teams.length>1){
-  const a=teams[Math.floor(rnd()*teams.length)],b=teams[Math.floor(rnd()*teams.length)];if(a===b)continue;
-  const i=Math.floor(rnd()*5),pos=POS[i],na=a[1][i],nb=b[1][i];
-  if(!na||!nb||/미정|공석/.test(na+nb))continue;
-  const ra=Number(holAiCard(pos,na,season)?.r)||80,rb=Number(holAiCard(pos,nb,season)?.r)||80;
+ while(done<count&&guard++<400&&teams.length>1){
+  const a=teams[Math.floor(rnd()*teams.length)],i=Math.floor(rnd()*5),pos=POS[i],na=a.names[i];
+  if(!na||/미정|공석/.test(na)||used.has(na))continue;
+  const ra=Number(holAiCard(pos,na,season)?.r)||80;if(ra<86)continue;
+  const cross=rnd()<.3,pool=teams.filter(t=>t!==a&&(cross?t.league!==a.league:t.league===a.league));
+  const b=pool[Math.floor(rnd()*pool.length)];if(!b)continue;
+  const nb=b.names[i];if(!nb||/미정|공석/.test(nb)||used.has(nb))continue;
+  const rb=Number(holAiCard(pos,nb,season)?.r)||80;
   if(Math.abs(ra-rb)>4)continue;
   state.aiRosterOverrides=state.aiRosterOverrides||{};
-  (state.aiRosterOverrides[a[0]]=state.aiRosterOverrides[a[0]]||{})[pos]=nb;
-  (state.aiRosterOverrides[b[0]]=state.aiRosterOverrides[b[0]]||{})[pos]=na;
-  a[1][i]=nb;b[1][i]=na;
-  hist({player:na,pos,from:a[0],to:b[0],type:"ai_move"});hist({player:nb,pos,from:b[0],to:a[0],type:"ai_move"});
+  (state.aiRosterOverrides[a.team]=state.aiRosterOverrides[a.team]||{})[pos]=nb;
+  (state.aiRosterOverrides[b.team]=state.aiRosterOverrides[b.team]||{})[pos]=na;
+  a.names[i]=nb;b.names[i]=na;used.add(na);used.add(nb);
+  const ca=holAiCard(pos,na,season)||{r:ra,pos},cb=holAiCard(pos,nb,season)||{r:rb,pos};
+  hist({player:na,pos,from:a.team,to:b.team,type:"ai_move",ovr:ra,fee:fee(ca),trade:nb});
+  hist({player:nb,pos,from:b.team,to:a.team,type:"ai_move",ovr:rb,fee:fee(cb),trade:na});
   done++;
  }
+ state.aiMovesSeason=state.season;
  applyAiRosters();
 }
 
@@ -179,7 +188,7 @@ function leaveRoster(p,to,type){
  state.roster.splice(i,1);
  if(typeof stoveVacancyQueue!=="undefined"&&inStove())stoveVacancyQueue.push(p.pos);
  normalizeRosterOrder();
- hist({player:p.n,pos:p.pos,from:state.club,to,type,salary:p.salary});
+ hist({player:p.n,pos:p.pos,from:state.club,to,type,salary:p.salary,ovr:p.r});
  if(type==="poached"){state.poachedPlayers=Array.isArray(state.poachedPlayers)?state.poachedPlayers:[];state.poachedPlayers.push({season:state.season,n:p.n,pos:p.pos,team:to})}
 }
 function finishRenew(p,offer){
@@ -203,7 +212,7 @@ function finishSign(p,offer,replaceIndex){
  state.roster.push(signed);
  if(vacancyIndex>=0)stoveVacancyQueue.splice(vacancyIndex,1);
  normalizeRosterOrder();
- hist({player:p.n,pos:p.pos,from:p.team||p.currentTeam||"FA",to:state.club,type:"signed",fee,salary:offer.salary,term:offer.term});
+ hist({player:p.n,pos:p.pos,from:p.team||p.currentTeam||"FA",to:state.club,type:"signed",fee,salary:offer.salary,term:offer.term,ovr:p.r});
  return null;
 }
 function lose(p,mode,n,rival){
@@ -213,7 +222,7 @@ function lose(p,mode,n,rival){
   if(inStove()){leaveRoster(p,"FA","expired");return `${p.n} 선수와 협상이 결렬돼 FA로 떠났습니다.`}
   return `${p.n} 선수와 협상이 결렬됐습니다. 이번 시즌이 끝나면 계약이 만료됩니다.`;
  }
- if(rival){moveToAiTeam(p,rival.team);hist({player:p.n,pos:p.pos,from:p.team||p.currentTeam||"FA",to:rival.team,type:"rival_signed"});return `${p.n} 선수는 ${rival.team}을 선택했습니다.`}
+ if(rival){moveToAiTeam(p,rival.team);hist({player:p.n,pos:p.pos,from:p.team||p.currentTeam||"FA",to:rival.team,type:"rival_signed",ovr:p.r});return `${p.n} 선수는 ${rival.team}을 선택했습니다.`}
  return `${p.n} 선수와 협상이 결렬됐습니다.`;
 }
 function afterChange(){
@@ -332,6 +341,50 @@ renderContractChoices=function(){
  });
 };
 
+/* ---------- 이적 뉴스(트랜스퍼마켓) ---------- */
+const NEWS_TYPES=["ai_move","poached","rival_signed","signed","expired","released"];
+let newsAll=false;
+function newsItems(){
+ const season=Number(state.season);
+ return (state.transferHistory||[]).filter(x=>Number(x.season)===season&&NEWS_TYPES.includes(x.type))
+  .map(x=>({...x,ovr:Number(x.ovr)||Number(holAiCard(x.pos,x.player,season)?.r)||0}))
+  .sort((a,b)=>b.ovr-a.ovr)
+  // 트레이드는 두 줄 중 OVR 높은 선수 쪽 한 장만 보여준다(상대 선수는 태그에 표시).
+  .filter((x,i,arr)=>x.type!=="ai_move"||!arr.slice(0,i).some(y=>y.type==="ai_move"&&y.player===x.trade&&y.trade===x.player));
+}
+function rumorItems(){
+ if(!inStove())return [];
+ const out=[];
+ state.roster.filter(isDue).forEach(p=>{const n=nego(p,"renew");if(n.broken||n.done)return;const r=bestRival(p,n);if(r)out.push({player:p.n,pos:p.pos,team:r.team})});
+ return out;
+}
+function crest(team){try{return team&&team!=="FA"?teamBadgeMarkup(team):`<span class="tm-fa">FA</span>`}catch(e){return ""}}
+function newsMarkup(){
+ const items=newsItems(),rumors=rumorItems();
+ if(!items.length&&!rumors.length)return "";
+ const shown=newsAll?items:items.slice(0,6);
+ const tag=x=>x.type==="ai_move"?`트레이드${x.trade?` ↔ ${esc(x.trade)}`:""}`:esc(TYPE_LABEL[x.type]||"");
+ const money=x=>x.fee?`${x.type==="ai_move"?"몸값":"이적료"} ${x.fee}억`:x.salary?`연봉 ${x.salary}억`:"";
+ return `<section class="tm-news" aria-label="이적 뉴스"><div class="tm-news-head"><div><b>TRANSFER NEWS</b><small>${esc(state.season)} 오프시즌 주요 이적 · OVR 높은 순</small></div><span>${items.length}건</span></div>
+ ${rumors.length?`<div class="tm-rumors">${rumors.map(r=>`<p>🔥 <b>${esc(r.team)}</b>, 우리 팀 ${esc(r.pos)} <b>${esc(r.player)}</b> 영입 관심 <small>계약 만료 · 재계약 협상으로 지킬 수 있어요</small></p>`).join("")}</div>`:""}
+ ${items.length?`<div class="tm-news-list">${shown.map(x=>`<article class="tm-news-card ${x.from===state.club||x.to===state.club?"is-ours":""}"><div class="tm-news-player"><em>${esc(x.pos)}</em><b>${esc(x.player)}</b>${x.ovr?`<small>OVR ${Math.round(x.ovr*10)/10}</small>`:""}</div><div class="tm-news-move"><span class="tm-news-team">${crest(x.from)}<i>${esc(x.from||"FA")}</i></span><span class="tm-news-arrow">→</span><span class="tm-news-team">${crest(x.to)}<i>${esc(x.to||"FA")}</i></span></div><div class="tm-news-meta"><em class="tm-tag tm-t-${esc(x.type)}">${tag(x)}</em>${money(x)?`<small>${money(x)}</small>`:""}</div></article>`).join("")}</div>`:""}
+ ${items.length>6?`<button type="button" class="tm-news-more" data-tm-news-more>${newsAll?"접기":`전체 ${items.length}건 보기`}</button>`:""}</section>`;
+}
+function mountNews(){
+ const root=$("stoveCandidate");if(!root||!has()||!inStove())return;
+ root.querySelector(".tm-news")?.remove();
+ const html=newsMarkup();if(!html)return;
+ root.insertAdjacentHTML("afterbegin",html);
+ root.querySelector("[data-tm-news-more]")?.addEventListener("click",()=>{newsAll=!newsAll;mountNews()});
+}
+if(typeof renderStove==="function"){
+ const base=renderStove;
+ renderStove=function(){
+  try{if(has()&&state.aiMovesSeason!==state.season){applyAiRostersOnce();simulateAiMoves();save()}}catch(e){console.warn("AI 이적 오류",e)}
+  return base.apply(this,arguments);
+ };
+}
+
 /* ---------- 영입 버튼 → 협상 패널 ---------- */
 function marketList(){return holMarketCandidates().filter(p=>holAllowedTier(p))}
 if(typeof holRenderMarket==="function"){
@@ -347,6 +400,7 @@ if(typeof holRenderMarket==="function"){
     btn.onclick=e=>{e.preventDefault();e.stopPropagation();if(!holCanAffordCandidate(p)){toast("영입 예산이 부족합니다.");return}openNegotiation(p,"sign")};
    });
   }catch(e){console.warn("협상 연결 실패",e)}
+  try{mountNews()}catch(e){console.warn("이적 뉴스 오류",e)}
   return ret;
  };
 }
@@ -417,7 +471,6 @@ if(typeof completeStove==="function"){
   const season=Number(state.season)||0;
   const ret=base.apply(this,arguments);
   if((Number(state.season)||0)>season){
-   try{simulateAiMoves()}catch(e){console.warn("AI 이동 오류",e)}
    delete state.stoveNegotiations;applyAiRosters();save();
    try{renderDashboard()}catch(e){}
   }

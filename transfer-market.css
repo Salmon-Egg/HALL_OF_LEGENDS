@@ -86,3 +86,34 @@ body.tm-open{overflow:hidden}
  .tm-hrow>span:nth-child(4){grid-area:t}
  .tm-hrow>span:nth-child(5){grid-area:f;color:#737780;font-size:11px}
 }
+/* 이적 뉴스(트랜스퍼마켓) */
+.tm-news{margin:0 0 14px;padding:14px;border:1px solid #E3E6EB;border-radius:14px;background:#fff;color:#20232A}
+.tm-news-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.tm-news-head b{display:block;font-size:14px;letter-spacing:.04em}
+.tm-news-head small{color:#737780;font-size:11px}
+.tm-news-head>span{font-size:11px;font-weight:800;background:#F2F3F5;border-radius:999px;padding:3px 9px}
+.tm-rumors p{margin:0 0 6px;padding:7px 10px;border-radius:10px;background:#FDECEC;color:#8F0010;font-size:12px}
+.tm-rumors small{display:block;color:#A0525A;font-size:10.5px}
+.tm-news-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tm-news-card{display:grid;grid-template-columns:92px 1fr auto;align-items:center;gap:8px;padding:9px 10px;border:1px solid #EEF0F3;border-radius:12px;background:#F7F8FA;min-width:0}
+.tm-news-card.is-ours{border-color:#F2C9CC;background:#FFF7F7}
+.tm-news-player{min-width:0}
+.tm-news-player em{font-style:normal;font-size:10px;font-weight:800;color:#C30010}
+.tm-news-player b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm-news-player small{color:#737780;font-size:10.5px}
+.tm-news-move{display:flex;align-items:center;gap:6px;min-width:0}
+.tm-news-team{display:flex;align-items:center;gap:5px;min-width:0;flex:1}
+.tm-news-team .team-crest{flex:none;transform:scale(.8)}
+.tm-news-team i{font-style:normal;font-size:11.5px;font-weight:700;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all}
+.tm-news-arrow{color:#C30010;font-weight:900;flex:none}
+.tm-fa{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#E3E6EB;font-size:9px;font-weight:800;color:#4A4F59;flex:none}
+.tm-news-meta{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.tm-news-meta small{color:#737780;font-size:10.5px;white-space:nowrap}
+.tm-t-ai_move{background:#EEF0F3!important;color:#20232A!important}
+#stoveCandidate .tm-news-more{margin-top:8px;width:100%;min-height:34px!important;padding:6px!important;font-size:12px;background:#fff!important;color:#20232A!important;border:1px solid #D8DEE6!important;border-radius:10px!important}
+@media (max-width:1100px){.tm-news-list{grid-template-columns:1fr}}
+@media (max-width:760px){
+ .tm-news{padding:12px 10px}
+ .tm-news-card{grid-template-columns:1fr auto;grid-template-areas:"p m" "t t";row-gap:6px}
+ .tm-news-player{grid-area:p}.tm-news-meta{grid-area:m}.tm-news-move{grid-area:t}
+}
