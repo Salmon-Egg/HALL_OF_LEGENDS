@@ -202,7 +202,7 @@ function writeArchive(){
  const R=rec();if(!R)return;
  const seasons=R.seasons,list=readArchive().filter(x=>x.id!==R.id);
  const titles=seasons.flatMap(s=>s.titles.map(t=>`${s.season} ${t}`));
- list.unshift({id:R.id,club:state.club,league:state.league,start:seasons[0]?.season||state.season,last:state.season,
+ list.unshift({id:R.id,club:state.club,mgr:state.managerName||"",league:state.league,start:seasons[0]?.season||state.season,last:state.season,
   seasons:seasons.length,w:seasons.reduce((a,s)=>a+s.w,0),l:seasons.reduce((a,s)=>a+s.l,0),titles,hof:R.hof.map(h=>h.n),updated:Date.now()});
  try{localStorage.setItem(ARCHIVE_KEY,JSON.stringify(list.slice(0,20)))}catch(e){}
 }
@@ -265,7 +265,7 @@ function awardsMarkup(aw){
   personCard("시즌 MVP",aw.mvp,aw.mvp?`평점 ${aw.mvp.rating.toFixed(2)}${aw.mvp.ours?` · POG ${aw.mvp.mvp}회`:""}`:"","is-mvp"),
   personCard("파이널 MVP",aw.finals,aw.finals?esc(aw.finals.event||""):""),
   personCard("신인상",aw.rookie,aw.rookie?`평점 ${aw.rookie.rating.toFixed(2)}`:""),
-  aw.coach?`<article class="hol-aw-card ${aw.coach.ours?"is-ours":""}"><small>감독상</small><b>${esc(aw.coach.team)}</b><span>${aw.coach.ours?"우리 구단 감독":"구단"}</span><em>전력 ${aw.coach.from}위 → 정규 ${Math.round(aw.coach.to*10)/10}위</em></article>`:`<article class="hol-aw-card is-empty"><small>감독상</small><b>수상자 없음</b></article>`
+  aw.coach?`<article class="hol-aw-card ${aw.coach.ours?"is-ours":""}"><small>감독상</small><b>${esc(aw.coach.team)}</b><span>${aw.coach.ours?(state.managerName?`우리 구단 · ${esc(state.managerName)} 감독`:"우리 구단 감독"):"구단"}</span><em>전력 ${aw.coach.from}위 → 정규 ${Math.round(aw.coach.to*10)/10}위</em></article>`:`<article class="hol-aw-card is-empty"><small>감독상</small><b>수상자 없음</b></article>`
  ];
  const allPro=aw.allPro.map((team,i)=>`<div class="hol-aw-team"><b>올-프로 ${["1st","2nd","3rd"][i]}</b><ol>${team.map((x,j)=>`<li class="${x?.ours?"is-ours":""}"><small>${LANE_KO[P()[j]]}</small><span>${x?esc(x.n):"—"}</span><em>${x?esc(x.team):""}</em></li>`).join("")}</ol></div>`).join("");
  const c=aw.club||{},g=aw.growth;
@@ -357,7 +357,7 @@ function hofMarkup(){
   <section class="hol-hr-box"><header><b>명예의 전당</b><small>${hof.length}명 헌액</small></header>${hof.length?`<div class="hol-hof-grid">${hof.map(card).join("")}</div>`:`<p class="hol-hr-empty">아직 헌액된 선수가 없습니다. 레전드 점수 ${HOF_POINTS}점 이상인 선수가 팀을 떠나면(우리 팀에서 은퇴하면 ${HOF_POINTS_RETIRED}점) 헌액됩니다. ${LEGEND_POINTS}점 이상은 영구결번.</p>`}</section>
   <section class="hol-hr-box"><header><b>헌액 후보</b><small>현재 로스터 · 레전드 점수</small></header><ul class="hol-hof-cands">${live.map(({p,pts})=>`<li><span><b>${esc(p.n)}</b><small>${esc(LANE_KO[p.pos]||p.pos)} · ${num(p.career?.age)||"—"}세</small></span><span class="hol-hof-bar"><i style="width:${Math.min(100,pts/LEGEND_POINTS*100)}%"></i><s style="left:${HOF_POINTS/LEGEND_POINTS*100}%"></s></span><em>${pts}점${pts>=HOF_POINTS?" · 헌액 기준 달성":` · ${HOF_POINTS-pts}점 남음`}</em></li>`).join("")}</ul>
    <p class="tiny hol-hr-note">시즌 주전 1 · 리그 우승 3 · MSI 4 · 월즈 6 · 시즌 MVP 5 · 파이널 MVP 3 · 올-프로 3/2/1 · 신인상 2. 우리 팀에서 뛴 기간만 쌓입니다.</p></section>
-  <section class="hol-hr-box"><header><b>감독 커리어 보관소</b><small>새 커리어를 시작해도 남음 · 최근 20개</small></header>${archive.length?`<ul class="hol-hof-archive">${archive.map(a=>`<li class="${a.id===R.id?"is-current":""}"><b>${esc(a.club)}${a.id===R.id?" <small>(현재)</small>":""}</b><span>${a.start}~${a.last} · ${a.seasons}시즌 · ${a.w}승 ${a.l}패</span><em>${a.titles.length?`우승 ${a.titles.length}회`:"우승 없음"}${a.hof.length?` · 전당 ${a.hof.length}명`:""}</em></li>`).join("")}</ul>`:`<p class="hol-hr-empty">시즌을 마치면 커리어 요약이 저장됩니다.</p>`}</section>
+  <section class="hol-hr-box"><header><b>감독 커리어 보관소</b><small>새 커리어를 시작해도 남음 · 최근 20개</small></header>${archive.length?`<ul class="hol-hof-archive">${archive.map(a=>`<li class="${a.id===R.id?"is-current":""}"><b>${esc(a.club)}${a.mgr?` <small>· ${esc(a.mgr)} 감독</small>`:""}${a.id===R.id?" <small>(현재)</small>":""}</b><span>${a.start}~${a.last} · ${a.seasons}시즌 · ${a.w}승 ${a.l}패</span><em>${a.titles.length?`우승 ${a.titles.length}회`:"우승 없음"}${a.hof.length?` · 전당 ${a.hof.length}명`:""}</em></li>`).join("")}</ul>`:`<p class="hol-hr-empty">시즌을 마치면 커리어 요약이 저장됩니다.</p>`}</section>
  </div>`;
 }
 function setupTabs(){

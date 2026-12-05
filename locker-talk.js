@@ -253,8 +253,17 @@ function fill(tpl,c,extra={}){
  const v={opp:c.opp,score:c.score,mvp:c.mvp||"에이스",club:c.club,kills:c.kills,ekills:c.ekills,dur:c.avgDur,mvpChamp:c.mvpChamp,mvpKda:c.mvpKda,worst:c.worst,worstDeaths:c.worstDeaths,laneWin:c.laneWin,laneLose:c.laneLose,draftChamps:c.draftChamps,enemyStar:c.enemyStar,side:c.side,streakN:c.streakN,prevN:c.prevN,deficit:c.deficit,rank:c.rank,next:c.next,record:c.record,stage:c.stage,kwHint:c.kwHint||"교전",...extra};
  // 자리표시자 바로 뒤 조사(을/를, 이/가, 은/는, 와/과)는 들어간 단어의 받침에 맞춘다.
  const PAIR={을:["을","를"],를:["을","를"],이:["이","가"],가:["이","가"],은:["은","는"],는:["은","는"],와:["과","와"],과:["과","와"]};
- return tpl.replace(/\{(\w+)\}(을|를|이|가|은|는|와|과)?(?![가-힣])/g,(_,k,j)=>{const w=String(v[k]??"");return j?w+particle(w,PAIR[j][0],PAIR[j][1]):w})
-  .replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
+ return withMgr(tpl.replace(/\{(\w+)\}(을|를|이|가|은|는|와|과)?(?![가-힣])/g,(_,k,j)=>{const w=String(v[k]??"");return j?w+particle(w,PAIR[j][0],PAIR[j][1]):w})
+  .replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??"")),c);
+}
+// 감독명(manager-name.js): "{club} 감독" → "{club} 이름 감독", 기자 문장의 첫 "감독은/의/이…" → "이름 감독…"
+function mgrName(){try{return typeof state!=="undefined"&&state?.managerName?String(state.managerName):""}catch(e){return ""}}
+function withMgr(text,c){
+ const n=mgrName();if(!n||!text||String(text).includes(n))return text;
+ let t=String(text);const club=c?.club||state?.club||"";
+ if(club){const re=new RegExp(club.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+" 감독(?!님)");if(re.test(t))return t.replace(re,`${club} ${n} 감독`)}
+ if(/^기자::/.test(t)||c?.__press)t=t.replace(/(^|기자::|[\s"'(])감독(?=[은는이가의을를도,\s])(?!님)/,(m,pre)=>`${pre}${n} 감독`);
+ return t;
 }
 const needs=(line,vals)=>!(/\{kw\}/.test(line)&&!vals.kw)&&!(/\{p\}/.test(line)&&!vals.p);
 // 받침 있으면 a(을/이/은/과), 없으면 b. 영문·숫자는 읽는 소리 기준으로 대략 판단.
@@ -349,7 +358,7 @@ function mediaReactions(a,c,reactions){
  const extras=extraReactions(a,c,res,s);
  const sites=D.COMMUNITIES.slice().sort(()=>Math.random()-.5);
  return {
-  news:{outlet:pick(D.NEWS_OUTLETS),title:title||`${c.club} 감독 인터뷰`,lede:lede?.text||"",views:n(800,6000)},
+  news:{outlet:pick(D.NEWS_OUTLETS),title:title||withMgr(`${c.club} 감독 인터뷰`,c),lede:lede?.text||"",views:n(800,6000)},
   posts:posts.map((t,i)=>({site:sites[i%sites.length],title:t,comments:n(8,180),likes:n(5,240),best:i===0?best?.text||"":""})),
   extras
  };
@@ -487,7 +496,7 @@ function showLocker(){
   const a=engine.analyze(text,c),e=engine.lockerEffects(a,c);applyEffects(e);
   const reactions=lockerReactions(a,c);
   current.entry.locker={text:a.text,tone:a.tone,react:reactions.map(x=>`${x.who}: ${x.text}`)};
-  render(`${headMarkup(c,"locker")}<div class="ht-bubble coach"><small>감독</small><p>${esc(a.text)}</p></div>${tagsMarkup(a)}<div class="ht-reacts">${reactions.map(x=>`<div class="ht-bubble player"><small>${esc(x.who)}</small><p>${esc(x.text)}</p></div>`).join("")}</div>${effectMarkup(e)}${footer('<button type="button" class="ht-ghost" id="htSkip">인터뷰 생략</button><button type="button" id="htNext">기자 인터뷰 →</button>')}`);
+  render(`${headMarkup(c,"locker")}<div class="ht-bubble coach"><small>${esc(mgrName()?`감독 ${mgrName()}`:"감독")}</small><p>${esc(a.text)}</p></div>${tagsMarkup(a)}<div class="ht-reacts">${reactions.map(x=>`<div class="ht-bubble player"><small>${esc(x.who)}</small><p>${esc(x.text)}</p></div>`).join("")}</div>${effectMarkup(e)}${footer('<button type="button" class="ht-ghost" id="htSkip">인터뷰 생략</button><button type="button" id="htNext">기자 인터뷰 →</button>')}`);
   document.getElementById("htNext").onclick=()=>showInterview(0);
   document.getElementById("htSkip").onclick=finish;bindFooter();
  });
@@ -504,7 +513,7 @@ function showInterview(i){
   const reactions=pressReactions(a,c),md=mediaReactions(a,c,reactions);
   current.entry.qa.push({q:q.text,a:a.text,tone:a.tone,react:[`${md.news.outlet}: ${md.news.title}`,...md.posts.map(x=>`${x.site}: ${x.title} [${x.comments}]`),...(md.extras||[]).map(x=>`${x.src}: ${x.text}`)]});
   const last=i+1>=current.questions.length;
-  render(`${headMarkup(c,"interview")}<div class="ht-bubble press"><small>${esc(q.outlet)} 기자</small><p>${esc(q.text)}</p></div><div class="ht-bubble coach"><small>감독</small><p>${esc(a.text)}</p></div>${tagsMarkup(a)}${mediaMarkup(md)}${effectMarkup(e)}${footer(last?'<button type="button" id="htNext">인터뷰 마치기</button>':'<button type="button" class="ht-ghost" id="htSkip">여기서 마치기</button><button type="button" id="htNext">다음 질문 →</button>')}`);
+  render(`${headMarkup(c,"interview")}<div class="ht-bubble press"><small>${esc(q.outlet)} 기자</small><p>${esc(q.text)}</p></div><div class="ht-bubble coach"><small>${esc(mgrName()?`감독 ${mgrName()}`:"감독")}</small><p>${esc(a.text)}</p></div>${tagsMarkup(a)}${mediaMarkup(md)}${effectMarkup(e)}${footer(last?'<button type="button" id="htNext">인터뷰 마치기</button>':'<button type="button" class="ht-ghost" id="htSkip">여기서 마치기</button><button type="button" id="htNext">다음 질문 →</button>')}`);
   document.getElementById("htNext").onclick=()=>last?finish():showInterview(i+1);
   const sk=document.getElementById("htSkip");if(sk)sk.onclick=finish;bindFooter();
  });

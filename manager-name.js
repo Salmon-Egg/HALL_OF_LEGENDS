@@ -75,6 +75,14 @@ function apply(){
   if(pending&&state!==oldState){state.managerName=pending;pending=null;if(typeof save==="function")save()}
  }catch(e){}
 }
-if(typeof renderDashboard==="function"){const base=renderDashboard;renderDashboard=function(){apply();return base.apply(this,arguments)}}
+if(typeof renderDashboard==="function"){const base=renderDashboard;renderDashboard=function(){apply();const r=base.apply(this,arguments);try{paintHome()}catch(e){}return r}}
+// 홈 팀 프로필: "LCK · 2027 SEASON" 아래에 감독명
+function paintHome(){
+ const meta=document.getElementById("dashLeague");if(!meta)return;
+ let el=document.getElementById("holMgrMeta");const n=(typeof state!=="undefined"&&state?.managerName)||"";
+ if(!n){el?.remove();return}
+ if(!el){el=document.createElement("div");el.id="holMgrMeta";el.className="club-meta hol-mgr-meta";meta.insertAdjacentElement("afterend",el)}
+ el.textContent=`감독 ${n}`;
+}
 window.holManagerName=()=>{try{return state?.managerName||""}catch(e){return ""}};
 })();
