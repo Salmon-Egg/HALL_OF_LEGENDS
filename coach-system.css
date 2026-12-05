@@ -174,3 +174,4 @@ html body .tid-pl span.dim{background:none;color:#9A9DA4;padding:0}
  html body .tid-edge{text-align:left}
  html body .tid-target{grid-template-columns:minmax(0,1fr)}
 }
+html body .hcs-mgr .hcs-rename{justify-self:start;min-height:32px!important;padding:0 12px!important;font-size:13px!important;font-weight:700!important;border-radius:999px!important;border:1px solid #DADDE2!important;background:#fff!important;color:#4A4E57!important;width:auto!important;margin:0!important}

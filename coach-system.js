@@ -331,7 +331,7 @@ function renderInto(body){
  const my=myValues(false);
  body.innerHTML=`<div class="hcs-root">
   <section class="hcs-top">
-   <div class="hcs-mgr"><small>감독</small><b>${esc(state.managerName||"나 (플레이어)")}</b>
+   <div class="hcs-mgr"><small>감독</small><b>${esc(state.managerName||"나 (플레이어)")}</b>${window.holAskManagerName?`<button type="button" class="ghost hcs-rename" data-hcs-rename>이름 변경</button>`:""}
     <div class="hcs-mgr-rep"><span>감독 명성</span><strong>${s.mgrRep}</strong>${s.lastRepDelta?`<em>${s.lastRepDelta>0?"+":""}${s.lastRepDelta} 지난 시즌</em>`:""}</div>
     <label class="hcs-style">감독 스타일<select id="hcsStyle">${Object.entries(STYLES).map(([k,v])=>`<option value="${k}"${s.style===k?" selected":""}>${v}</option>`).join("")}</select></label>
     <small class="hcs-help">스타일과 같은 분야가 전문인 코치는 그 능력치 +3. 감독 명성은 시즌 성적으로 오르내리고, 높을수록 이름난 코치가 와요.</small>
@@ -348,6 +348,7 @@ function renderInto(body){
  body.querySelectorAll("[data-hcs-fire]").forEach(b=>b.onclick=()=>fire(b.dataset.hcsFire));
  body.querySelectorAll("[data-hcs-renew]").forEach(b=>b.onclick=()=>renew(b.dataset.hcsRenew));
  body.querySelectorAll("[data-hcs-sort]").forEach(b=>b.onclick=()=>{marketSort=b.dataset.hcsSort;render()});
+ const rn=body.querySelector("[data-hcs-rename]");if(rn)rn.onclick=()=>window.holAskManagerName(state.managerName||"",v=>{state.managerName=v;try{localStorage.setItem("hol-manager-name",v)}catch(e){}save();render();toast(`감독명을 ${v}(으)로 바꿨어요.`)},{rename:true});
  const st=body.querySelector("#hcsStyle");if(st)st.onchange=()=>{s.style=st.value;save();render()};
  const dl=body.querySelector("#hcsDelegate");if(dl)dl.onchange=()=>{s.delegate.scrim=dl.checked;save();toast(dl.checked?"스크림을 수석코치에게 맡겼어요.":"스크림을 직접 정해요.")};
 }
