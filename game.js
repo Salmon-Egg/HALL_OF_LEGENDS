@@ -4120,7 +4120,7 @@ function holRenderMarket(){
   <div class="hol-market-head"><div><b>TRANSFER MARKET</b><small style="display:block;opacity:.7">현역 · 역대 선수 통합 영입 시장</small></div><span class="hol-tier">LEVEL ${holPerformanceTier()}</span></div>
   <div class="hol-market-search"><input id="holMarketSearch" type="search" placeholder="선수 이름 검색..." autocomplete="off"><span id="holMarketCount">${allCandidates.length}명</span></div>
   <div class="hol-market-filters"><select id="holMarketPosition"><option value="">전체 포지션</option><option value="TOP">TOP</option><option value="JUG">JUG</option><option value="MID">MID</option><option value="ADC">ADC</option><option value="SUP">SUP</option></select><select id="holMarketEra"><option value="">전체 선수</option><option value="historic">역대 선수</option><option value="current">현역·최근 선수</option></select></div>
-  <div id="holMarketGroups">${tierOrder.map(t=>`<details class="hol-tier-group" data-tier="${t}"><summary><span><b>${t}급</b><small>${grouped[t].length}명</small></span><i>⌄</i></summary><div class="hol-tier-list">${grouped[t].map(p=>{const fee=holCareerCandidateFee(p),season=p.season?`${p.season} 시즌`:"최근 데이터",team=p.team||p.currentTeam||"FA";return `<article class="hol-market-card" data-name="${fmSafeText(p.n).toLowerCase()}" data-pos="${p.pos}" data-era="${p.historyCard||p.season?"historic":"current"}" data-season="${p.season||""}" data-team="${fmSafeText(team)}"><div class="hol-market-player"><b>${p.pos} · ${fmSafeText(p.n)}</b><small>${fmSafeText(team)} · ${season} · OVR ${p.r} · ${holCardAge(p).age}세</small>${holMarketCostMarkup(p)}</div><button type="button" data-hol-sign="${allCandidates.indexOf(p)}" ${holCanAffordCandidate(p)?"":"disabled"}>${fee?`${fee}억 영입`:"아카데미 콜업"}</button></article>`}).join("")||'<p class="tiny hol-empty-tier">해당 등급의 영입 가능 선수가 없습니다.</p>'}</div></details>`).join("")}</div>
+  <div id="holMarketGroups">${tierOrder.map(t=>`<details class="hol-tier-group" data-tier="${t}"><summary><span><b>${t}급</b><small>${grouped[t].length}명</small></span><i>⌄</i></summary><div class="hol-tier-list">${grouped[t].map(p=>{const fee=holCareerCandidateFee(p),season=p.season?`${p.season} 시즌`:"최근 데이터",team=p.team||p.currentTeam||"FA";return `<article class="hol-market-card" data-name="${fmSafeText(p.n).toLowerCase()}" data-pos="${p.pos}" data-era="${p.historyCard||p.season?"historic":"current"}" data-season="${p.season||""}" data-team="${fmSafeText(team)}"><div class="hol-market-player"><b>${p.pos} · ${fmSafeText(p.n)}</b><small>${fmSafeText(team)} · ${season} · ${typeof holScoutOvr==="function"?holScoutOvr(p):"OVR "+p.r} · ${holCardAge(p).age}세</small>${holMarketCostMarkup(p)}</div><button type="button" data-hol-sign="${allCandidates.indexOf(p)}" ${holCanAffordCandidate(p)?"":"disabled"}>${fee?`${fee}억 영입`:"아카데미 콜업"}</button></article>`}).join("")||'<p class="tiny hol-empty-tier">해당 등급의 영입 가능 선수가 없습니다.</p>'}</div></details>`).join("")}</div>
  </section><aside class="hol-market-panel"><b>구단 재정</b>${holOutlookMarkup()}<p class="tiny" style="margin-top:12px">영입하면 이적료는 바로 나가고, 연봉은 시즌이 끝날 때 정산돼요. 각 선수 카드의 "영입 후 가용"은 같은 포지션 선수와 교체했을 때 기준이에요.</p><div class="hol-market-head" style="margin-top:14px"><b>영입 기준</b></div><p class="tiny">대회 성적에 따라 영입 등급이 확장됩니다. LEVEL 4부터 S+ 등급까지 영입할 수 있으며, 처음 영입하는 역대 선수는 카드 시즌의 능력치로 시작합니다.</p></aside></div>`;
  const search=$("holMarketSearch"),posFilter=$("holMarketPosition"),eraFilter=$("holMarketEra");
  const applyFilters=()=>{
@@ -4150,7 +4150,7 @@ function holRenderPositionCandidates(oldIndex){
  const candidates=holMarketCandidates().filter(p=>p.pos===old.pos&&holAllowedTier(p));
  const tiers=["S+","S","A+","A","B","C","유망주"];
  const groups=tiers.map(t=>({tier:t,players:candidates.filter(p=>holPlayerTier(p)===t)})).filter(g=>g.players.length);
- root.innerHTML=`<div class="hol-market-panel"><div class="hol-market-head"><div><b>${old.pos} 포지션 영입 후보</b><small style="display:block;opacity:.7">${fmSafeText(old.n)} 선수 대신 영입할 수 있는 선수</small></div><span class="hol-tier">${candidates.length}명</span></div>${groups.map(g=>`<details class="hol-tier-group"><summary><span><b>${g.tier}급</b><small>${g.players.length}명</small></span><i>⌄</i></summary><div class="hol-tier-list">${g.players.map(p=>{const fee=holCareerCandidateFee(p),team=p.team||p.currentTeam||"FA",season=p.season?`${p.season} 시즌`:"최근 데이터";return `<article class="hol-market-card"><div class="hol-market-player"><b>${fmSafeText(p.n)}</b><small>${fmSafeText(team)} · ${season} · OVR ${p.r} · ${holCardAge(p).age}세</small>${holMarketCostMarkup(p,oldIndex)}</div><button type="button" data-hol-replace="${fmSafeText(p.n)}|${fmSafeText(p.pos)}|${fmSafeText(p.season||"")}|${fmSafeText(team)}" ${holCanAffordCandidate(p)?"":"disabled"}>${fee}억 영입</button></article>`}).join("")}</div></details>`).join("")||'<p class="tiny">현재 구단 성적으로 영입할 수 있는 해당 포지션 선수가 없습니다.</p>'}</div>`;
+ root.innerHTML=`<div class="hol-market-panel"><div class="hol-market-head"><div><b>${old.pos} 포지션 영입 후보</b><small style="display:block;opacity:.7">${fmSafeText(old.n)} 선수 대신 영입할 수 있는 선수</small></div><span class="hol-tier">${candidates.length}명</span></div>${groups.map(g=>`<details class="hol-tier-group"><summary><span><b>${g.tier}급</b><small>${g.players.length}명</small></span><i>⌄</i></summary><div class="hol-tier-list">${g.players.map(p=>{const fee=holCareerCandidateFee(p),team=p.team||p.currentTeam||"FA",season=p.season?`${p.season} 시즌`:"최근 데이터";return `<article class="hol-market-card"><div class="hol-market-player"><b>${fmSafeText(p.n)}</b><small>${fmSafeText(team)} · ${season} · ${typeof holScoutOvr==="function"?holScoutOvr(p):"OVR "+p.r} · ${holCardAge(p).age}세</small>${holMarketCostMarkup(p,oldIndex)}</div><button type="button" data-hol-replace="${fmSafeText(p.n)}|${fmSafeText(p.pos)}|${fmSafeText(p.season||"")}|${fmSafeText(team)}" ${holCanAffordCandidate(p)?"":"disabled"}>${fee}억 영입</button></article>`}).join("")}</div></details>`).join("")||'<p class="tiny">현재 구단 성적으로 영입할 수 있는 해당 포지션 선수가 없습니다.</p>'}</div>`;
  root.querySelectorAll("[data-hol-replace]").forEach(btn=>btn.onclick=()=>{
   const [name,pos,season,team]=btn.dataset.holReplace.split("|");
   const p=candidates.find(x=>x.n===name&&x.pos===pos&&String(x.season||"")===season&&(x.team||x.currentTeam||"FA")===team);
@@ -4890,10 +4890,15 @@ function holNormalizeCareerLeague(){
    const why=best.v>=10?`${best.name} 대표픽`:ban>=300?"밴률 상위 메타":meta>=150?"픽률 상위 메타":"메타 강세";
    out.push({id:c.id,score,metaScore,sig:best.v>=10,why:best.v>=10&&ban>=300?why+" · 밴률 상위":why});
   }
+  // 코칭스태프 밴픽 능력(coach-system.js holCoachBanQuality): 낮을수록 점수에 흔들림이 생겨 추천이 덜 정확하고, 개수도 줄어든다.
+  const cq=typeof holCoachBanQuality==="function"?holCoachBanQuality():null;
+  if(cq&&cq.noise>0){let h=2166136261;for(const ch of String(d.index)+"|"+d.used.join(","))h=Math.imul(h^ch.charCodeAt(0),16777619);
+   for(const x of out){h=Math.imul(h^0x9e37,16777619)>>>0;x.score+=((h%2001)/1000-1)*cq.noise}}
+  const MAXN=cq?.max||MAX;
   out.sort((a,b)=>b.score-a.score);
   // 대표픽만으로 꽉 차면 메타 1순위(밴률 최상위) 하나는 꼭 넣는다.
-  const top=out.slice(0,MAX);
-  if(top.every(x=>x.sig)){const m=out.filter(x=>!top.includes(x)).sort((a,b)=>b.metaScore-a.metaScore)[0];if(m&&m.metaScore>=16){top[MAX-1]=m.sig?m:{...m,why:"밴률 상위 메타"}}}
+  const top=out.slice(0,MAXN);
+  if(top.every(x=>x.sig)){const m=out.filter(x=>!top.includes(x)).sort((a,b)=>b.metaScore-a.metaScore)[0];if(m&&m.metaScore>=16){top[top.length-1]=m.sig?m:{...m,why:"밴률 상위 메타"}}}
   return top;
  }
  function recs(){
@@ -4911,7 +4916,7 @@ function holNormalizeCareerLeague(){
   if(list&&list.length&&fb){
    const r=list.find(x=>x.id===d.pending);
    if(r)fb.textContent+=` · 추천 밴: ${r.why}`;
-   else if(!d.pending)fb.textContent="노란 테두리가 추천 밴입니다 · 상대 대표픽과 요즘 밴률 기준";
+   else if(!d.pending){const cq=typeof holCoachBanQuality==="function"?holCoachBanQuality():null;fb.textContent="노란 테두리가 추천 밴입니다 · 상대 대표픽과 요즘 밴률 기준"+(cq?` · ${cq.text}`:"")}
   }
   return out;
  };

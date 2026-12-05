@@ -254,7 +254,7 @@ function panelMarkup(){
  const bonusAmt=b=>round1(offer.salary*TM.BONUS[b]);
  const closed=n.broken||n.done;
  return `<div class="tm-backdrop" id="tmBackdrop"><section class="tm-panel" role="dialog" aria-modal="true" aria-label="${esc(p.n)} 계약 협상">
- <header class="tm-head"><div><small>${mode==="renew"?(inStove()?"재계약 협상":"조기 재계약 협상 · 요구 +5%"):"영입 협상"}</small><b>${esc(p.pos)} · ${esc(p.n)}</b><span>${age(p)}세 · OVR ${Number(p.r).toFixed?Number(p.r).toFixed(1).replace(/\.0$/,""):p.r} · ${esc(holPlayerTier(p))}급${mode==="sign"?` · ${esc(p.team||p.currentTeam||"FA")}`:` · 계약 ~${contractUntil(p)}`}</span></div><button type="button" class="tm-close" data-tm-close aria-label="닫기">✕</button></header>
+ <header class="tm-head"><div><small>${mode==="renew"?(inStove()?"재계약 협상":"조기 재계약 협상 · 요구 +5%"):"영입 협상"}</small><b>${esc(p.pos)} · ${esc(p.n)}</b><span>${age(p)}세 · ${mode==="sign"&&typeof holScoutOvr==="function"?holScoutOvr(p):`OVR ${Number(p.r).toFixed?Number(p.r).toFixed(1).replace(/\.0$/,""):p.r}`} · ${esc(holPlayerTier(p))}급${mode==="sign"?` · ${esc(p.team||p.currentTeam||"FA")}`:` · 계약 ~${contractUntil(p)}`}</span></div><button type="button" class="tm-close" data-tm-close aria-label="닫기">✕</button></header>
  <div class="tm-traits">${[["야망",tr.ambition],["충성",tr.loyalty],["돈",tr.money],["출전",tr.playtime]].map(([l,v])=>`<span title="${l} ${v}/5"><em>${l}</em><i>${stars(v)}</i></span>`).join("")}</div>
  ${riv?`<p class="tm-rival">🔥 <b>${esc(riv.team)}</b> 관심 · 제안 규모 약 ${roundStep(n.original*riv.ratio*.92)}~${roundStep(n.original*riv.ratio*1.08)}억</p>`:""}
  <p class="tm-demand">요구 조건 <b>연봉 ${n.demand}억 · ${pref}시즌</b>${f.known&&f.pct?` ${holFormChip(f)}`:""}${mode==="sign"&&fee?` · 이적료 ${fee}억(즉시 지불)`:""}</p>

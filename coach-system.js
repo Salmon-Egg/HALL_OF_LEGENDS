@@ -166,6 +166,51 @@ function breakdown(m){
  d.total=r1(d.coach*100)/100+d.scrim;
  return d;
 }
+// 영입 후보 OVR 스카우팅(game.js 이적 시장·포지션 후보, transfer-market.js 영입 협상): 팀 분석 수치가 낮을수록 범위로만 보인다.
+// 85↑ 정확한 값, 75↑ ±1, 65↑ ±2, 그 아래 ±3(범위 안에서 실제 값 위치는 선수마다 고정). 우리 팀에 있었던 선수는 정확히 안다.
+window.holScoutOvr=function(p){
+ const r=Math.round(Number(p?.r)||0);
+ try{
+  const s=S();if(!s)return `OVR ${r}`;
+  if(p.career||p.academy)return `OVR ${r}`;
+  const q=Number(myValues(false).analysis)||C.EMPTY,spread=q>=85?0:q>=75?1:q>=65?2:3;
+  if(!spread)return `OVR ${r}`;
+  const k=hash(`scout|${p.n}|${p.season||""}|${state.season}`)%(spread*2+1);
+  let lo=r-k,hi=lo+spread*2;const cap=Math.max(r,99);if(hi>cap){lo-=hi-cap;hi=cap}
+  return `<span class="hcs-scout" title="코치 분석 ${Math.round(q)} · 분석이 높을수록 정확해요">OVR ${lo}~${hi}</span>`;
+ }catch(e){return `OVR ${r}`}
+};
+// 코치 전용 라커룸 대사: 라커룸 화면(.ht-lead)이 뜨면 수석코치(없으면 코치) 한마디를 선수들 앞에 붙인다. 전문 분야·승패·특성별.
+const COACH_LINES={
+ draft:{w:["밴픽 설계가 그대로 먹혔어. {opp} 상대로 준비한 게 다 나왔다.","픽 순서 싸움에서 이겼어. 다음 상대 밴픽 데이터도 벌써 정리해 뒀어."],l:["밴픽에서 한 수 밀렸어. {opp} 대응 조합은 내가 다시 짜 올게.","상대가 우리 노림수를 읽었어. 내일 밴픽 연습부터 다시 하자."]},
+ tactics:{w:["운영 콜이 깔끔했어. 오브젝트 타이밍 이대로 가자.","시야 장악부터 한타까지 계획대로였다. 수고했어."],l:["운영 판단이 한 박자 늦었어. 다음 스크림은 오브젝트 운영 위주로 간다.","한타 각은 좋았는데 사이드 운영에서 무너졌어. 같이 다시 보자."]},
+ dev:{w:["다들 라인전 디테일이 늘었어. 연습한 게 보이더라.","오늘 같은 플레이가 쌓이면 더 올라간다. 이 감 잊지 말자."],l:["개인 기량 문제는 아니야. 라인전 디테일만 같이 다듬자.","실수 하나하나 내가 정리해 줄게. 내일 개인 피드백 하자."]},
+ mental:{w:["다들 표정 좋네. 들뜨지 말고 오늘은 푹 쉬어.","이긴 날일수록 차분하게. 다음 경기까지 컨디션 관리하자."],l:["고개 숙이지 마. 한 경기로 시즌이 끝나는 거 아니야.","진 건 진 거고, 오늘 밤은 잊어. 내일부터 다시 하자."]},
+ analysis:{w:["준비한 상대 습관이 그대로 나왔어. 분석 맞았다.","{opp} 정글 동선 예측이 딱 맞았지? 다음 상대도 영상 다 뽑아 놨어."],l:["{opp}가 우리 예상과 다르게 나왔어. 영상 다시 돌려 보고 정리할게.","상대가 준비를 많이 해 왔네. 분석 자료 보강해서 다시 오겠다."]}
+};
+const TRAIT_LINES={"레전드 출신":"나도 선수 때 이런 경기 많이 겪어 봤어.","국제전 경험":"큰 무대 가면 이런 경기가 더 많아. 좋은 경험이야.","신예 코치":"저도 아직 배우는 중이지만, 오늘 경기 정리해서 드릴게요."};
+function coachLockerLine(){
+ const s=S(),c=s?.staff?.head||s?.staff?.c1||s?.staff?.c2;if(!c)return null;
+ const r=(state.results||[]).at(-1);if(!r)return null;
+ const pool=COACH_LINES[c.spec]||COACH_LINES.tactics,list=r.win?pool.w:pool.l;
+ let t=list[hash(`${c.id}|${state.results.length}`)%list.length].replace(/\{opp\}/g,r.opponent||"상대");
+ const tr=(c.traits||[]).find(x=>TRAIT_LINES[x]);if(tr&&hash(`${c.id}|tr|${state.results.length}`)%3===0)t=TRAIT_LINES[tr]+" "+t;
+ return {who:`${c===s.staff.head?"수석코치":"코치"} ${c.ign}`,text:t};
+}
+function injectCoachLocker(){
+ const card=document.querySelector(".ht-overlay .ht-card"),lead=card?.querySelector(".ht-lead");if(!lead||card.querySelector(".hcs-locker"))return;
+ const l=coachLockerLine();if(!l)return;
+ lead.insertAdjacentHTML("afterend",`<div class="ht-bubble hcs-locker"><small>${esc(l.who)}</small><p>${esc(l.text)}</p></div>`);
+}
+new MutationObserver(()=>{if(document.querySelector(".ht-overlay .ht-lead")&&!document.querySelector(".ht-overlay .hcs-locker")){try{injectCoachLocker()}catch(e){}}}).observe(document.body,{childList:true,subtree:true});
+// 추천 밴 정확도(game.js V5.44 추천 밴): 팀 밴픽 수치 55(빈자리)→흔들림 큼·3개, 75→보통·4개, 90↑→거의 정확·4개.
+window.holCoachBanQuality=function(){
+ try{const s=S();if(!s)return null;const q=Number(myValues(false).draft)||C.EMPTY;
+  const noise=Math.max(0,Math.round((92-q)/37*7*10)/10);
+  const head=s.staff.head;const level=q>=85?"높음":q>=72?"보통":"낮음";
+  return {q,noise,max:q>=70?4:3,level,text:`추천 정확도 ${level}(코치 밴픽 ${Math.round(q)}${head?` · ${head.ign}`:""})`};
+ }catch(e){return null}
+};
 window.holCoachMatchEdge=function(m){try{const d=breakdown(m);return d?d.total:0}catch(e){console.warn("코치 보정 오류",e);return 0}};
 // 다전제 세트 결과 추적
 if(typeof simulateMatch==="function"){
