@@ -123,3 +123,14 @@ html body #dashboard .ht-home{margin:8px 0 0;padding:9px 10px;border:1px solid #
  .ht-auto{width:100%;margin:0 0 2px}
  html body .ht-overlay .ht-card #htNext,html body .ht-overlay .ht-card .ht-ghost{flex:1!important}
 }
+
+/* V5.56 상황 칩·기사 밖 반응(해설위원·상대 팀·선수 SNS) */
+.ht-situ{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ht-situ-chip{display:inline-flex;align-items:center;gap:3px;min-height:20px;padding:1px 8px;border-radius:999px;background:#F2F3F5;color:#20232A;font-size:11px;font-weight:800;white-space:nowrap}
+.ht-situ-chip.s-finalWin,.ht-situ-chip.s-winStreak,.ht-situ-chip.s-gameComeback,.ht-situ-chip.s-seriesComeback,.ht-situ-chip.s-upsetWin,.ht-situ-chip.s-breakLose{background:#c30010;color:#fff}
+.ht-situ-chip.s-loseStreak,.ht-situ-chip.s-gameThrow,.ht-situ-chip.s-seriesCollapse,.ht-situ-chip.s-finalLoss,.ht-situ-chip.s-breakWin,.ht-situ-chip.s-upsetLoss{background:#20232A;color:#fff}
+.ht-extra{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.ht-extra li{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;border:1px solid #E0E2E6;border-radius:12px;background:#fff}
+.ht-extra .ht-site{flex:none}
+.ht-extra p{margin:0;min-width:0;font-size:13px;line-height:1.45;color:#20232A;overflow-wrap:anywhere;word-break:keep-all}
+@media (max-width:760px){.ht-extra li{flex-direction:column;gap:4px}.ht-situ-chip{font-size:10.5px}}

@@ -6,6 +6,7 @@
    - 빠른 경기·시즌 자동 진행·다전제 중간 세트에서는 열리지 않는다. */
 (function(){
 const D=window.HOL_TALK_DATA;if(!D)return;
+const SX=window.HOL_TALK_SITU||{SITU:{},ORDER:[],ANALYST:{},RIVAL:{},SNS:{}};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -104,6 +105,7 @@ const engine={
     e.morale+=0;
   }
   if(kw&&(a.tone==="praise"||a.tone==="encourage"))e.morale+=.5;
+  e.morale+=situMorale(a.tone,c);
   e.morale=Math.round(e.morale*k*2)/2;
   for(const n in e.form)e.form[n]=Math.round(e.form[n]*k*2)/2;
   return e;
@@ -125,9 +127,24 @@ const engine={
    case "calm":e.rep+=1;break;
   }
   if(a.keywords.includes("fans"))e.fans+=1;
+  const sx=situPress(a.tone,c);e.fans+=sx.fans;e.rep+=sx.rep;
   return e;
  }
 };
+
+// 상황에 맞는 말은 조금 더 잘 먹히고, 안 맞는 말은 역효과(작게).
+const SITU_MORALE={
+ loseStreak:{encourage:1,calm:.5,criticize:-.5,provoke:.5},breakWin:{encourage:.5,calm:.5,criticize:.5},breakLose:{praise:.5,encourage:.5},
+ winStreak:{humble:.5,calm:.5,provoke:-.5},gameThrow:{calm:.5,encourage:.5,criticize:-.5},gameComeback:{praise:.5,calm:.5},
+ seriesCollapse:{calm:.5,criticize:.5},seriesComeback:{praise:.5},finalLoss:{praise:1,encourage:1,criticize:-1},finalWin:{praise:.5,criticize:-1},
+ poLoss:{praise:.5,encourage:.5,criticize:-.5},upsetWin:{humble:.5,provoke:-.5},upsetLoss:{criticize:.5,calm:.5},closeLoss:{encourage:.5,praise:.5},sweepLoss:{calm:.5,encourage:.5}
+};
+const SITU_PRESS={
+ finalWin:{praise:[2,1],humble:[1,2],provoke:[2,-1]},finalLoss:{humble:[1,2],criticize:[-1,-1]},upsetWin:{provoke:[1,0],humble:[0,1]},upsetLoss:{humble:[0,1],provoke:[-1,-1]},
+ loseStreak:{criticize:[1,0],encourage:[1,0],provoke:[-1,0]},winStreak:{humble:[0,1],provoke:[1,-1]},gameThrow:{humble:[0,1],criticize:[1,0]},intlWin:{praise:[1,0],humble:[0,1]},intlLoss:{humble:[1,1]}
+};
+function situMorale(tone,c){const k=(c.situs||[])[0];return Number(SITU_MORALE[k]?.[tone])||0}
+function situPress(tone,c){const k=(c.situs||[])[0],v=SITU_PRESS[k]?.[tone]||[0,0];return {fans:v[0],rep:v[1]}}
 
 /* ---------- 효과 적용 / 경기 반영 ---------- */
 function applyEffects(e){
@@ -198,10 +215,42 @@ function context(m,r){
   final:/결승|FINAL/i.test(label)&&!/준결승|결승 진출/.test(label),
   roster,draftOurs:draft.ours||[],teams
  };
+ c.prevN=Math.abs(prev);
+ // 역전승/역전패: 마지막 세트(단판은 그 경기) 골드 그래프에서 3천 이상 뒤지다 이기거나 앞서다 졌을 때
+ try{const last=sets.at(-1)||{},gh=(last.stats||r.stats||{}).goldHistory||[];if(gh.length){const lo=Math.min(...gh),hi=Math.max(...gh),wonLast=last.win??r.win;c.deficit=wonLast?Math.round(-lo/1000):Math.round(hi/1000);c.gameComeback=!!wonLast&&r.win&&lo<=-3000;c.gameThrow=!wonLast&&!r.win&&hi>=3000}}catch(e){}
+ c.opener=!c.playoff&&!c.intl&&((state.record?.w||0)+(state.record?.l||0))===1;
+ c.situs=situations(c);
  return c;
 }
+// 이 경기의 상황 키(우선순위 순). locker-talk-situ.js 의 SITU 참고.
+function situations(c){
+ const w=c.win,on={
+  finalWin:c.final&&w,finalLoss:c.final&&!w,gameComeback:c.gameComeback,gameThrow:c.gameThrow,
+  seriesComeback:c.comeback,seriesCollapse:c.reverse,intlWin:c.intl&&w,intlLoss:c.intl&&!w,
+  poWin:c.playoff&&w&&!c.final,poLoss:c.playoff&&!w&&!c.final,
+  breakLose:c.streak===1&&c.prevStreak<=-2,breakWin:c.streak===-1&&c.prevStreak>=3,
+  upsetWin:w&&c.upset>=3,upsetLoss:!w&&c.upset<=-3,winStreak:c.streak>=3,loseStreak:c.streak<=-3,
+  closeWin:c.close&&w,closeLoss:c.close&&!w,sweepWin:c.sweep&&w,sweepLoss:c.sweep&&!w,opener:c.opener,
+  stompWin:!c.series&&w&&c.killDiff>=10,stompLoss:!c.series&&!w&&c.killDiff<=-10,longWin:w&&c.avgDur>=37
+ };
+ return SX.ORDER.filter(k=>on[k]&&SX.SITU[k]);
+}
+// 상황 문장 묶음: 앞쪽(우선) 상황 위주로 최대 2개 상황에서 모은다.
+function situPool(c,field,tone){
+ const out=[];
+ (c.situs||[]).slice(0,2).forEach((k,i)=>{
+  const S=SX.SITU[k];if(!S)return;
+  let lines=[];
+  if(field==="lk"){lines=S.lkT?.[tone]?.length?S.lkT[tone]:(tone==="criticize"?[]:S.lk)}
+  else if(field==="ql"||field==="qi")lines=S[field]?.[tone]||[];
+  else lines=S[field]||[];
+  lines.forEach(l=>out.push(l));if(i===0)lines.forEach(l=>out.push(l)); // 첫 상황 가중치 2배
+ });
+ return out;
+}
+const chance=p=>Math.random()<p;
 function fill(tpl,c,extra={}){
- const v={opp:c.opp,score:c.score,mvp:c.mvp||"에이스",club:c.club,kills:c.kills,ekills:c.ekills,dur:c.avgDur,mvpChamp:c.mvpChamp,mvpKda:c.mvpKda,worst:c.worst,worstDeaths:c.worstDeaths,laneWin:c.laneWin,laneLose:c.laneLose,draftChamps:c.draftChamps,enemyStar:c.enemyStar,side:c.side,streakN:c.streakN,rank:c.rank,next:c.next,record:c.record,stage:c.stage,kwHint:c.kwHint||"교전",...extra};
+ const v={opp:c.opp,score:c.score,mvp:c.mvp||"에이스",club:c.club,kills:c.kills,ekills:c.ekills,dur:c.avgDur,mvpChamp:c.mvpChamp,mvpKda:c.mvpKda,worst:c.worst,worstDeaths:c.worstDeaths,laneWin:c.laneWin,laneLose:c.laneLose,draftChamps:c.draftChamps,enemyStar:c.enemyStar,side:c.side,streakN:c.streakN,prevN:c.prevN,deficit:c.deficit,rank:c.rank,next:c.next,record:c.record,stage:c.stage,kwHint:c.kwHint||"교전",...extra};
  // 자리표시자 바로 뒤 조사(을/를, 이/가, 은/는, 와/과)는 들어간 단어의 받침에 맞춘다.
  const PAIR={을:["을","를"],를:["을","를"],이:["이","가"],가:["이","가"],은:["은","는"],는:["은","는"],와:["과","와"],과:["과","와"]};
  return tpl.replace(/\{(\w+)\}(을|를|이|가|은|는|와|과)?(?![가-힣])/g,(_,k,j)=>{const w=String(v[k]??"");return j?w+particle(w,PAIR[j][0],PAIR[j][1]):w})
@@ -229,6 +278,12 @@ function chooseLines(bank,c,a,count,recent){
  out.forEach(l=>{recent.push(l)});while(recent.length>60)recent.shift();
  return out.map(l=>josa(fill(l,c,vals)));
 }
+function pickSitu(c,field,tone,vals,recent){
+ let pool=situPool(c,field,tone).filter(l=>needs(l,vals)&&!(/\{deficit\}/.test(l)&&!c.deficit));
+ const fresh=pool.filter(l=>!recent.includes(l));if(fresh.length)pool=fresh;
+ const l=pool.length?pick(pool):null;if(l){recent.push(l);while(recent.length>80)recent.shift()}
+ return l;
+}
 function lockerReactions(a,c){
  const s=S(),bank=D.LOCKER[a.tone]||D.LOCKER.neutral;
  const speakers=[];
@@ -243,6 +298,12 @@ function lockerReactions(a,c){
   else if(a.tone==="criticize"&&t.who===c.mvp)t.text=pick(D.LOCKER_SPECIAL.criticizeBest);
   else if(a.tone==="criticize"&&t.who===c.worst&&!c.win)t.text=pick(D.LOCKER_SPECIAL.criticizeWorst);
  }
+ // 상황(연승·역전·결승 등)에 맞는 반응을 한 줄 섞는다
+ if(out.length&&chance(.7)){
+  const kw=a.keywords.length?D.KEYWORDS.find(k=>k.key===a.keywords[0]).label:"";
+  const l=pickSitu(c,"lk",a.tone,{kw,p:a.players[0]||c.mvp||""},s.recentL);
+  if(l){const slot=out.length>1&&(a.players.includes(out[0].who)||chance(.6))?out.length-1:0;out[slot].text=fill(l,c,{kw,p:a.players[0]||c.mvp||""})}
+ }
  return out;
 }
 function pressReactions(a,c){
@@ -251,7 +312,12 @@ function pressReactions(a,c){
  const kw=a.keywords.length?D.KEYWORDS.find(k=>k.key===a.keywords[0]).label:"",vals={kw,p:a.players[0]||c.mvp||""};
  const ok=pool.filter(l=>needs(l,vals)&&!s.recentL.includes(l));
  const bySrc=src=>ok.filter(l=>l.startsWith(src+"::"));
- const first=pick(bySrc("기자").concat(bySrc("커뮤니티")))||pick(ok),second=pick(bySrc("팬").filter(l=>l!==first))||pick(ok.filter(l=>l!==first));
+ let first=pick(bySrc("기자").concat(bySrc("커뮤니티")))||pick(ok),second=pick(bySrc("팬").filter(l=>l!==first))||pick(ok.filter(l=>l!==first));
+ // 상황 반응: 기자/커뮤니티 한 줄은 자주, 팬 한 줄은 가끔 상황 문장으로
+ const sp=situPool(c,"pr").filter(l=>needs(l,vals)&&!s.recentL.includes(l)&&!(/\{deficit\}/.test(l)&&!c.deficit));
+ const sFirst=sp.filter(l=>!l.startsWith("팬::")),sFan=sp.filter(l=>l.startsWith("팬::"));
+ if(sFirst.length&&chance(.7))first=pick(sFirst);
+ if(sFan.length&&chance(.5))second=pick(sFan);
  return [first,second].filter(Boolean).map(l=>{s.recentL.push(l);const [src,txt]=l.split("::");return {src,text:josa(fill(txt,c,vals))}});
 }
 
@@ -276,35 +342,59 @@ function mediaReactions(a,c,reactions){
  const fansMul=clamp((Number(s.fans)||50)/50,.5,1.8);
  const n=(lo,hi)=>Math.round((lo+Math.random()*(hi-lo))*heat*fansMul);
  const lede=reactions.find(x=>x.src!=="팬"),best=reactions.find(x=>x.src==="팬");
- const [title]=from(D.HEADLINES,1),posts=from(D.POSTS,2);
+ let [title]=from(D.HEADLINES,1);const posts=from(D.POSTS,2);
+ // 상황(연승·역전·결승 등) 기사 제목·커뮤니티 글을 섞는다
+ if(chance(.75)){const h=pickSitu(c,"hl",null,vals,s.recentL);if(h)title=fill(h,c,vals)}
+ if(posts.length&&chance(.65)){const p=pickSitu(c,"po",null,vals,s.recentL);if(p)posts[Math.floor(Math.random()*posts.length)]=fill(p,c,vals)}
+ const extras=extraReactions(a,c,res,s);
  const sites=D.COMMUNITIES.slice().sort(()=>Math.random()-.5);
  return {
   news:{outlet:pick(D.NEWS_OUTLETS),title:title||`${c.club} 감독 인터뷰`,lede:lede?.text||"",views:n(800,6000)},
-  posts:posts.map((t,i)=>({site:sites[i%sites.length],title:t,comments:n(8,180),likes:n(5,240),best:i===0?best?.text||"":""}))
+  posts:posts.map((t,i)=>({site:sites[i%sites.length],title:t,comments:n(8,180),likes:n(5,240),best:i===0?best?.text||"":""})),
+  extras
  };
+}
+// 기사 밖 반응: 해설위원 한줄평(항상) + 상대 팀 반응 또는 선수 SNS(가끔)
+function extraReactions(a,c,res,s){
+ const roster=c.roster.map(p=>p.n),sp=a.players[0]||(chance(.5)&&c.mvp)||pick(roster)||c.mvp||"";
+ const vals={kw:"",p:sp,quote:shortQuote(a.text)};
+ const split=l=>{const t=fill(l,c,vals),i=t.indexOf("::");return i>0?{src:t.slice(0,i),text:t.slice(i+2)}:null};
+ const ok=l=>l&&needs(l,vals)&&!(/\{deficit\}/.test(l)&&!c.deficit)&&!(/\{opp\}/.test(l)&&!c.opp);
+ const out=[];
+ let an=chance(.7)?pickSitu(c,"an",null,vals,s.recentL):null;
+ if(!an){const b=SX.ANALYST[a.tone]||SX.ANALYST.neutral;const l=pick(b?.[res]||[]);if(l)an="해설위원::"+l}
+ if(ok(an))out.push(split(an));
+ const rivalP={provoke:.9,humble:.45,praise:.25,criticize:.3}[a.tone]||0;
+ if(chance(rivalP)&&SX.RIVAL[a.tone]?.length){const l=pick(SX.RIVAL[a.tone]);if(ok(l))out.push(split(l))}
+ else if(chance(.55)){let l=chance(.6)?pickSitu(c,"sns",null,vals,s.recentL):null;if(!l){const b=SX.SNS[a.tone]||SX.SNS.neutral;l=pick(b?.[res]||[])}const x=ok(l)&&split(l);if(x)out.push({src:x.src+" SNS",text:x.text})}
+ return out.filter(x=>x&&x.text);
 }
 function mediaMarkup(md){
  const num=v=>v>=1000?(Math.round(v/100)/10)+"천":String(v);
- return `<div class="ht-media"><div class="ht-news"><div class="ht-news-top"><b>${esc(md.news.outlet)}</b><small>방금 전 · 조회 ${num(md.news.views)}</small></div><h3>${esc(md.news.title)}</h3>${md.news.lede?`<p>${esc(md.news.lede)}</p>`:""}</div><ul class="ht-posts">${md.posts.map(x=>`<li><span class="ht-site">${esc(x.site)}</span><div><b>${esc(x.title)} <em>[${x.comments}]</em></b><small>추천 ${num(x.likes)}${x.best?` · 베스트 댓글: ${esc(x.best)}`:""}</small></div></li>`).join("")}</ul></div>`;
+ return `<div class="ht-media"><div class="ht-news"><div class="ht-news-top"><b>${esc(md.news.outlet)}</b><small>방금 전 · 조회 ${num(md.news.views)}</small></div><h3>${esc(md.news.title)}</h3>${md.news.lede?`<p>${esc(md.news.lede)}</p>`:""}</div><ul class="ht-posts">${md.posts.map(x=>`<li><span class="ht-site">${esc(x.site)}</span><div><b>${esc(x.title)} <em>[${x.comments}]</em></b><small>추천 ${num(x.likes)}${x.best?` · 베스트 댓글: ${esc(x.best)}`:""}</small></div></li>`).join("")}</ul>${md.extras?.length?`<ul class="ht-extra">${md.extras.map(x=>`<li><span class="ht-site">${esc(x.src)}</span><p>${esc(x.text)}</p></li>`).join("")}</ul>`:""}</div>`;
 }
 
 /* ---------- 기자 질문 ---------- */
 function chooseQuestions(c,n=2){
  const s=S(),recent=s.recentQ;
  const ok=D.Q.filter(q=>{try{return q[2](c)}catch(e){return false}});
+ // 상황 전용 질문(첫 상황 위주): [id, "situ", 조건, 질문, 상황키]
+ (c.situs||[]).slice(0,2).forEach(k=>(SX.SITU[k]?.q||[]).forEach((t,j)=>{if(/\{deficit\}/.test(t)&&!c.deficit)return;ok.push([`sx_${k}_${j}`,"situ",()=>true,()=>t,k])}));
  const chosen=[],usedCat=new Set();
  for(let k=0;k<n;k++){
-  let pool=ok.filter(q=>!usedCat.has(q[1])&&!chosen.includes(q));
+  let pool=ok.filter(q=>!usedCat.has(q[1])&&!usedCat.has("id:"+q[0])&&!chosen.includes(q));
   const fresh=pool.filter(q=>!recent.includes(q[0]));if(fresh.length)pool=fresh;
   if(!pool.length)break;
   // 결과 일반 질문보다 이 경기만의 상황(스코어 양상·연승·선수·밴픽)을 먼저 묻는다
-  const w=pool.map(q=>(D.Q_PRIORITY[q[1]]||1)*(k===0&&["result","score","stage","streak"].includes(q[1])?1.6:1)*(k===1&&["player","draft","next","opp","time"].includes(q[1])?1.5:1));
+  const w=pool.map(q=>(q[1]==="situ"?(q[4]===c.situs[0]?4:2.4):(D.Q_PRIORITY[q[1]]||1))*(k===0&&["result","score","stage","streak","situ"].includes(q[1])?1.6:1)*(k===1&&["player","draft","next","opp","time"].includes(q[1])?1.5:1));
   let x=Math.random()*w.reduce((a,b)=>a+b,0),q=pool[0];
   for(let i=0;i<pool.length;i++){x-=w[i];if(x<=0){q=pool[i];break}}
   chosen.push(q);usedCat.add(q[1]);recent.push(q[0]);
+  // 상황 질문과 같은 내용의 기존 질문(예: 연승 질문)은 두 번 묻지 않는다
+  const sk=q[1]==="situ"?q[4]:(c.situs||[]).find(x=>SX.SITU[x]?.qids?.includes(q[0]));if(sk){usedCat.add("situ");SX.SITU[sk]?.qids?.forEach(id=>usedCat.add("id:"+id))}
  }
  while(recent.length>45)recent.shift();
- return chosen.map(q=>({id:q[0],cat:q[1],qp:questionPlayer(q[0],c),text:josa(fill(q[3](c),c)),outlet:pick(D.NEWS_OUTLETS||D.OUTLETS)}));
+ return chosen.map(q=>({id:q[0],cat:q[1],situ:q[1]==="situ"?q[4]:(c.situs||[]).find(x=>SX.SITU[x]?.qids?.includes(q[0]))||null,qp:questionPlayer(q[0],c),text:josa(fill(q[3](c),c)),outlet:pick(D.NEWS_OUTLETS||D.OUTLETS)}));
 }
 // 질문이 다룬 선수(추천 답변에 넣음)
 function questionPlayer(id,c){
@@ -345,8 +435,11 @@ function quickMarkup(kind,c,q){
  const tones=kind==="locker"?["praise","encourage","criticize","provoke","humble","calm"]:["praise","humble","calm","encourage","provoke","criticize"];
  const choose=t=>{
   let pool=[];
-  if(kind==="locker")pool=D.QL?.[t]?.[res]||[];
-  else{const b=D.QQ?.[q?.cat]?.[t];pool=b?[...b[res],...b.a]:[];if(!pool.filter(usable).length){const r=D.QQ?.result?.[t];pool=r?[...r[res],...r.a]:[]}}
+  if(kind==="locker"){
+   pool=D.QL?.[t]?.[res]||[];
+   const sp=situPool(c,"ql",t).filter(usable);if(sp.length&&chance(.75))return fill(pick(sp),c,extra);
+  }else{
+   const sq=q?.situ?(SX.SITU[q.situ]?.qi?.[t]||[]).filter(usable):[];if(sq.length&&chance(.8))return fill(pick(sq),c,extra);const b=D.QQ?.[q?.cat]?.[t];pool=b?[...b[res],...b.a]:[];if(!pool.filter(usable).length){const r=D.QQ?.result?.[t];pool=r?[...r[res],...r.a]:[]}}
   pool=pool.filter(usable);
   if(!pool.length){const old=(kind==="locker"?D.QUICK_LOCKER:D.QUICK_INTERVIEW)[t];return old?fill(old[0](c),c):""}
   return fill(pick(pool),c,extra);
@@ -356,8 +449,10 @@ function quickMarkup(kind,c,q){
 function playerChips(c){
  return `<div class="ht-players" aria-label="선수 이름 넣기">${c.roster.map(p=>`<button type="button" class="ht-pchip" data-name="${esc(p.n)}"><small>${POSK[p.pos]||""}</small>${esc(p.n)}</button>`).join("")}<button type="button" class="ht-pchip" data-name="다들"><small>팀</small>다들</button></div>`;
 }
+function situLabel(k,c){const S=SX.SITU[k];if(!S)return "";return k==="winStreak"?`${c.streakN}연승`:k==="loseStreak"?`${c.streakN}연패`:k==="breakLose"?`${c.prevN}연패 탈출`:k==="breakWin"?`${c.prevN}연승 끊김`:S.label}
 function headMarkup(c,step){
- return `<header class="ht-head"><div><div class="ht-kicker">${step==="locker"?"LOCKER ROOM":"POST-MATCH INTERVIEW"}</div><h2>${step==="locker"?"라커룸 토크":"기자 인터뷰"}</h2></div><div class="ht-result ${c.win?"win":"loss"}"><b>${c.win?"승리":"패배"}</b><span>${esc(c.score)}</span><small>vs ${esc(c.opp)}</small></div></header>`;
+ const chips=(c.situs||[]).slice(0,3).map(k=>`<span class="ht-situ-chip s-${k}">${SX.SITU[k].icon} ${esc(situLabel(k,c))}</span>`).join("");
+ return `<header class="ht-head"><div><div class="ht-kicker">${step==="locker"?"LOCKER ROOM":"POST-MATCH INTERVIEW"}</div><h2>${step==="locker"?"라커룸 토크":"기자 인터뷰"}</h2>${chips?`<div class="ht-situ" aria-label="경기 상황">${chips}</div>`:""}</div><div class="ht-result ${c.win?"win":"loss"}"><b>${c.win?"승리":"패배"}</b><span>${esc(c.score)}</span><small>vs ${esc(c.opp)}</small></div></header>`;
 }
 function inputMarkup(placeholder,btn){
  return `<div class="ht-input"><textarea id="htText" maxlength="140" rows="2" placeholder="${esc(placeholder)}"></textarea><div class="ht-input-row"><small id="htCount">0/140</small><button type="button" id="htSend">${btn}</button></div></div>`;
@@ -407,7 +502,7 @@ function showInterview(i){
  bindInput(text=>{
   const a=engine.analyze(text,c),e=engine.interviewEffects(a,c);applyEffects(e);
   const reactions=pressReactions(a,c),md=mediaReactions(a,c,reactions);
-  current.entry.qa.push({q:q.text,a:a.text,tone:a.tone,react:[`${md.news.outlet}: ${md.news.title}`,...md.posts.map(x=>`${x.site}: ${x.title} [${x.comments}]`)]});
+  current.entry.qa.push({q:q.text,a:a.text,tone:a.tone,react:[`${md.news.outlet}: ${md.news.title}`,...md.posts.map(x=>`${x.site}: ${x.title} [${x.comments}]`),...(md.extras||[]).map(x=>`${x.src}: ${x.text}`)]});
   const last=i+1>=current.questions.length;
   render(`${headMarkup(c,"interview")}<div class="ht-bubble press"><small>${esc(q.outlet)} 기자</small><p>${esc(q.text)}</p></div><div class="ht-bubble coach"><small>감독</small><p>${esc(a.text)}</p></div>${tagsMarkup(a)}${mediaMarkup(md)}${effectMarkup(e)}${footer(last?'<button type="button" id="htNext">인터뷰 마치기</button>':'<button type="button" class="ht-ghost" id="htSkip">여기서 마치기</button><button type="button" id="htNext">다음 질문 →</button>')}`);
   document.getElementById("htNext").onclick=()=>last?finish():showInterview(i+1);
@@ -423,7 +518,7 @@ function open(m,r){
  if(!hasState()||current)return;
  const s=S();delete s.auto; // 예전 "자동 건너뛰기" 저장값은 무시(이번 경기만 건너뛰기만 남김)
  const c=context(m,r);
- const entry={season:state.season,stage:c.stage,label:String(m?.label||""),opp:c.opp,score:c.score,win:c.win,locker:null,qa:[]};
+ const entry={season:state.season,stage:c.stage,label:String(m?.label||""),opp:c.opp,score:c.score,win:c.win,situ:(c.situs||[]).slice(0,3).map(k=>situLabel(k,c)),locker:null,qa:[]};
  const root=document.createElement("div");root.className="ht-overlay";root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");root.setAttribute("aria-label","라커룸 토크와 인터뷰");
  root.innerHTML=`<div class="ht-card"></div>`;document.body.append(root);document.body.classList.add("ht-open");
  current={root,box:root.querySelector(".ht-card"),c,entry,questions:null};
@@ -480,7 +575,7 @@ if(typeof renderDashboard==="function"){
 /* ---------- 기록실: 인터뷰 기록 ---------- */
 function logMarkup(){
  const s=S();if(!s)return "";
- const items=s.log.slice(0,15).map(x=>`<details class="ht-log"><summary><span class="${x.win?"win":"loss"}">${x.win?"승":"패"}</span><b>${esc(x.opp)}</b><small>${esc(x.score)} · ${esc(x.season)} ${esc(x.label||x.stage)}</small></summary>${x.locker?`<div class="ht-log-block"><em>라커룸</em><p>“${esc(x.locker.text)}”</p>${(x.locker.react||[]).map(l=>`<p class="r">${esc(l)}</p>`).join("")}</div>`:""}${(x.qa||[]).map(q=>`<div class="ht-log-block"><em>인터뷰</em><p><b>Q.</b> ${esc(q.q)}</p><p><b>A.</b> ${esc(q.a)}</p>${(q.react||[]).map(l=>`<p class="r">${esc(l)}</p>`).join("")}</div>`).join("")}</details>`).join("");
+ const items=s.log.slice(0,15).map(x=>`<details class="ht-log"><summary><span class="${x.win?"win":"loss"}">${x.win?"승":"패"}</span><b>${esc(x.opp)}</b><small>${esc(x.score)} · ${esc(x.season)} ${esc(x.label||x.stage)}${x.situ?.length?` · ${esc(x.situ.join("·"))}`:""}</small></summary>${x.locker?`<div class="ht-log-block"><em>라커룸</em><p>“${esc(x.locker.text)}”</p>${(x.locker.react||[]).map(l=>`<p class="r">${esc(l)}</p>`).join("")}</div>`:""}${(x.qa||[]).map(q=>`<div class="ht-log-block"><em>인터뷰</em><p><b>Q.</b> ${esc(q.q)}</p><p><b>A.</b> ${esc(q.a)}</p>${(q.react||[]).map(l=>`<p class="r">${esc(l)}</p>`).join("")}</div>`).join("")}</details>`).join("");
  return `<section class="ht-records"><div class="subhead">라커룸·인터뷰 기록</div>${items||'<p class="tiny">아직 기록이 없습니다. 경기 결과 화면에서 계속을 누르면 라커룸 토크와 인터뷰가 열립니다.</p>'}</section>`;
 }
 if(typeof openDock==="function"){
