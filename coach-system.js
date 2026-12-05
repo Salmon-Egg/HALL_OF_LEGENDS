@@ -67,7 +67,16 @@ function S(){
  s.news=Array.isArray(s.news)?s.news:[];
  s.delegate=s.delegate||{scrim:false};
  const pk=`${state.club}|${state.rosterYear??""}`;
- if(!s.pool||(s.poolKey!==pk&&!s.staff.head&&!s.staff.c1&&!s.staff.c2)){s.pool=buildPool();s.poolKey=pk}
+ // 직접 영입한 코치가 없을 때만(빈자리·자동 배정뿐) 커리어가 바뀌면 시장·자동 코치를 다시 만든다.
+ const onlyAuto=["head","c1","c2"].every(k=>!s.staff[k]||s.staff[k].auto);
+ if(!s.pool||(s.poolKey!==pk&&onlyAuto)){s.pool=buildPool();s.poolKey=pk;if(s.autoKey&&s.autoKey!==pk){s.staff={head:null,c1:null,c2:null};s.autoKey=null}}
+ // 사용자 요청(2026-12-05): 커리어 시작 때는 가상 코치를 아무나 배정하고, 코치 영입은 첫 시즌이 끝난 스토브리그부터.
+ if(!s.autoKey&&!inStove()){
+  const h=hash(`auto|${pk}`);
+  const used=new Set(["head","c1","c2"].map(k=>s.staff[k]?.ign).filter(Boolean));
+  ["head","c1","c2"].forEach((k,i)=>{if(s.staff[k])return;let c,n=0;do{c=generated(`auto|${pk}|${k}|${n}`,80+((h>>>(i*4))%6),k==="head"?"hc":"c",{origin:"구단 기존 코치",traits:[]})}while(used.has(c.ign)&&++n<20);used.add(c.ign);s.staff[k]={...c,stats:{...c.stats},until:season(),since:season(),auto:true}});
+  s.autoKey=pk;
+ }
  return s;
 }
 function hiredIds(){const s=state.coachSys?.staff||{};return new Set(["head","c1","c2"].map(k=>s[k]?.id).filter(Boolean))}
@@ -233,8 +242,10 @@ function acceptCheck(c,bonus){
  if(bonus&&need<=30)return {ok:true};
  return {ok:false,msg:`${c.ign} 코치가 거절했어요. 감독 명성이 ${Math.max(0,Number(c.stats.rep)-(bonus?30:20))} 이상이어야 해요${bonus?"":" (연봉을 30% 더 얹으면 조금 낮아도 돼요)"}.`};
 }
+const marketOpen=()=>inStove();
+const LOCK_MSG="코치 영입·해고는 시즌이 끝난 뒤 스토브리그에서 할 수 있어요.";
 function hire(id,slot,bonus){
- const s=S();if(!s)return;const c=s.pool.find(x=>x.id===id);if(!c)return;
+ const s=S();if(!s)return;if(!marketOpen()){toast(LOCK_MSG);return}const c=s.pool.find(x=>x.id===id);if(!c)return;
  if(s.staff[slot]){toast("먼저 그 자리의 코치를 내보내야 해요.");return}
  const chk=acceptCheck(c,bonus);if(!chk.ok){toast(chk.msg);return}
  const years=c.fictional&&c.traits.includes("신예 코치")?1:2;
@@ -244,7 +255,7 @@ function hire(id,slot,bonus){
  syncOperatingCost();save();toast(`${hired.ign} 코치를 영입했어요.`);render();
 }
 async function fire(slot){
- const s=S(),c=s?.staff?.[slot];if(!c)return;
+ const s=S(),c=s?.staff?.[slot];if(!c)return;if(!marketOpen()){toast(LOCK_MSG);return}
  const pen=r1(c.salary*remaining(c)*.5);
  const ok=typeof holConfirm==="function"?await holConfirm(`${c.ign} 코치와 계약을 끝낼까요? 위약금 ${pen}억(남은 연봉의 50%)이 나가요.`):confirm("계약 해지?");
  if(!ok)return;
@@ -295,12 +306,12 @@ function bars(c){return `<div class="hcs-bars">${STATS.map(k=>{const v=Number(c.
 function traitsHtml(c){return (c.traits||[]).length?`<div class="hcs-traits">${c.traits.map(t=>`<span title="${esc(TRAITS[t]||"")}">${esc(t)}<small>${esc(TRAITS[t]||"")}</small></span>`).join("")}</div>`:""}
 function nameHtml(c){return `<div class="hcs-name"><b>${esc(c.ign)}</b>${c.real&&c.real!==c.ign?`<small>${esc(c.real)}</small>`:""}${c.fictional?'<em class="hcs-tag">가상</em>':'<em class="hcs-tag est" title="실존 인물의 능력치는 경력·성적으로 매긴 게임용 추정치예요">게임용 추정치</em>'}</div>`}
 function slotCard(k,c){
- if(!c)return `<article class="hcs-card empty"><header><span class="hcs-slot">${SLOT[k]}</span></header><p>비어 있어요. 아래 코치 시장에서 영입하세요.</p><small>빈자리는 해당 능력치를 ${C.EMPTY}으로 계산해요.</small></article>`;
+ if(!c)return `<article class="hcs-card empty"><header><span class="hcs-slot">${SLOT[k]}</span></header><p>비어 있어요. ${marketOpen()?"아래 코치 시장에서 영입하세요.":"스토브리그에서 영입할 수 있어요."}</p><small>빈자리는 해당 능력치를 ${C.EMPTY}으로 계산해요.</small></article>`;
  const exp=expiring(c);
  return `<article class="hcs-card${exp?" expiring":""}"><header><span class="hcs-slot">${SLOT[k]}</span>${nameHtml(c)}</header>
   <div class="hcs-meta"><span>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]}</span><span>연 ${c.salary}억</span><span>${exp?"계약 만료":`~${c.until} 시즌`}</span></div>
   ${bars(c)}${traitsHtml(c)}
-  <div class="hcs-actions">${exp?`<button type="button" data-hcs-renew="${k}">재계약 (연봉 +10%)</button>`:""}<button type="button" class="ghost" data-hcs-fire="${k}">내보내기</button></div></article>`;
+  ${marketOpen()?`<div class="hcs-actions">${exp?`<button type="button" data-hcs-renew="${k}">재계약 (연봉 +10%)</button>`:""}<button type="button" class="ghost" data-hcs-fire="${k}">내보내기</button></div>`:""}</article>`;
 }
 function edgeLine(){
  let m=null;try{if(state.phase<4)m=makeMatch()}catch(e){}
@@ -316,10 +327,10 @@ function marketHtml(){
  const s=S(),list=s.pool.slice().sort((a,b)=>(Number(b.stats[marketSort])||0)-(Number(a.stats[marketSort])||0));
  const empty=Object.keys(SLOT).filter(k=>!s.staff[k]);
  return `<section class="hcs-market"><div class="hcs-market-head"><h3>코치 시장</h3><div class="hcs-sort" role="group" aria-label="정렬">${STATS.map(k=>`<button type="button" data-hcs-sort="${k}" aria-pressed="${marketSort===k}">${LABEL[k]}</button>`).join("")}</div></div>
-  ${empty.length?"":'<p class="tiny">빈자리가 없어요. 영입하려면 먼저 한 명을 내보내세요.</p>'}
+  ${!marketOpen()?'<p class="hcs-locked"><b>🔒 시장은 스토브리그에 열려요</b><span>시즌 중에는 후보만 볼 수 있어요. 시즌이 끝나면 영입·해고·재계약을 할 수 있어요.</span></p>':empty.length?"":'<p class="tiny">빈자리가 없어요. 영입하려면 먼저 한 명을 내보내세요.</p>'}
   <div class="hcs-market-list">${list.map(c=>{const chk=acceptCheck(c,false);return `<article class="hcs-card market"><header>${nameHtml(c)}<span class="hcs-origin">${esc(c.origin||"")}</span></header>
    <div class="hcs-meta"><span>${c.role==="hc"?"감독 경력":"코치"}</span><span>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]}</span><span>연 ${c.salary}억</span></div>${bars(c)}${traitsHtml(c)}
-   <div class="hcs-actions">${empty.map(k=>`<button type="button" data-hcs-hire="${esc(c.id)}" data-slot="${k}">${SLOT[k]}로 영입</button>`).join("")}${!chk.ok&&empty.length?`<button type="button" class="ghost" data-hcs-hire="${esc(c.id)}" data-slot="${empty[0]}" data-bonus="1">연봉 30% 더 제시</button>`:""}</div>
+   <div class="hcs-actions">${!marketOpen()?"":empty.map(k=>`<button type="button" data-hcs-hire="${esc(c.id)}" data-slot="${k}">${SLOT[k]}로 영입</button>`).join("")}${marketOpen()&&!chk.ok&&empty.length?`<button type="button" class="ghost" data-hcs-hire="${esc(c.id)}" data-slot="${empty[0]}" data-bonus="1">연봉 30% 더 제시</button>`:""}</div>
    ${!chk.ok?`<small class="hcs-warn">명성 ${c.stats.rep} · 감독 명성이 모자라 거절할 수 있어요</small>`:""}</article>`}).join("")}</div></section>`;
 }
 function render(){
@@ -370,7 +381,7 @@ if(typeof renderDashboard==="function"){
   try{
    const s=S(),panel=document.querySelector(".dashboard-next-match-panel");
    let el=document.getElementById("hcsHomeNote");
-   const missing=s?Object.keys(SLOT).filter(k=>!s.staff[k]).length:0;
+   const missing=s&&marketOpen()?Object.keys(SLOT).filter(k=>!s.staff[k]).length:0;
    if(panel&&s&&missing){if(!el){el=document.createElement("button");el.id="hcsHomeNote";el.type="button";el.className="hcs-home-note";el.onclick=()=>document.querySelector('#dock [data-tab="staff"]')?.click();panel.insertBefore(el,panel.querySelector("#nextMatch"))}el.innerHTML=`<b>코칭스태프 ${missing}자리가 비어 있어요</b><span>영입하러 가기 →</span>`}
    else el?.remove();
   }catch(e){}
