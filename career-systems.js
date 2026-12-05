@@ -557,7 +557,7 @@ function holCanAffordCandidate(player) {
   return fee===0||fee<=Math.min(Number(state.cash),Number(state.transferBudget));
 }
 function holMakeCareerSigning(player) {
-  return {...player,salary:holCareerPrice(player).salary,contractSeasons:0,contractRenewedThrough:0,
+  return {...player,salary:holDemandSalary(player),contractSeasons:0,contractRenewedThrough:0,
     stats:{games:0,w:0,l:0,k:0,d:0,a:0,mvp:0,rating:0}};
 }
 
@@ -587,16 +587,92 @@ function holAvailableAfterSigning(player, replaceIndex) {
   let index=replaceIndex;
   if(index==null||index<0)index=roster.length>=5?roster.findIndex(x=>x.pos===player.pos):-1;
   if(index>=0)roster.splice(index,1);
-  roster.push({...player,salary:holCareerPrice(player).salary});
+  roster.push({...player,salary:holDemandSalary(player)});
   return holRoundCareer(holSeasonOutlook(roster).available-holCareerCandidateFee(player));
 }
-// 재계약 요구 연봉: 시장가 + 지난 시즌 팀 성적 프리미엄(상위 등급일수록 크게, 최대 +40%).
+// 2026-12-05 시즌 활약 연봉: 요구 연봉은 OVR만이 아니라 지난 시즌 활약(평점·KDA·MVP·팀 성적)으로 크게 달라진다.
+// 활약 점수(-1~+1)만큼 "연봉 계산용 OVR"을 올리고 내려서 등급 연봉표에 넣는다. 스탯이 높아도 부진하면 낮게, 낮아도 맹활약하면 높게.
+const HOL_FORM_OVR_SHIFT = 8;
+let holFormIndexCache = null;
+function holFormIndex() {
+  const results=state?.results||[];
+  if(holFormIndexCache&&holFormIndexCache.results===results&&holFormIndexCache.len===results.length)return holFormIndexCache;
+  const ours=new Map(), theirs=new Map();
+  const add=(map,row,result)=>{
+    const name=holCareerKey(row.p);if(!name)return;
+    const t=map.get(name)||{games:0,rating:0,k:0,d:0,a:0,mvp:0,teams:new Set()};
+    if(result.opponent)t.teams.add(result.opponent);
+    const games=Math.max(1,Number(row.games)||1), rating=Number(row.rating);
+    t.games+=games;if(Number.isFinite(rating))t.rating+=rating*games;
+    t.k+=Number(row.k)||0;t.d+=Number(row.d)||0;t.a+=Number(row.a)||0;
+    if(Number.isFinite(Number(row.mvpAwards)))t.mvp+=Number(row.mvpAwards);
+    else if(result.mvp===row||(holCareerKey(result.mvp?.p)===name&&(map===ours)===!!result.win))t.mvp++;
+    map.set(name,t);
+  };
+  for(const result of results){
+    for(const row of result.playerRows||[])add(ours,row,result);
+    for(const row of result.opponentRows||[])add(theirs,row,result);
+  }
+  return holFormIndexCache={results,len:results.length,ours,theirs};
+}
+function holTeamFormScore(player, onRoster) {
+  if(onRoster){
+    const w=Number(state?.record?.w)||0, l=Number(state?.record?.l)||0;
+    if(!w&&!l)return null;
+    const pl=holSeasonPlacements();
+    const titles=Math.min(.45,(Number(pl.leagueTitles)||0)*.15+(pl.msi===1?.12:0)+(pl.worlds===1?.25:pl.worlds<=4?.08:0));
+    return Math.max(-1,Math.min(1,Math.max(-1,Math.min(1,(w/(w+l)-.5)*2.4))*.65+titles));
+  }
+  const teams=[player.team,player.currentTeam,player.seasonTeam].filter(Boolean);
+  const row=(state?.leagueTable||[]).find(x=>teams.includes(x.n)&&x.n!==state?.club);
+  if(!row||!(row.w+row.l))return null;
+  return Math.max(-1,Math.min(1,(row.w/(row.w+row.l)-.5)*2.2));
+}
+// 지난(이번 오프시즌 직전) 시즌 활약. state.results는 다음 시즌 시작 때 비워지므로 스토브리그 동안 그대로 남아 있다.
+function holSeasonForm(player) {
+  const key=holCareerKey(player), onRoster=(state?.roster||[]).some(x=>holCareerKey(x)===key);
+  const index=holFormIndex();
+  // 상대 선수 기록은 그 시즌 AI 로스터 카드(현역 카드, 같은 팀)에만 붙인다. 같은 이름의 과거 카드에는 안 붙음.
+  const teams=[player.team,player.currentTeam,player.seasonTeam].filter(Boolean);
+  const current=onRoster||(!player.historyCard&&holCardYear(player)>=HOL_CURRENT_CARD_YEAR);
+  let t=onRoster?index.ours.get(key):current?index.theirs.get(key):null;
+  if(t&&!onRoster&&!teams.some(n=>t.teams.has(n)))t=null;
+  if(!t&&onRoster&&Number(player.stats?.games)>0){const s=player.stats;t={games:s.games,rating:Number(s.rating)||0,k:s.k||0,d:s.d||0,a:s.a||0,mvp:s.mvp||0}}
+  const team=current?holTeamFormScore(player,onRoster):null;
+  const games=t?.games||0;
+  if(!games&&team==null)return {score:0,games:0,known:false};
+  let indiv=0,avg=null,kda=null;
+  if(games){
+    avg=t.rating/games;kda=(t.k+t.a)/Math.max(1,t.d);
+    const r=Math.max(-1,Math.min(1,(avg-7.05)/1.1));
+    const kd=Math.max(-1,Math.min(1,(kda-3.3)/3));
+    const mv=Math.min(1,t.mvp/games*3);
+    indiv=Math.max(-1,Math.min(1,.62*r+.25*kd+.35*mv-.06));
+  }
+  const confidence=Math.min(1,games/(onRoster?10:6));
+  const teamWeight=team==null?0:.3+.25*(1-confidence);
+  const score=Math.max(-1,Math.min(1,indiv*confidence*(1-(team==null?0:.3))+(team||0)*teamWeight));
+  return {score:holRoundCareer(score,2),games,avg,kda,mvp:t?.mvp||0,team,known:true};
+}
+// 요구 연봉(영입·재계약 공통): 활약 보정 OVR로 등급 연봉표를 읽는다.
+function holDemandSalary(player, form=holSeasonForm(player)) {
+  const r=Number(player.r)||78;
+  if(player.academy&&!player.career&&!form.games)return holCareerPrice(player).salary;
+  const eff=Math.max(60,Math.min(99,r+form.score*HOL_FORM_OVR_SHIFT));
+  return holCareerPrice({...player,r:eff,academy:false}).salary;
+}
+function holFormSummary(player) {
+  const form=holSeasonForm(player), base=holCareerPrice(player).salary, demand=holDemandSalary(player,form);
+  const pct=base?Math.round((demand/base-1)*100):0;
+  const bits=[];
+  if(form.games)bits.push(`지난 시즌 ${form.games}경기 · 평점 ${form.avg.toFixed(2)} · KDA ${form.kda.toFixed(1)}${form.mvp?` · MVP ${form.mvp}`:""}`);
+  if(form.team!=null)bits.push(`팀 성적 ${form.team>=.35?"상위":form.team<=-.35?"하위":"중위"}`);
+  const grade=form.score>=.45?"맹활약":form.score>=.15?"활약":form.score<=-.45?"부진":form.score<=-.15?"아쉬움":"평범";
+  return {form,base,demand,pct,grade,text:bits.join(" · "),known:form.known};
+}
+// 재계약 요구 연봉: 지난 시즌 활약 기반 요구 연봉. 예전처럼 현재 연봉 아래로 못 내려가는 바닥은 없앴다(부진하면 깎임).
 function holRenewalSalary(player) {
-  const base=holCareerPrice(player).salary, last=state?.careerSystems?.lastPlacements||{};
-  const weight={"S+":1,"S":1,"A+":.7,"A":.5,"B":.25}[holPlayerTier(player)]||0;
-  const titles=(Number(last.leagueTitles)||0)*.1+(last.msi===1?.1:0)+(last.worlds===1?.2:0)+((player.stats?.mvp||0)>0?.05:0);
-  const premium=Math.min(.4,titles)*weight;
-  return holRoundCareer(Math.max(Number(player.salary)||0,base*(1+premium)));
+  return holDemandSalary(player);
 }
 function holMoneyText(value) {
   const n=Number(value)||0;
