@@ -219,3 +219,4 @@ html body .acad-empty{margin:0;color:#737780;font-size:14px}
 html body .acad-news{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px;color:#4A4E57}
 html body .acad-news small{color:#9A9DA4;margin-right:6px}
 @media (max-width:600px){html body .acad-list{grid-template-columns:minmax(0,1fr)}}
+html body .acad-real{font-size:11px;font-weight:800;color:#c30010;background:#fff0f1;border-radius:999px;padding:2px 7px;white-space:nowrap}

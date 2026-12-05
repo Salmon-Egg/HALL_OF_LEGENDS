@@ -22,8 +22,22 @@ function rnd(seed){let h=2166136261;for(const ch of String(seed)){h^=ch.charCode
 function AC(){
  const a=state.academy=state.academy||{};
  a.players=Array.isArray(a.players)?a.players:[];a.news=Array.isArray(a.news)?a.news:[];
- if(!a.started){a.started=true;a.lastIntake=Y();for(let i=0;i<A.START;i++)a.players.push(makeProspect(i));}
+ if(!a.started){a.started=true;a.lastIntake=Y();const real=realAcademy();if(real.length)a.players.push(...real);else for(let i=0;i<A.START;i++)a.players.push(makeProspect(i));}
  return a;
+}
+// 실제 2군 명단(academy-data.js, window.HOL_ACADEMY_REAL["팀"]=[[닉네임,포지션,출생연도?],...]) — 시작할 때만 사용, 이후 입단은 가상.
+const clubKey=()=>String(state?.archiveTeamName||state?.club||"").replace(/\s*\(\d{4}\)\s*$/,"");
+function realAcademy(){
+ const rows=(window.HOL_ACADEMY_REAL||{})[clubKey()];if(!Array.isArray(rows)||!rows.length)return [];
+ // 옛날 카드 팀은 그 시절 2군을 모르므로 2027(최신) 팀에만 쓴다.
+ if(Number(state?.rosterYear)&&Number(state.rosterYear)<2026)return [];
+ const used=new Set(state.roster.map(p=>String(p.n).toLowerCase()));
+ return rows.filter(r=>r&&r[0]&&!used.has(String(r[0]).toLowerCase())).slice(0,A.MAX).map(([n,pos,by],i)=>{
+  const R=rnd(`acadreal|${n}|${pos}`),age=by?clamp(Y()-by,16,21):17+Math.floor(R()*3);
+  const r=clamp(Math.round(66+(age-17)*1.5+R()*5),64,76);
+  const potential=clamp(Math.round(82+R()*8+R()*6),82,96);
+  return {id:"acadr-"+String(n).toLowerCase().replace(/[^a-z0-9]/g,""),n,pos,r,potential,birthYear:Y()-age,joined:Y(),last:0,real:true};
+ });
 }
 function makeProspect(i){
  const a=state.academy,R=rnd(`acad|${state.club}|${Y()}|${i}|${a.players.length}|${(a.news||[]).length}`);
@@ -107,7 +121,7 @@ function markup(where){
   <header><div><small>2군 · ACADEMY</small><h3>아카데미 유망주</h3></div><span class="acad-count">${a.players.length}/${A.MAX}명</span></header>
   <p class="acad-help">${open?"스토브리그예요. 유망주를 1군으로 콜업하면 같은 포지션 주전과 바뀌어요.":"콜업은 시즌이 끝난 스토브리그에서 할 수 있어요."} 스토브리그마다 성장하고(육성 코치가 좋을수록 빨라요), 22살까지 콜업되지 않으면 떠나요.</p>
   ${sorted.length?`<div class="acad-list">${sorted.map(p=>{const s=starter(p.pos);return `<article class="acad-card">
-   <div class="acad-top"><span class="acad-pos">${LANE[p.pos]||p.pos}</span><b>${esc(p.n)}</b><em>${ageOf(p)}세</em></div>
+   <div class="acad-top"><span class="acad-pos">${LANE[p.pos]||p.pos}</span><b>${esc(p.n)}</b>${p.real?'<span class="acad-real" title="실제 2군 소속 선수 · 능력치는 게임용 추정치">실제 2군</span>':""}<em>${ageOf(p)}세</em></div>
    <div class="acad-nums"><div><small>OVR</small><b>${p.r}</b>${p.last?`<i>+${p.last}</i>`:""}</div><div><small>잠재력</small><b>${potLabel(p)}</b></div><div><small>주전 ${LANE[p.pos]}</small><b>${s?esc(s.n):"—"}</b>${s?`<i class="dim">${s.r}</i>`:""}</div></div>
    ${open?`<div class="acad-actions"><button type="button" data-acad-up="${esc(p.id)}">1군 콜업</button><button type="button" class="ghost" data-acad-rel="${esc(p.id)}">내보내기</button></div>`:""}
   </article>`}).join("")}</div>`:`<p class="acad-empty">유망주가 없어요. 다음 스토브리그에 새 유망주가 들어와요.</p>`}
