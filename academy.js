@@ -33,9 +33,10 @@ function realAcademy(){
  if(Number(state?.rosterYear)&&Number(state.rosterYear)<2026)return [];
  const used=new Set(state.roster.map(p=>String(p.n).toLowerCase()));
  return rows.filter(r=>r&&r[0]&&!used.has(String(r[0]).toLowerCase())).slice(0,A.MAX).map(([n,pos,by],i)=>{
-  const R=rnd(`acadreal|${n}|${pos}`),age=by?clamp(Y()-by,16,21):17+Math.floor(R()*3);
-  const r=clamp(Math.round(66+(age-17)*1.5+R()*5),64,76);
-  const potential=clamp(Math.round(82+R()*8+R()*6),82,96);
+  // 실제 나이 그대로. 22살 이상은 첫 스토브리그가 마지막 콜업 기회(콜업 안 하면 떠남).
+  const R=rnd(`acadreal|${n}|${pos}`),age=by?Math.max(16,Y()-by):17+Math.floor(R()*3);
+  const r=clamp(Math.round(65+Math.min(age-17,6)*1.5+R()*5),64,77);
+  const potential=age>=22?clamp(Math.round(r+4+R()*6),r+3,90):clamp(Math.round(82+R()*8+R()*6),82,96);
   return {id:"acadr-"+String(n).toLowerCase().replace(/[^a-z0-9]/g,""),n,pos,r,potential,birthYear:Y()-age,joined:Y(),last:0,real:true};
  });
 }
@@ -119,7 +120,7 @@ function markup(where){
  const starter=pos=>state.roster.find(x=>x.pos===pos);
  return `<section class="acad-box" data-acad="${where}">
   <header><div><small>2군 · ACADEMY</small><h3>아카데미 유망주</h3></div><span class="acad-count">${a.players.length}/${A.MAX}명</span></header>
-  <p class="acad-help">${open?"스토브리그예요. 유망주를 1군으로 콜업하면 같은 포지션 주전과 바뀌어요.":"콜업은 시즌이 끝난 스토브리그에서 할 수 있어요."} 스토브리그마다 성장하고(육성 코치가 좋을수록 빨라요), 22살까지 콜업되지 않으면 떠나요.</p>
+  <p class="acad-help">${open?"스토브리그예요. 유망주를 1군으로 콜업하면 같은 포지션 주전과 바뀌어요.":"콜업은 시즌이 끝난 스토브리그에서 할 수 있어요."} 스토브리그마다 성장하고(육성 코치가 좋을수록 빨라요), 22살까지 콜업되지 않으면 떠나요(이미 22살 이상이면 이번 스토브리그가 마지막 기회).</p>
   ${sorted.length?`<div class="acad-list">${sorted.map(p=>{const s=starter(p.pos);return `<article class="acad-card">
    <div class="acad-top"><span class="acad-pos">${LANE[p.pos]||p.pos}</span><b>${esc(p.n)}</b>${p.real?'<span class="acad-real" title="실제 2군 소속 선수 · 능력치는 게임용 추정치">실제 2군</span>':""}<em>${ageOf(p)}세</em></div>
    <div class="acad-nums"><div><small>OVR</small><b>${p.r}</b>${p.last?`<i>+${p.last}</i>`:""}</div><div><small>잠재력</small><b>${potLabel(p)}</b></div><div><small>주전 ${LANE[p.pos]}</small><b>${s?esc(s.n):"—"}</b>${s?`<i class="dim">${s.r}</i>`:""}</div></div>
