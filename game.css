@@ -1067,3 +1067,25 @@ html body #recruit #recruitRosterProgressBar{background:#c30010!important}
  html body #recruit #rosterGrid .player-card .club{font-size:12px!important}
  html body #recruit #rosterGrid .player-card .ovr{font-size:13px!important}
 }
+
+/* hol-v560-multi-sponsor: 명성에 따라 스폰서 최대 3곳 */
+html body .hol-sp-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+html body .hol-sp-head .hol-sp-current small{font-size:10.5px;font-weight:800;color:#737780}
+html body .hol-sp-head .hol-sp-sum{margin-left:auto;font-weight:800;color:#20232A}
+html body .hol-sp-slots{margin:10px 0 6px;padding:10px 12px;border:1px solid #E0E2E6;border-radius:10px;background:#F7F8FA}
+html body .hol-sp-slot-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:#20232A;font-size:13px}
+html body .hol-sp-slot-top>b{font-weight:800}
+html body .hol-sp-reps{margin-left:auto;color:#737780;font-size:12px}
+html body .hol-sp-reps b{color:#20232A;font-weight:800}
+html body .hol-sp-pips{display:inline-flex;gap:4px}
+html body .hol-sp-pips i{width:16px;height:6px;border-radius:999px;background:#E0E2E6}
+html body .hol-sp-pips i.is-open{background:#fff;box-shadow:inset 0 0 0 1.5px #c30010}
+html body .hol-sp-pips i.is-used{background:#c30010}
+html body .hol-sp-slots .tiny{margin:6px 0 0;color:#737780}
+html body .hol-sp-offer .hol-sp-rate{font-style:normal;font-weight:800;color:#c30010}
+html body .hol-sp-block{flex:none;font-size:11px;font-weight:700;color:#737780}
+html body .hol-sp-list .hol-finance-entry.hol-sp-offer.is-dim{opacity:.55}
+@media (max-width:760px){
+  html body .hol-sp-reps{margin-left:0;flex-basis:100%}
+  html body .hol-sp-head .hol-sp-sum{margin-left:0}
+}

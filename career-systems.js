@@ -234,12 +234,49 @@ function holSponsorCondition(offer){
 function holCareerFinance() {
   const career=holCareerState();
   if(career.finance?.year!==state.season){
-    career.finance={year:state.season, offers:holSponsorOffers(career.lastPlacements), choice:null, training:0};
-  } else if(career.finance.choice==null&&career.settledYear!==state.season&&!career.finance.offers?.some(offer=>offer.brand)){
+    career.finance={year:state.season, offers:holSponsorOffers(career.lastPlacements), choice:null, choices:[], training:0};
+  } else if(career.finance.choice==null&&!career.finance.choices?.length&&career.settledYear!==state.season&&!career.finance.offers?.some(offer=>offer.brand)){
     // V5.52 이전 저장: 아직 계약 전이면 새 브랜드 제안으로 바꿔 줍니다.
     career.finance.offers=holSponsorOffers(career.lastPlacements);
   }
-  return career.finance;
+  const finance=career.finance;
+  // 다중 스폰서: choices = 계약 순서대로 제안 번호. choice는 옛 코드 호환용 첫 계약.
+  if(!Array.isArray(finance.choices))finance.choices=finance.choice==null?[]:[finance.choice];
+  finance.choice=finance.choices.length?finance.choices[0]:null;
+  return finance;
+}
+// 동시 계약 스폰서 수: 구단 명성·감독 명성 둘 다 기준 이상이어야 슬롯이 열립니다.
+// 추가 슬롯은 수입 폭증을 막으려고 보장금·보너스를 깎아서 받습니다(2번째 60%, 3번째 40%).
+const HOL_SPONSOR_SLOTS=[
+  {team:0,manager:0,rate:1},
+  {team:60,manager:60,rate:.6},
+  {team:80,manager:75,rate:.4}
+];
+function holTeamReputation(){
+  const career=state?.careerSystems||{};
+  const results=holSponsorReputation(career.lastPlacements||{});
+  const press=Number(state?.lockerTalk?.rep);
+  const pressEdge=Number.isFinite(press)?(press-50)*.4:0;
+  return Math.max(0,Math.min(100,Math.round(40+results*10+pressEdge)));
+}
+function holManagerReputation(){
+  const rep=Number(state?.coachSys?.mgrRep);
+  return Number.isFinite(rep)?rep:50;
+}
+function holSponsorSlotInfo(){
+  const team=holTeamReputation(), manager=holManagerReputation();
+  let slots=0;
+  for(const row of HOL_SPONSOR_SLOTS)if(team>=row.team&&manager>=row.manager)slots++;
+  return {team,manager,slots:Math.max(1,slots),max:HOL_SPONSOR_SLOTS.length,next:HOL_SPONSOR_SLOTS[slots]||null};
+}
+function holSponsorRate(slotIndex){return (HOL_SPONSOR_SLOTS[slotIndex]||HOL_SPONSOR_SLOTS[HOL_SPONSOR_SLOTS.length-1]).rate}
+function holSponsorScaled(offer, slotIndex){
+  const rate=holSponsorRate(slotIndex);
+  return {...offer, base:Math.max(1,Math.round(offer.base*rate)), bonus:Math.max(0,Math.round(offer.bonus*rate)), rate};
+}
+function holChosenSponsors(finance){
+  const list=(finance.choices||[]).map((index,slot)=>finance.offers[index]?holSponsorScaled(finance.offers[index],slot):null).filter(Boolean);
+  return list.length?list:[holSponsorScaled(finance.offers[0],0)];
 }
 function holCareerTransaction(type, amount, label, category) {
   if(!amount)return;
@@ -255,19 +292,22 @@ function holSettleCareerSeason() {
   if(career.settledYear===state.season)return;
   holEnsureEconomy();
   const placements=holSeasonPlacements(), finance=holCareerFinance();
-  const sponsor=finance.offers[finance.choice??0];
-  const sponsorBonus=placements[holSponsorMetric(sponsor)]<=sponsor.target?sponsor.bonus:0;
+  const sponsors=holChosenSponsors(finance).map(sponsor=>({...sponsor,
+    earned:placements[holSponsorMetric(sponsor)]<=sponsor.target?sponsor.bonus:0}));
   const wins=Number(state.record?.w)||0;
   const base=Number(state.seasonIncome)||90;
   holCareerTransaction("income",base-12,"리그 중계권·분배금","broadcast");
   holCareerTransaction("income",12+Math.min(12,wins*.4),"팬 굿즈 수입","merch");
-  holCareerTransaction("income",sponsor.base,sponsor.name+" 계약금","sponsor");
-  holCareerTransaction("income",sponsorBonus,sponsor.name+" 성적 보너스","sponsor");
+  for(const sponsor of sponsors){
+    holCareerTransaction("income",sponsor.base,sponsor.name+" 계약금","sponsor");
+    holCareerTransaction("income",sponsor.earned,sponsor.name+" 성적 보너스","sponsor");
+  }
   holCareerTransaction("expense",state.roster.reduce((sum,p)=>sum+p.salary,0),"선수단 시즌 연봉","salary");
   const seasonPayroll=state.roster.reduce((sum,p)=>sum+(Number(p.salary)||0),0);
   holCareerTransaction("expense",holLuxuryTax(seasonPayroll),"사치세 (총연봉 "+HOL_LUXURY_TAX_LINE+"억 초과분의 "+Math.round(HOL_LUXURY_TAX_RATE*100)+"%)","tax");
   for(const item of HOL_OPERATING_COSTS)holCareerTransaction("expense",item.amount,item.label,"operating");
-  finance.receipt={name:sponsor.name, brand:sponsor.brand, guaranteed:sponsor.base, bonus:sponsorBonus};
+  finance.receipts=sponsors.map(sponsor=>({name:sponsor.name, brand:sponsor.brand, guaranteed:sponsor.base, bonus:sponsor.earned, rate:sponsor.rate}));
+  finance.receipt=finance.receipts[0];
   const titleBonus=Math.min(.19,(placements.worlds===1?.12:0)+(placements.msi===1?.07:0)+placements.leagueTitles*.045);
   const totals=holReportAggregateV519();
   const active=new Set();
@@ -472,27 +512,57 @@ function holCareerProfileMarkup(player) {
 }
 function holRenderCareerFinance(body) {
   const finance=holCareerFinance(), closed=holCareerState().settledYear===state.season;
-  const chosen=finance.choice==null?null:finance.offers[finance.choice];
+  const info=holSponsorSlotInfo(), chosenIdx=finance.choices, used=chosenIdx.length;
+  const canSign=!closed&&used<info.slots;
+  const takenCats=new Set(chosenIdx.map(i=>finance.offers[i]?.cat));
   const logo=offer=>typeof holSponsorLogo==="function"?holSponsorLogo(offer):"";
-  const header=closed?'<span class="hol-sp-current">'+logo(finance.receipt)+'<b>'+finance.receipt.name+'</b> · '+
-      (finance.receipt.guaranteed+finance.receipt.bonus)+'억 정산</span>':
-    chosen?'<span class="hol-sp-current">'+logo(chosen)+'<b>'+chosen.name+'</b> 계약 중 · '+holSponsorCondition(chosen)+'</span>':
-    '미계약 · 제안 '+finance.offers.length+'건';
+  const pct=rate=>Math.round(rate*100)+"%";
+  let header;
+  if(closed){
+    const receipts=finance.receipts||(finance.receipt?[finance.receipt]:[]);
+    const total=receipts.reduce((sum,r)=>sum+r.guaranteed+r.bonus,0);
+    header=receipts.map(r=>'<span class="hol-sp-current">'+logo(r)+'<b>'+r.name+'</b></span>').join("")+
+      '<span class="hol-sp-sum">'+total+'억 정산</span>';
+  } else if(used){
+    header=chosenIdx.map((index,slot)=>{
+      const offer=holSponsorScaled(finance.offers[index],slot);
+      return '<span class="hol-sp-current">'+logo(offer)+'<b>'+offer.name+'</b>'+(slot?'<small>'+pct(offer.rate)+'</small>':'')+'</span>';
+    }).join("")+'<span class="hol-sp-sum">'+used+'/'+info.slots+' 계약</span>';
+  } else header='미계약 · 제안 '+finance.offers.length+'건';
+  const slotPips=HOL_SPONSOR_SLOTS.map((row,i)=>
+    '<i class="'+(i<used?'is-used':i<info.slots?'is-open':'is-locked')+'" title="'+(i+1)+'번째 슬롯 '+pct(row.rate)+'"></i>').join("");
+  const next=info.next;
+  const need=next?[
+      info.team<next.team?'구단 명성 '+(next.team-info.team)+' 부족':'',
+      info.manager<next.manager?'감독 명성 '+(next.manager-info.manager)+' 부족':''
+    ].filter(Boolean).join(" · "):"";
+  const slotBox='<div class="hol-sp-slots"><div class="hol-sp-slot-top"><span class="hol-sp-pips" aria-hidden="true">'+slotPips+'</span>'+
+    '<b>동시 계약 '+info.slots+'/'+info.max+'</b><span class="hol-sp-reps">구단 명성 <b>'+info.team+'</b> · 감독 명성 <b>'+info.manager+'</b></span></div>'+
+    '<p class="tiny">'+(next?'다음 슬롯('+(info.slots+1)+'번째, 금액 '+pct(next.rate)+'): 구단 명성 '+next.team+'↑ · 감독 명성 '+next.manager+'↑ — '+need:
+      '최대 3곳까지 동시 계약할 수 있어요. 2번째 스폰서는 금액 60%, 3번째는 40%.')+'</p></div>';
   const categories=typeof HOL_SPONSOR_CATEGORIES==="undefined"?{}:HOL_SPONSOR_CATEGORIES;
-  const offerRows=finance.offers.map((offer,index)=>
-    '<div class="hol-finance-entry hol-sp-offer'+(index===finance.choice?' is-chosen':'')+'">'+logo(offer)+
-    '<span class="hol-sp-text"><b>'+offer.name+(offer.cat!=='local'&&categories[offer.cat]?'<em>'+categories[offer.cat]+'</em>':'')+
-    '</b><small>보장 '+offer.base+'억 · '+holSponsorCondition(offer)+'</small></span>'+
-    (!closed&&finance.choice==null?'<button type="button" class="subtle" data-sponsor="'+index+'">계약</button>':
-      index===finance.choice?'<span class="hol-sp-tag">계약</span>':'')+'</div>'
-  ).join("");
+  const offerRows=finance.offers.map((offer,index)=>{
+    const slot=chosenIdx.indexOf(index), chosen=slot>=0;
+    const shown=chosen?holSponsorScaled(offer,slot):canSign?holSponsorScaled(offer,used):{...offer,rate:1};
+    const blockedCat=!chosen&&takenCats.has(offer.cat);
+    const rateNote=shown.rate<1?' <i class="hol-sp-rate">'+pct(shown.rate)+'</i>':'';
+    let action='';
+    if(chosen)action='<span class="hol-sp-tag">'+(slot?(slot+1)+'번째':'메인')+'</span>';
+    else if(canSign&&!blockedCat)action='<button type="button" class="subtle" data-sponsor="'+index+'">'+(used?'추가 계약':'계약')+'</button>';
+    else if(canSign&&blockedCat)action='<span class="hol-sp-block">같은 분야</span>';
+    return '<div class="hol-finance-entry hol-sp-offer'+(chosen?' is-chosen':'')+(blockedCat||(!chosen&&!canSign&&used)?' is-dim':'')+'">'+logo(offer)+
+      '<span class="hol-sp-text"><b>'+offer.name+(offer.cat!=='local'&&categories[offer.cat]?'<em>'+categories[offer.cat]+'</em>':'')+
+      '</b><small>보장 '+shown.base+'억 · '+holSponsorCondition(shown)+rateNote+'</small></span>'+action+'</div>';
+  }).join("");
   body.insertAdjacentHTML("afterbegin",
-    '<section class="hol-finance-panel"><h3>메인 스폰서</h3><p class="tiny hol-sp-head">'+header+'</p>'+
-    (closed?'':'<div class="hol-sp-list">'+offerRows+'</div>')+(finance.choice==null&&!closed?'<p class="tiny">미계약 상태로 시즌을 끝내면 지역 파트너 계약이 적용됩니다.</p>':'')+
+    '<section class="hol-finance-panel hol-sp-panel"><h3>메인 스폰서</h3><p class="tiny hol-sp-head">'+header+'</p>'+
+    (closed?'':slotBox+'<div class="hol-sp-list">'+offerRows+'</div>')+(!used&&!closed?'<p class="tiny">미계약 상태로 시즌을 끝내면 지역 파트너 계약이 적용됩니다. 같은 분야 스폰서는 한 곳만 계약할 수 있어요.</p>':'')+
     '</section>');
   body.querySelectorAll("[data-sponsor]").forEach(button=>button.onclick=()=>{
-    if(finance.choice!=null||closed)return;
-    finance.choice=Number(button.dataset.sponsor);save();openDock("finance");
+    const index=Number(button.dataset.sponsor), now=holSponsorSlotInfo();
+    if(closed||finance.choices.includes(index)||finance.choices.length>=now.slots)return;
+    if(finance.choices.some(i=>finance.offers[i]?.cat===finance.offers[index]?.cat))return;
+    finance.choices.push(index);finance.choice=finance.choices[0];save();openDock("finance");
   });
 }
 function holTrainingFocusMarkup() {
