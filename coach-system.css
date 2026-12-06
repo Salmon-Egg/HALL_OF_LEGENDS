@@ -333,3 +333,8 @@ html body .hcal-month-row .hcal-mm .team-crest{width:24px!important;height:24px!
 html body .hcal-month-row .hcal-mr{font-size:12px;font-weight:900;border-radius:6px;padding:3px 7px;white-space:nowrap;background:#F2F3F5;color:#5B5F68}
 html body .hcal-month-row .hcal-mr.win{background:#E6F4EC;color:#1B7A47}
 html body .hcal-month-row .hcal-mr.loss{background:#fff0f1;color:#b3262f}
+
+/* 이번 스토브리그에 방출한 코치: 재영입 불가 */
+html body .hcs-card.market.fired{opacity:.62!important;background:#F7F8FA!important}
+html body .hcs-card.market.fired .hcs-origin{color:#b3262f!important;font-weight:800!important}
+html body .hcs-card.market.fired .hcs-fired-note{margin:8px 0 0!important;padding:8px 10px!important;border-radius:8px!important;background:#fff!important;border:1px dashed #d9dde3!important;font-size:12.5px!important;line-height:1.45!important;color:#737780!important}

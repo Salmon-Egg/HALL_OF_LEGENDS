@@ -289,8 +289,11 @@ function acceptCheck(c,bonus){
 }
 const marketOpen=()=>inStove();
 const LOCK_MSG="코치 영입·해고는 시즌이 끝난 뒤 스토브리그에서 할 수 있어요.";
+// 방출한 코치는 그 스토브리그(=같은 시즌 값) 동안 다시 영입할 수 없다.
+function firedNow(c){const b=state.coachSys?.firedBan;return !!(c&&b&&b[c.id]===season())}
 function hire(id,slot,bonus){
  const s=S();if(!s)return;if(!marketOpen()){toast(LOCK_MSG);return}const c=s.pool.find(x=>x.id===id);if(!c)return;
+ if(firedNow(c)){toast(`${c.ign} 코치는 이번 스토브리그에 내보낸 코치라 다시 영입할 수 없어요.`);return}
  if(s.staff[slot]){toast("먼저 그 자리의 코치를 내보내야 해요.");return}
  const chk=acceptCheck(c,bonus);if(!chk.ok){toast(chk.msg);return}
  const years=c.fictional&&c.traits.includes("신예 코치")?1:2;
@@ -302,10 +305,11 @@ function hire(id,slot,bonus){
 async function fire(slot){
  const s=S(),c=s?.staff?.[slot];if(!c)return;if(!marketOpen()){toast(LOCK_MSG);return}
  const pen=r1(c.salary*remaining(c)*.5);
- const ok=typeof holConfirm==="function"?await holConfirm(`${c.ign} 코치와 계약을 끝낼까요? 위약금 ${pen}억(남은 연봉의 50%)이 나가요.`):confirm("계약 해지?");
+ const ok=typeof holConfirm==="function"?await holConfirm(`${c.ign} 코치와 계약을 끝낼까요? 위약금 ${pen}억(남은 연봉의 50%)이 나가요. 내보낸 코치는 이번 스토브리그에 다시 영입할 수 없어요.`):confirm("계약 해지?");
  if(!ok)return;
  if(pen>0&&typeof holCareerTransaction==="function")holCareerTransaction("expense",pen,`${c.ign} 코치 계약 해지 위약금`,"operating");
  s.staff[slot]=null;s.pool.unshift({...c,team:null,origin:"계약 해지"});
+ s.firedBan={...(s.firedBan||{}),[c.id]:season()};
  s.news.unshift({season:season(),text:`${c.ign} 코치와 결별 (위약금 ${pen}억)`});
  syncOperatingCost();save();render();
 }
@@ -369,11 +373,13 @@ function edgeLine(){
 }
 let marketSort="rep";
 function marketHtml(){
- const s=S(),list=s.pool.slice().sort((a,b)=>(Number(b.stats[marketSort])||0)-(Number(a.stats[marketSort])||0));
+ const s=S(),list=s.pool.slice().sort((a,b)=>(firedNow(a)-firedNow(b))||((Number(b.stats[marketSort])||0)-(Number(a.stats[marketSort])||0)));
  const empty=Object.keys(SLOT).filter(k=>!s.staff[k]);
  return `<section class="hcs-market"><div class="hcs-market-head"><h3>코치 시장</h3><div class="hcs-sort" role="group" aria-label="정렬">${STATS.map(k=>`<button type="button" data-hcs-sort="${k}" aria-pressed="${marketSort===k}">${LABEL[k]}</button>`).join("")}</div></div>
   ${!marketOpen()?'<p class="hcs-locked"><b>🔒 시장은 스토브리그에 열려요</b><span>시즌 중에는 후보만 볼 수 있어요. 시즌이 끝나면 영입·해고·재계약을 할 수 있어요.</span></p>':empty.length?"":'<p class="tiny">빈자리가 없어요. 영입하려면 먼저 한 명을 내보내세요.</p>'}
-  <div class="hcs-market-list">${list.map(c=>{const chk=acceptCheck(c,false);return `<article class="hcs-card market"><header>${nameHtml(c)}<span class="hcs-origin">${esc(c.origin||"")}</span></header>
+  <div class="hcs-market-list">${list.map(c=>{const chk=acceptCheck(c,false),ban=firedNow(c);if(ban)return `<article class="hcs-card market fired"><header>${nameHtml(c)}<span class="hcs-origin">최근 방출</span></header>
+   <div class="hcs-meta"><span>${c.role==="hc"?"감독 경력":"코치"}</span><span>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]}</span><span>연 ${c.salary}억</span></div>${bars(c)}
+   <p class="hcs-fired-note">이번 스토브리그에 내보낸 코치예요. 다음 스토브리그부터 다시 영입할 수 있어요.</p></article>`;return `<article class="hcs-card market"><header>${nameHtml(c)}<span class="hcs-origin">${esc(c.origin||"")}</span></header>
    <div class="hcs-meta"><span>${c.role==="hc"?"감독 경력":"코치"}</span><span>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]}</span><span>연 ${c.salary}억</span></div>${bars(c)}${traitsHtml(c)}
    <div class="hcs-actions">${!marketOpen()?"":empty.map(k=>`<button type="button" data-hcs-hire="${esc(c.id)}" data-slot="${k}">${SLOT[k]}로 영입</button>`).join("")}${marketOpen()&&!chk.ok&&empty.length?`<button type="button" class="ghost" data-hcs-hire="${esc(c.id)}" data-slot="${empty[0]}" data-bonus="1">연봉 30% 더 제시</button>`:""}</div>
    ${!chk.ok?`<small class="hcs-warn">명성 ${c.stats.rep} · 감독 명성이 모자라 거절할 수 있어요</small>`:""}</article>`}).join("")}</div></section>`;
