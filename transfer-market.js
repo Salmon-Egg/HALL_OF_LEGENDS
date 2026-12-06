@@ -136,8 +136,9 @@ function moveToAiTeam(p,team){
  state.aiRosterOverrides=state.aiRosterOverrides||{};
  (state.aiRosterOverrides[team]=state.aiRosterOverrides[team]||{})[p.pos]=p.n;
  // 내 구단에서 키운 선수는 커리어 능력치를 그대로 들고 간다.
- const career=holCareerState();career.players[key(p)]={...(career.players[key(p)]||{}),...p,aiTeam:team};
- delete career.players[key(p)].stats;
+ // 커리어 데이터가 있는 선수(내 구단 출신)만 커리어 능력치를 들고 간다. 시장 카드는 로스터 덮어쓰기만(나이·성장은 ai-career.js).
+ const career=holCareerState();
+ if(p.career||career.players[key(p)]?.career){career.players[key(p)]={...(career.players[key(p)]||{}),...p,aiTeam:team};delete career.players[key(p)].stats}
  applyAiRosters();
  if(prev&&prev!==p.n&&!/미정|공석/.test(prev))hist({player:prev,pos:p.pos,from:team,to:"FA",type:"ai_released"});
  return prev;

@@ -321,6 +321,8 @@ function holSettleCareerSeason() {
     return next;
   });
   for(const [key,player] of Object.entries(career.players)){
+    // 커리어 데이터 없이 들어온 항목(경쟁 구단이 영입 시장 카드를 데려간 경우 등)은 성장시킬 수 없으니 정리한다.
+    if(!player?.career){delete career.players[key];continue;}
     if(!state.roster.some(p=>holCareerKey(p)===key))career.players[key]=holGrowPlayer(player,0);
   }
   holRecordCareerTeamSeason(active,placements);
