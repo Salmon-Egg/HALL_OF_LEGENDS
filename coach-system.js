@@ -379,6 +379,7 @@ function marketHtml(){
    ${!chk.ok?`<small class="hcs-warn">명성 ${c.stats.rep} · 감독 명성이 모자라 거절할 수 있어요</small>`:""}</article>`}).join("")}</div></section>`;
 }
 function render(){
+ try{mountStoveCoach()}catch(e){}
  const body=$("dockBody");if(!body||!document.querySelector(".hcs-root"))return;
  renderInto(body);
 }
@@ -427,11 +428,70 @@ if(typeof renderDashboard==="function"){
    const s=S(),panel=document.querySelector(".dashboard-next-match-panel");
    let el=document.getElementById("hcsHomeNote");
    const missing=s&&marketOpen()?Object.keys(SLOT).filter(k=>!s.staff[k]).length:0;
-   if(panel&&s&&missing){if(!el){el=document.createElement("button");el.id="hcsHomeNote";el.type="button";el.className="hcs-home-note";el.onclick=()=>document.querySelector('#dock [data-tab="staff"]')?.click();panel.insertBefore(el,panel.querySelector("#nextMatch"))}el.innerHTML=`<b>코칭스태프 ${missing}자리가 비어 있어요</b><span>영입하러 가기 →</span>`}
+   try{mountStoveCoach()}catch(e){}
+   if(panel&&s&&missing&&!state.stoveActive){if(!el){el=document.createElement("button");el.id="hcsHomeNote";el.type="button";el.className="hcs-home-note";el.onclick=()=>document.querySelector('#dock [data-tab="staff"]')?.click();panel.insertBefore(el,panel.querySelector("#nextMatch"))}el.innerHTML=`<b>코칭스태프 ${missing}자리가 비어 있어요</b><span>영입하러 가기 →</span>`}
    else el?.remove();
   }catch(e){}
   return r;
  };
 }
+
+/* ---------- 스토브리그 화면의 코칭스태프 칸 ---------- */
+// 스토브리그(홈 스토브 모드) 상단 '준비 현황' 아래에 코치 3자리를 보여 주고, 만료·빈자리를 처리하지 않고 다음 시즌으로 넘어가려 하면 한 번 묻는다.
+function stovePending(){
+ const s=state?.coachSys;if(!s||!marketOpen())return [];
+ return Object.keys(SLOT).map(k=>({k,c:s.staff[k]})).filter(x=>!x.c||expiring(x.c));
+}
+function stoveCoachHtml(){
+ const s=S();if(!s)return "";
+ const pend=stovePending(),poolN=(s.pool||[]).length;
+ const row=k=>{const c=s.staff[k];
+  if(!c)return `<li class="hcs-sc-row empty"><span class="hcs-sc-slot">${SLOT[k]}</span><div class="hcs-sc-who"><b>빈자리</b><small>해당 능력치 ${C.EMPTY}으로 계산</small></div><em class="hcs-sc-state warn">영입 필요</em><div class="hcs-sc-act"><button type="button" data-hcs-sc-open="market">영입</button></div></li>`;
+  const exp=expiring(c),avg=Math.round(STATS.filter(x=>x!=="rep").reduce((v,x)=>v+(Number(c.stats[x])||0),0)/Math.max(1,STATS.filter(x=>x!=="rep").length));
+  return `<li class="hcs-sc-row${exp?" expiring":""}"><span class="hcs-sc-slot">${SLOT[k]}</span><div class="hcs-sc-who"><b>${esc(c.ign)}</b><small>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]} · 평균 ${avg} · 연 ${c.salary}억</small></div>
+   <em class="hcs-sc-state${exp?" warn":""}">${exp?"계약 만료":`~${c.until} 시즌`}</em>
+   <div class="hcs-sc-act">${exp?`<button type="button" data-hcs-sc-renew="${k}">재계약 ${r1(c.salary*1.1)}억</button><button type="button" class="ghost" data-hcs-sc-open>교체</button>`:`<button type="button" class="ghost" data-hcs-sc-open>교체</button>`}</div></li>`};
+ return `<div class="hcs-sc-head"><b>코칭스태프 재정비</b><span class="pill${pend.length?" hcs-sc-alert":""}">${pend.length?`처리 필요 ${pend.length}`:"정리 완료"}</span></div>
+  ${pend.length?`<p class="hcs-sc-note">${pend.some(x=>x.c)?"계약이 끝난 코치는 재계약하지 않으면 다음 시즌 시작 때 팀을 떠나요. ":""}코치 영입·재계약은 스토브리그에서만 할 수 있어요.</p>`:""}
+  <ul class="hcs-sc-list">${Object.keys(SLOT).map(row).join("")}</ul>
+  <button type="button" class="ghost hcs-sc-market" data-hcs-sc-open="market">코치 시장 보기 <small>후보 ${poolN}명</small> →</button>`;
+}
+function mountStoveCoach(){
+ const lineup=document.getElementById("stoveDashboardLineup");
+ let el=document.getElementById("hcsStoveCoach");
+ if(!lineup||!state?.stoveActive||!has()||!marketOpen()){el?.remove();return}
+ if(!el){el=document.createElement("div");el.id="hcsStoveCoach";el.className="hcs-stove-coach"}
+ if(el.previousElementSibling!==lineup)lineup.insertAdjacentElement("afterend",el);
+ el.innerHTML=stoveCoachHtml();
+ el.classList.toggle("has-pending",stovePending().length>0);
+}
+function openStaff(to){try{openDock("staff")}catch(e){document.querySelector('#dock [data-tab="staff"]')?.click()}
+ if(to==="market")requestAnimationFrame(()=>document.querySelector("#dockBody .hcs-market")?.scrollIntoView({block:"start",behavior:"smooth"}));}
+document.addEventListener("click",e=>{
+ const t=e.target?.closest?.("#hcsStoveCoach [data-hcs-sc-renew],#hcsStoveCoach [data-hcs-sc-open]");if(!t)return;
+ e.preventDefault();
+ if(t.dataset.hcsScRenew){renew(t.dataset.hcsScRenew);mountStoveCoach()}else openStaff(t.dataset.hcsScOpen);
+});
+if(typeof holUpdateStoveLineup==="function"){
+ const baseLineup=holUpdateStoveLineup;
+ holUpdateStoveLineup=function(){const r=baseLineup.apply(this,arguments);try{mountStoveCoach()}catch(e){console.warn("스토브 코치 칸 오류",e)}return r};
+}
+// 다음 시즌 시작 전에 처리 안 한 코치 자리가 있으면 한 번 확인
+let stoveAsking=false;
+document.addEventListener("click",async e=>{
+ const btn=e.target?.closest?.("#finishStove");if(!btn||stoveAsking)return;
+ const s=state?.coachSys,pend=stovePending();
+ if(!s||!pend.length||s.stoveAck===season())return;
+ if((typeof stoveVacancyQueue!=="undefined"&&stoveVacancyQueue.length)||(state.roster||[]).length!==5)return; // 선수 빈자리 안내가 먼저
+ e.preventDefault();e.stopImmediatePropagation();
+ const leave=pend.filter(x=>x.c).map(x=>`${SLOT[x.k]} ${x.c.ign}`),empty=pend.filter(x=>!x.c).map(x=>SLOT[x.k]);
+ const msg=[leave.length?`${leave.join(", ")} 코치의 계약이 끝나 다음 시즌 시작과 함께 팀을 떠나요.`:"",empty.length?`${empty.join(", ")} 자리가 비어 있어요.`:"","코치는 스토브리그에서만 영입·재계약할 수 있어서, 지금 넘어가면 다음 시즌 내내 빈자리로 뛰어요(빈자리 능력치 "+C.EMPTY+"). 그대로 시작할까요?"].filter(Boolean).join("\n");
+ stoveAsking=true;
+ const p=holConfirm(msg);
+ const box=[...document.querySelectorAll(".hol-dialog")].pop();
+ if(box){box.classList.add("hcs-stove-confirm");const h=box.querySelector("h2");if(h)h.textContent="코칭스태프 확인";const c=box.querySelector(".hol-dialog-cancel"),o=box.querySelector(".hol-dialog-ok");if(c)c.textContent="코치 정리하기";if(o)o.textContent="그대로 시작"}
+ const ok=await p;stoveAsking=false;
+ if(ok){s.stoveAck=season();save();btn.click()}else openStaff();
+},true);
 window.HolCoach={S,myValues,aiValues,aiStaff,breakdown,LABEL,hash,clamp,r1,season,DB,render};
 })();

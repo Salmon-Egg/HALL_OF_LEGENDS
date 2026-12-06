@@ -222,3 +222,34 @@ html body .acad-news small{color:#9A9DA4;margin-right:6px}
 html body .acad-real{font-size:11px;font-weight:800;color:#c30010;background:#fff0f1;border-radius:999px;padding:2px 7px;white-space:nowrap}
 html body .hcs-scout{border-bottom:1px dashed #9A9DA4;cursor:help;white-space:nowrap}
 html body .ht-bubble.hcs-locker{background:#FFF0F1;border:1px solid #F5D0D4}html body .ht-bubble.hcs-locker small{color:#c30010}
+
+/* 스토브리그(홈 스토브 모드) 코칭스태프 칸 */
+html body #hcsStoveCoach.hcs-stove-coach{display:block!important;margin:10px 0 0!important;padding:12px 14px!important;border:1px solid #E0E2E6!important;border-left:4px solid #c32837!important;border-radius:10px!important;background:#fff!important;color:#20232A!important;box-shadow:0 5px 16px rgba(31,41,55,.05)!important}
+html body #hcsStoveCoach .hcs-sc-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+html body #hcsStoveCoach .hcs-sc-head b{font-size:16px;font-weight:800;color:#20232A}
+html body #hcsStoveCoach .hcs-sc-head .pill{border:1px solid #d9dde3!important;background:#f1f2f4!important;color:#515965!important;font-size:12px!important;padding:4px 10px!important;border-radius:999px!important}
+html body #hcsStoveCoach .hcs-sc-head .pill.hcs-sc-alert{border-color:#f0c7cb!important;background:#fff5f6!important;color:#b3262f!important;font-weight:800!important}
+html body #hcsStoveCoach .hcs-sc-note{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:#737780}
+html body #hcsStoveCoach .hcs-sc-list{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+html body #hcsStoveCoach .hcs-sc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"slot state" "who who" "act act";gap:4px 8px;padding:10px;border:1px solid #E0E2E6;border-radius:8px;background:#F7F8FA;min-width:0}
+html body #hcsStoveCoach .hcs-sc-row.expiring,html body #hcsStoveCoach .hcs-sc-row.empty{border-color:#f0c7cb;background:#fff8f8}
+html body #hcsStoveCoach .hcs-sc-slot{grid-area:slot;font-size:11.5px;font-weight:700;color:#737780}
+html body #hcsStoveCoach .hcs-sc-state{grid-area:state;font-style:normal;font-size:11.5px;font-weight:700;color:#737780;white-space:nowrap}
+html body #hcsStoveCoach .hcs-sc-state.warn{color:#b3262f}
+html body #hcsStoveCoach .hcs-sc-who{grid-area:who;min-width:0}
+html body #hcsStoveCoach .hcs-sc-who b{display:block;font-size:15px;font-weight:800;color:#20232A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body #hcsStoveCoach .hcs-sc-who small{display:block;font-size:11.5px;color:#737780;line-height:1.4}
+html body #hcsStoveCoach .hcs-sc-act{grid-area:act;display:flex;gap:6px;margin-top:4px}
+html body #hcsStoveCoach .hcs-sc-act button{flex:1;min-height:32px!important;padding:6px 8px!important;font-size:12.5px!important;border-radius:8px!important;background:#b3262f!important;color:#fff!important;border:1px solid #b3262f!important;font-weight:700!important;width:auto!important;margin:0!important}
+html body #hcsStoveCoach .hcs-sc-act button.ghost{background:#fff!important;color:#20232A!important;border-color:#d9dde3!important}
+html body #hcsStoveCoach button.hcs-sc-market{display:flex!important;width:100%!important;align-items:center;justify-content:center;gap:6px;margin:10px 0 0!important;min-height:36px!important;padding:8px 12px!important;border-radius:8px!important;background:#fff!important;color:#20232A!important;border:1px solid #d9dde3!important;font-size:13px!important;font-weight:700!important}
+html body #hcsStoveCoach button.hcs-sc-market small{color:#737780;font-weight:600}
+@media(max-width:900px){html body #hcsStoveCoach .hcs-sc-list{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+ html:root body #hcsStoveCoach.hcs-stove-coach{border-radius:18px!important;padding:14px!important}
+ html body #hcsStoveCoach .hcs-sc-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"slot state" "who act";align-items:center;border-radius:14px}
+ html body #hcsStoveCoach .hcs-sc-act{margin-top:0}
+ html body #hcsStoveCoach .hcs-sc-state{justify-self:end}
+ html body #hcsStoveCoach .hcs-sc-act button{flex:none;min-height:34px!important;border-radius:999px!important;padding:6px 12px!important}
+ html body #hcsStoveCoach button.hcs-sc-market{border-radius:999px!important;min-height:42px!important}
+}
