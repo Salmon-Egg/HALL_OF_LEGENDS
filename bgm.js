@@ -30,7 +30,10 @@ const saveCfg=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}}
 let ctx=null,master=null,unlocked=false,scene="menu",want=null;
 const voices=[]; // {key(장면),src,el,gain,node,level}
 const queues={};
-function nextSrc(key){const t=TRACKS[key];if(!Array.isArray(t))return t;let q=queues[key];if(!q||!q.list.length){const last=q&&q.last;const list=t.slice();for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}if(list.length>1&&list[0]===last)list.push(list.shift());q=queues[key]={list,last}}q.last=q.list.shift();return q.last}
+// 게임 처음 켰을 때 첫 곡 고정(이후는 무작위): 시작화면 = Legends Reborn
+const FIRST={menu:"assets/audio/bgm-menu2-v1.m4a"};
+function nextSrc(key){const t=TRACKS[key];if(!Array.isArray(t))return t;let q=queues[key];
+ if(!q&&FIRST[key]&&t.includes(FIRST[key])){const rest=t.filter(x=>x!==FIRST[key]);for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}queues[key]={list:rest,last:FIRST[key]};return FIRST[key]}if(!q||!q.list.length){const last=q&&q.last;const list=t.slice();for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}if(list.length>1&&list[0]===last)list.push(list.shift());q=queues[key]={list,last}}q.last=q.list.shift();return q.last}
 
 /* 재생 채널(audio 요소) 3개를 첫 클릭 때 미리 "잠금 해제"해 두고 계속 재사용.
    iOS 사파리는 클릭 순간에 play()한 요소만 나중에 소리를 낼 수 있어서, 새 Audio를 그때그때 만들면 밴픽처럼
