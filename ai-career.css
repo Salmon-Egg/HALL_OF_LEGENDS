@@ -1,0 +1,33 @@
+/* AI 선수 커리어: 이적 뉴스 태그, 내 선수 영입 제안 카드 (ai-career.js) */
+.tm-t-ai_retired{background:#20232A!important;color:#fff!important}
+.tm-t-ai_released{background:#FDECEC!important;color:#C30010!important}
+.tm-t-ai_signed,.tm-t-ai_transfer{background:#EEF0F3!important;color:#20232A!important}
+.tm-t-ai_promoted{background:#E8F6EE!important;color:#1B7A47!important}
+.tm-t-sold{background:#FFF3E0!important;color:#A15C00!important}
+.aic-offers{margin:0 0 12px;padding:14px;border:1px solid #F0C9CD;border-radius:14px;background:#FFF7F7}
+.aic-offers-head{display:flex;flex-direction:column;gap:2px;margin-bottom:10px}
+.aic-offers-head b{font-size:14px;color:#C30010}
+.aic-offers-head small{font-size:11.5px;color:#5A5F69}
+.aic-offer{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 12px;background:#fff;border:1px solid #E6E8EC;border-radius:12px}
+.aic-offer+.aic-offer{margin-top:8px}
+.aic-offer-team{display:flex;align-items:center;gap:8px;min-width:0}
+.aic-offer-team .team-crest{flex:none;transform:scale(.85)}
+.aic-offer-team span{display:flex;flex-direction:column;min-width:0}
+.aic-offer-team b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aic-offer-team small,.aic-offer-player small,.aic-offer-fee small{font-size:10.5px;color:#737780}
+.aic-offer-player{min-width:0}
+.aic-offer-player em{font-style:normal;font-size:10px;font-weight:800;color:#C30010;margin-right:4px}
+.aic-offer-player b{font-size:14px}
+.aic-offer-player small{display:block}
+.aic-offer-fee{display:flex;flex-direction:column;align-items:flex-end}
+.aic-offer-fee b{font-size:15px;color:#1B7A47}
+.aic-offer-actions{display:flex;gap:6px}
+#stoveCandidate .aic-offer-actions button{min-height:34px!important;padding:6px 14px!important;font-size:12.5px;border-radius:10px!important}
+#stoveCandidate .aic-offer-actions button.ghost{background:#fff!important;color:#20232A!important;border:1px solid #D8DEE6!important}
+@media (max-width:760px){
+ .aic-offers{padding:12px 10px}
+ .aic-offer{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t f" "p p" "a a";row-gap:8px}
+ .aic-offer-team{grid-area:t}.aic-offer-fee{grid-area:f}.aic-offer-player{grid-area:p}
+ .aic-offer-actions{grid-area:a}.aic-offer-actions button{flex:1}
+}
+.tm-fa{width:auto!important;min-width:26px;padding:0 6px;border-radius:13px!important;white-space:nowrap}

@@ -24,7 +24,7 @@ const roundStep=v=>Math.max(TM.STEP,Math.round(v/TM.STEP)*TM.STEP);
 const key=p=>holCareerKey(p);
 const inStove=()=>!!(state.stoveActive||state.finished||state.phase>=4);
 const TIER_RANK={"유망주":0,"C":1,"B":2,"A":3,"A+":4,"S":5,"S+":6};
-const TYPE_LABEL={renewed:"재계약",signed:"영입",released:"방출",expired:"계약 만료",poached:"경쟁 구단 이적",rival_signed:"경쟁 구단 영입",ai_move:"트레이드",ai_released:"로스터 정리"};
+const TYPE_LABEL={renewed:"재계약",signed:"영입",released:"방출",expired:"계약 만료",poached:"경쟁 구단 이적",rival_signed:"경쟁 구단 영입",ai_move:"트레이드",ai_released:"방출",ai_retired:"은퇴",ai_signed:"FA 영입",ai_transfer:"이적",ai_promoted:"2군 콜업",sold:"이적(판매)"};
 function hist(entry){
  state.transferHistory=Array.isArray(state.transferHistory)?state.transferHistory:[];
  state.transferHistory.push({season:Number(state.season)||0,...entry});
@@ -163,9 +163,12 @@ function simulateAiMoves(){
   const a=teams[Math.floor(rnd()*teams.length)],i=Math.floor(rnd()*5),pos=POS[i],na=a.names[i];
   if(!na||/미정|공석/.test(na)||used.has(na))continue;
   const ra=Number(holAiCard(pos,na,season)?.r)||80;if(ra<86)continue;
+  // 오래 뛴 프랜차이즈 선수·원클럽맨은 트레이드 대상에서 뺀다(ai-career.js).
+  if(window.HolAiCareer?.tradeBlocked?.(na,pos,a.team))continue;
   const cross=rnd()<.3,pool=teams.filter(t=>t!==a&&(cross?t.league!==a.league:t.league===a.league));
   const b=pool[Math.floor(rnd()*pool.length)];if(!b)continue;
   const nb=b.names[i];if(!nb||/미정|공석/.test(nb)||used.has(nb))continue;
+  if(window.HolAiCareer?.tradeBlocked?.(nb,pos,b.team))continue;
   const rb=Number(holAiCard(pos,nb,season)?.r)||80;
   if(Math.abs(ra-rb)>4)continue;
   state.aiRosterOverrides=state.aiRosterOverrides||{};
@@ -342,11 +345,15 @@ renderContractChoices=function(){
 };
 
 /* ---------- 이적 뉴스(트랜스퍼마켓) ---------- */
-const NEWS_TYPES=["ai_move","poached","rival_signed","signed","expired","released"];
+const NEWS_TYPES=["ai_move","poached","rival_signed","signed","expired","released","ai_retired","ai_released","ai_signed","ai_transfer","ai_promoted","sold"];
 let newsAll=false;
 function newsItems(){
  const season=Number(state.season);
- return (state.transferHistory||[]).filter(x=>Number(x.season)===season&&NEWS_TYPES.includes(x.type))
+ const all=(state.transferHistory||[]).filter(x=>Number(x.season)===season&&NEWS_TYPES.includes(x.type));
+ // AI 팀이 방출한 선수를 같은 오프시즌에 다른 팀이 FA로 데려가면 한 장으로 합친다(원래 팀 → 새 팀).
+ const resigned=new Map(all.filter(x=>x.type==="ai_signed"&&x.from==="FA").map(x=>[x.player,x]));
+ return all.filter(x=>!(x.type==="ai_released"&&resigned.has(x.player)))
+  .map(x=>{if(x.type==="ai_signed"){const rel=all.find(y=>y.type==="ai_released"&&y.player===x.player);if(rel)return {...x,from:rel.from,viaRelease:true}}return x})
   .map(x=>({...x,ovr:Number(x.ovr)||Number(holAiCard(x.pos,x.player,season)?.r)||0}))
   .sort((a,b)=>b.ovr-a.ovr)
   // 트레이드는 두 줄 중 OVR 높은 선수 쪽 한 장만 보여준다(상대 선수는 태그에 표시).
@@ -358,13 +365,13 @@ function rumorItems(){
  state.roster.filter(isDue).forEach(p=>{const n=nego(p,"renew");if(n.broken||n.done)return;const r=bestRival(p,n);if(r)out.push({player:p.n,pos:p.pos,team:r.team})});
  return out;
 }
-function crest(team){try{return team&&team!=="FA"?teamBadgeMarkup(team):`<span class="tm-fa">FA</span>`}catch(e){return ""}}
+function crest(team){try{return team&&!["FA","은퇴","2군"].includes(team)?teamBadgeMarkup(team):`<span class="tm-fa">${esc(team||"FA")}</span>`}catch(e){return ""}}
 function newsMarkup(){
  const items=newsItems(),rumors=rumorItems();
  if(!items.length&&!rumors.length)return "";
  const shown=newsAll?items:items.slice(0,6);
- const tag=x=>x.type==="ai_move"?`트레이드${x.trade?` ↔ ${esc(x.trade)}`:""}`:esc(TYPE_LABEL[x.type]||"");
- const money=x=>x.fee?`${x.type==="ai_move"?"몸값":"이적료"} ${x.fee}억`:x.salary?`연봉 ${x.salary}억`:"";
+ const tag=x=>x.type==="ai_move"?`트레이드${x.trade?` ↔ ${esc(x.trade)}`:""}`:x.viaRelease?"방출 → 영입":esc(TYPE_LABEL[x.type]||"");
+ const money=x=>x.fee?`${x.type==="ai_move"?"몸값":"이적료"} ${x.fee}억`:x.salary?`연봉 ${x.salary}억`:x.type==="ai_retired"&&x.age?`${x.age}세${x.seasons>=3?` · 팀 ${x.seasons}시즌`:""}`:x.type==="ai_promoted"&&x.age?`${x.age}세 신인`:"";
  return `<section class="tm-news" aria-label="이적 뉴스"><div class="tm-news-head"><div><b>TRANSFER NEWS</b><small>${esc(state.season)} 오프시즌 주요 이적 · OVR 높은 순</small></div><span>${items.length}건</span></div>
  ${rumors.length?`<div class="tm-rumors">${rumors.map(r=>`<p>🔥 <b>${esc(r.team)}</b>, 우리 팀 ${esc(r.pos)} <b>${esc(r.player)}</b> 영입 관심 <small>계약 만료 · 재계약 협상으로 지킬 수 있어요</small></p>`).join("")}</div>`:""}
  ${items.length?`<div class="tm-news-list">${shown.map(x=>`<article class="tm-news-card ${x.from===state.club||x.to===state.club?"is-ours":""}"><div class="tm-news-player"><em>${esc(x.pos)}</em><b>${esc(x.player)}</b>${x.ovr?`<small>OVR ${Math.round(x.ovr*10)/10}</small>`:""}</div><div class="tm-news-move"><span class="tm-news-team">${crest(x.from)}<i>${esc(x.from||"FA")}</i></span><span class="tm-news-arrow">→</span><span class="tm-news-team">${crest(x.to)}<i>${esc(x.to||"FA")}</i></span></div><div class="tm-news-meta"><em class="tm-tag tm-t-${esc(x.type)}">${tag(x)}</em>${money(x)?`<small>${money(x)}</small>`:""}</div></article>`).join("")}</div>`:""}
