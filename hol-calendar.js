@@ -55,13 +55,15 @@ function runScrim(dayKey,partner,focus,by){
  const H_=H(),my=H_.myValues(false);
  let power=85;try{power=Number(teamPower())||85}catch(e){}
  let pr=82;try{pr=Number(teamRating(partner))||82}catch(e){}
- const win=Math.random()<1/(1+Math.exp(-(power-pr)/4));
+ // 위임 스크림도 3판 2선승으로 치른 것으로 기록(세트마다 같은 확률)
+ const pg=1/(1+Math.exp(-(power-pr)/6));let sw=0,sl=0;while(sw<2&&sl<2){if(Math.random()<pg)sw++;else sl++}
+ const win=sw>sl;
  const stat=FL(focus)?.[1]||"tactics";
  const quality=clamp(.7+(Number(my[stat])-55)/40*.6,.6,1.3);
  const gain=Math.round((.08+(win?.04:0)+clamp((pr-power)/40,-.03,.05))*quality*1000)/1000;
  const p=prep(),C=window.HOL_COACH_C||{SCRIM_MAX:.4};
  p.value=Math.min(C.SCRIM_MAX,Math.round(((Number(p.value)||0)+gain)*1000)/1000);
- const entry={day:dayKey,partner,focus,win,gain,by,season:Y()};
+ const entry={day:dayKey,partner,focus,win,gain,by,season:Y(),bo:3,score:`${sw}-${sl}`};
  try{window.HolIdentity?.onScrim(entry,quality)}catch(e){console.warn("팀 숙련도 스크림 실패",e)}
  const c=CAL();c.log.unshift(entry);c.log=c.log.slice(0,30);delete c.plan[dayKey];
  return entry;
@@ -97,7 +99,7 @@ function step(){const c=CAL(),i=info();if(!i||!i.next||i.matchDay)return i;c.day
 
 /* ---------- 진행 ---------- */
 let ticking=null;
-function scrimText(e){if(e.kind==="match")return `연습경기 vs ${e.partner} · ${BO_TXT[e.bo]||""} ${e.score||""} ${e.win?"승":"패"} · 준비도 +${Math.round(e.gain*((window.HOL_COACH_C||{}).PCT_PER_POINT||3.9)*10)/10}%p${e.gtxt?` · ${e.gtxt}`:""}`;const g=window.HolIdentity?.scrimGainText(e);return `${FL(e.focus)?.[0]||"스크림"} vs ${e.partner} · ${e.win?"우세":"열세"} · 준비도 +${Math.round(e.gain*((window.HOL_COACH_C||{}).PCT_PER_POINT||3.9)*10)/10}%p${g?` · ${g}`:""}${e.by==="coach"?" (수석코치)":""}`}
+function scrimText(e){if(e.kind==="match")return `연습경기 vs ${e.partner} · ${BO_TXT[e.bo]||""} ${e.score||""} ${e.win?"승":"패"} · 준비도 +${Math.round(e.gain*((window.HOL_COACH_C||{}).PCT_PER_POINT||3.9)*10)/10}%p${e.gtxt?` · ${e.gtxt}`:""}`;const g=window.HolIdentity?.scrimGainText(e);return `${FL(e.focus)?.[0]||"스크림"} vs ${e.partner} · ${e.score?`${e.score} ${e.win?"승":"패"}`:(e.win?"우세":"열세")} · 준비도 +${Math.round(e.gain*((window.HOL_COACH_C||{}).PCT_PER_POINT||3.9)*10)/10}%p${g?` · ${g}`:""}${e.by==="coach"?" (수석코치)":""}`}
 function cont(){
  if(!has()||ticking)return;
  if(state.phase>=4){$("playMatch")?.click();return}
@@ -218,7 +220,7 @@ function fillPanel(panel){
   ${window.HolIdentity?window.HolIdentity.cardHtml(false):""}
   <label class="hcal-del"><input type="checkbox" data-hcal-del ${del?"checked":""} ${H().S()?.staff?.head?"":"disabled"}><span>스크림을 수석코치에게 위임${H().S()?.staff?.head?" (경기 전 3일, 멈추지 않고 진행)":" — 코칭스태프 탭에서 수석코치를 먼저 영입하세요"}</span></label>
   ${days.length&&!del?plannerHtml(i,days,list,used):""}
-  ${c.log.length?`<div class="hcal-log"><div class="hcal-days-head">최근 스크림</div>${c.log.slice(0,4).map(e=>`<div><small>${parse(e.day).getMonth()+1}.${parse(e.day).getDate()}</small><span>${esc(scrimText(e))}</span></div>`).join("")}</div>`:""}`;
+  ${c.log.length?`<div class="hcal-log"><div class="hcal-days-head">최근 스크림</div>${c.log.filter(e=>e.season===Y()).slice(0,6).map(e=>`<div class="hcal-log-row ${e.win?"win":"loss"}"><small>${parse(e.day).getMonth()+1}.${parse(e.day).getDate()}</small>${badge(e.partner)}<em class="hcal-res">${e.score?esc(e.score)+" ":""}${e.win?"승":"패"}</em><span>${esc(scrimText(e))}</span></div>`).join("")}</div>`:""}`;
  panel.querySelector("[data-hcal-go]").onclick=()=>{$("dockOverlay")?.classList.add("hidden");cont()};
  const dl=panel.querySelector("[data-hcal-del]");if(dl)dl.onchange=()=>{const s=H().S();s.delegate.scrim=dl.checked;save();paint()};
  panel.querySelectorAll("[data-hcal-day]").forEach(b=>b.onclick=()=>{ui.day=b.dataset.hcalDay;paint()});
@@ -231,13 +233,27 @@ function fillPanel(panel){
 }
 function markCalendar(i){
  const root=document.querySelector(".hol-sched");if(!root)return;const c=CAL();root.dataset.hcalMarked="1";
- root.querySelectorAll(".hcal-chip,.hcal-sel-scrim").forEach(el=>el.remove());root.querySelectorAll(".hcal-today").forEach(el=>el.classList.remove("hcal-today"));
+ root.querySelectorAll(".hcal-chip,.hcal-sel-scrim,.hcal-month-row").forEach(el=>el.remove());root.querySelectorAll(".hcal-today").forEach(el=>el.classList.remove("hcal-today"));
  const t=root.querySelector(`.hol-cal-cell[data-sched-day="${key(i.today)}"]`);t?.classList.add("hcal-today");
  const mark=(k,html,cls)=>{const cell=root.querySelector(`.hol-cal-cell[data-sched-day="${k}"]`);if(!cell)return;cell.disabled=false;cell.classList.add("has","hcal-has-scrim");cell.insertAdjacentHTML("beforeend",`<span class="hcal-chip ${cls}">${html}</span>`)};
  for(const k of Object.keys(c.plan)){const pl=planOf(k);mark(k,`<b>${esc(shortName(pl.partner))}</b><i>스크림</i>`,"plan")}
  const logs=c.log.filter(x=>x.season===Y());
- for(const e of logs){if(c.plan[e.day])continue;mark(e.day,`<b>${esc(shortName(e.partner))}</b><i>${e.win?"승":"패"}</i>`,`done ${e.win?"win":"loss"}`)}
+ for(const e of logs){if(c.plan[e.day])continue;mark(e.day,`<b>${esc(shortName(e.partner))}</b><i>${e.score?esc(e.score)+" ":""}${e.win?"승":"패"}</i>`,`done ${e.win?"win":"loss"}${e.by==="coach"?" coach":""}`)}
  const lg=root.querySelector(".hol-cal-legend");if(lg&&!lg.querySelector(".hcal-lg"))lg.insertAdjacentHTML("beforeend",'<span class="hcal-lg">스크림</span>');
+ // 'n월 일정' 목록에도 스크림(직접·위임)을 날짜 순서로 끼워 넣는다.
+ const vm=window.holSchedView?.m,boxes=root.querySelectorAll(".hol-sched-side .hol-sched-box"),mbox=boxes[1];
+ if(mbox&&Number.isInteger(vm)){
+  const items=[...Object.keys(c.plan).map(k=>({k,pl:planOf(k)})),...logs.filter(e=>!c.plan[e.day]).map(e=>({k:e.day,e}))].filter(x=>parse(x.k).getMonth()===vm).sort((a,b)=>parse(a.k)-parse(b.k));
+  for(const x of items){
+   const d=parse(x.k),p=x.pl,e=x.e,partner=p?p.partner:e.partner;
+   const res=p?'<span class="hcal-mr">스크림 예정</span>':`<span class="hcal-mr ${e.win?"win":"loss"}">${e.score?esc(e.score)+" ":""}${e.win?"승":"패"}</span>`;
+   const sub=p?`스크림 · ${BO_TXT[p.bo]} 연습경기`:e.kind==="match"?`스크림 · ${BO_TXT[e.bo]||""} 연습경기`:`${e.by==="coach"?"위임 스크림":"스크림"} · ${FL(e.focus)?.[0]||"연습"}`;
+   const html=`<div class="hcal-month-row hcal-sel-scrim-row" data-hcal-row="${x.k}"><span class="hcal-md"><b>${d.getMonth()+1}.${d.getDate()}</b><small>${WD[d.getDay()]}</small></span><span class="hcal-mm"><small>${esc(sub)}</small><span>${badge(partner)}vs ${esc(partner)}</span></span>${res}</div>`;
+   const after=[...mbox.querySelectorAll("[data-sched-day],[data-hcal-row]")].find(r=>parse(r.dataset.schedDay||r.dataset.hcalRow)>d);
+   mbox.querySelector(".hol-sched-empty")?.remove();
+   if(after)after.insertAdjacentHTML("beforebegin",html);else mbox.insertAdjacentHTML("beforeend",html);
+  }
+ }
  // 선택한 날이 스크림 날이면 '선택한 날' 칸에 스크림 내용도 보여 준다.
  const sel=window.holSchedSel,box=root.querySelector(".hol-sched-side .hol-sched-box");
  if(sel&&box){
