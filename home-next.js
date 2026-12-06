@@ -101,3 +101,27 @@ if(typeof renderDashboard==="function"){const base=renderDashboard;renderDashboa
 if(window.HolScrim){const base=window.HolScrim.homeCard;window.HolScrim.homeCard=function(){const r=base?.apply(this,arguments);refresh();overview();return r}}
 window.HolHomeNext={refresh,overview};
 })();
+
+/* 팀 로고 깜빡임 방지 (2026-12-06): 로고는 onload 때 .has-logo가 붙어야 보이므로(그 전엔 초성),
+   카드를 다시 그릴 때마다 캐시된 로고도 잠깐 초성으로 번쩍였다. 한 번 뜬 로고는 기억해 두고
+   다시 그릴 때 처음부터 has-logo + 성공했던 주소로 내보낸다. teamBadgeMarkup 최종 재정의 뒤(이 파일)에서 감싼다. */
+(function(){
+"use strict";
+if(typeof teamBadgeMarkup!=="function")return;
+const ok=new Map();
+const keyOf=img=>img.getAttribute("data-logo-sources")||img.getAttribute("src")||"";
+document.addEventListener("load",e=>{const img=e.target;if(img&&img.tagName==="IMG"&&img.classList.contains("crest-logo")&&img.naturalWidth>0){const k=keyOf(img);if(k)ok.set(k,{src:img.getAttribute("src"),i:img.getAttribute("data-logo-index")})}},true);
+const tpl=document.createElement("template");
+const base=teamBadgeMarkup;
+teamBadgeMarkup=function(){
+ const html=base.apply(this,arguments);
+ if(!ok.size||typeof html!=="string"||html.indexOf("crest-logo")<0)return html;
+ try{
+  tpl.innerHTML=html;const crest=tpl.content.querySelector(".team-crest"),img=crest&&crest.querySelector("img.crest-logo");
+  const hit=img&&ok.get(keyOf(img));if(!hit)return html;
+  img.setAttribute("src",hit.src);if(hit.i!=null)img.setAttribute("data-logo-index",hit.i);img.setAttribute("decoding","sync");
+  crest.classList.add("has-logo");
+  return tpl.innerHTML;
+ }catch(e){return html}
+};
+})();

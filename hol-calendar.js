@@ -173,12 +173,20 @@ function paint(){
  const b=ensureButton(),i=info(),l=label(i);
  b.classList.toggle("hidden",!visible()||state.phase>=4&&!document.getElementById("dashboard"));
  b.classList.toggle("is-match",!!i?.matchDay||!!(i&&!ticking&&CAL().plan[key(i.today)]));b.classList.toggle("is-ticking",!!ticking);
- b.innerHTML=`<span class="hcal-date">${i?fmt(i.today):""}</span><b>${l.main}<i aria-hidden="true">▶</i></b>${l.sub?`<small>${esc(l.sub)}</small>`:""}`;
+ const html=`<span class="hcal-date">${i?fmt(i.today):""}</span><b>${l.main}<i aria-hidden="true">▶</i></b>${l.sub?`<small>${esc(l.sub)}</small>`:""}`;
+ if(b.dataset.html!==html){b.innerHTML=html;b.dataset.html=html}
  b.setAttribute("aria-label",`${l.main}${i?", "+fmt(i.today):""}`);
  b.title="일정 진행 (스페이스바)";
  const panel=document.querySelector(".hcal-panel");if(panel)fillPanel(panel);
+ // 홈 카드(다음 경기·최근/다음 일정)는 날짜·스크림 계획·진행 상태가 바뀔 때만 다시 그린다.
+ // body class 변화(스크롤 시 quick-action-active 토글 등)마다 다시 그리면 로고 img가 새로 생겨 초성으로 깜빡였다.
+ let sig="";try{const box=document.getElementById("nextMatch");sig=[i?key(i.today):"",ticking?1:0,state.phase,(state.results||[]).length,JSON.stringify(CAL().plan||{})].join("|");if(box&&box.firstElementChild!==lastHomeNode)sig+="|dom"}catch(e){}
+ if(sig&&sig===lastHomeSig)return;
+ lastHomeSig=sig;
  try{window.HolScrim?.homeCard()}catch(e){}
+ lastHomeNode=document.getElementById("nextMatch")?.firstElementChild||null;
 }
+let lastHomeSig="",lastHomeNode=null;
 document.addEventListener("keydown",e=>{
  if(e.code!=="Space"&&e.key!==" ")return;
  const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName)&&t.id!=="holContinue"))return;
