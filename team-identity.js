@@ -112,6 +112,43 @@ function onMatch(r){
  }
 }
 
+// 직접 치른 스크림 연습경기(2026-12-06): 세트마다 경기 준비 전술(교전 방식·운영 방향)이 가리키는 운영 숙련도가 오르고,
+// 그 세트에 고른 챔피언 숙련도가 오른다. 공식 경기보다 성장 폭이 크다(연습이니까).
+const TAC_OP={combat:{teamfight:"teamfight",aggressive:"snowball",pick:"snowball",avoid:"late"},macro:{early:"snowball",late:"late"}};
+function tacticFocus(tac){
+ const t=tac||{},w={teamfight:0,late:0,snowball:0};
+ const a=TAC_OP.combat[t.combat||"teamfight"],b=TAC_OP.macro[t.macro];
+ if(a)w[a]+=1;if(b)w[b]+=1;
+ return w;
+}
+function tacticLabel(tac){
+ const t=tac||{},C1={teamfight:"한타 중심",aggressive:"적극적 교전",pick:"끊어먹기",avoid:"교전 회피"},M1={balanced:"균형 운영",early:"초반 주도권",late:"후반 성장"};
+ return `${C1[t.combat||"teamfight"]||"한타 중심"} · ${M1[t.macro||"balanced"]||"균형 운영"}`;
+}
+function onScrimMatch(r,tac){
+ const t=T();if(!t||!r)return null;
+ const sets=Array.isArray(r.sets)&&r.sets.length?r.sets:[r];
+ const tw=tacticFocus(tac),ts=tw.teamfight+tw.late+tw.snowball;
+ const out={draft:0,ops:{},champs:[]};const before={...t.ops},db=t.draft;
+ for(const x of sets){
+  const ours=x.draft?.ours||null,win=!!x.win,m=win?1.1:.9;
+  const cw=compWeights(ours,null),w={};
+  for(const k in OPS)w[k]=ts?(tw[k]/ts)*.75+cw[k]*.25:cw[k];
+  for(const k in OPS)t.ops[k]=grow(t.ops[k],C.GROW_SCRIM*.8*w[k]*m);
+  t.draft=grow(t.draft,C.DRAFT_SCRIM*.35*m);
+  if(Array.isArray(ours))ours.forEach((c,i)=>{const n=x.playerRows?.[i]?.p?.n||state.roster?.[i]?.n;if(c?.id&&n){addChamp(n,c.id,C.CHAMP_SCRIM*1.5+(win?.4:0));out.champs.push([n,c.id])}});
+ }
+ out.draft=r1(t.draft-db);for(const k in OPS){const d=r1(t.ops[k]-before[k]);if(d>0)out.ops[k]=d}
+ return out;
+}
+function scrimMatchGainText(g){
+ if(!g)return "";
+ const parts=Object.entries(g.ops||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${OPS[k]} +${v}`);
+ if(g.draft)parts.push(`밴픽 데이터 +${g.draft}`);
+ const n=new Set((g.champs||[]).map(x=>x[1])).size;if(n)parts.push(`챔피언 숙련도 ${n}개↑`);
+ return parts.join(" · ");
+}
+
 /* ---------- AI 팀 색깔 ----------
    game.js holTeamDraftStyle 고정 표(밴픽 성향)와 같은 기준으로 팀마다 고정 숙련도를 만든다.
    주 성향 분야 64~74, 나머지 44~54, 밴픽 데이터 48~62 → 리그 평균 약 50. */
@@ -245,5 +282,5 @@ function scrimGainText(e){
  const parts=[];if(g.draft)parts.push(`밴픽 데이터 +${g.draft}`);if(g.champ)parts.push("챔피언 숙련도↑");for(const k in OPS)if(g[k])parts.push(`${OPS[k]} +${g[k]}`);
  return parts.join(" · ");
 }
-window.HolIdentity={T,C,identity,aiIdentity,idOf,scoutHtml,breakdown,compWeights,onScrim,onMatch,champBonus,champXp,mainChamps,cardHtml,bind,coachFocus,scrimGainText,OPS};
+window.HolIdentity={T,C,identity,aiIdentity,idOf,scoutHtml,breakdown,compWeights,onScrim,onMatch,champBonus,champXp,mainChamps,cardHtml,bind,coachFocus,scrimGainText,OPS,onScrimMatch,scrimMatchGainText,tacticFocus,tacticLabel,champLabel};
 })();

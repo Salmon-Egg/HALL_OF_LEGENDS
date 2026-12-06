@@ -253,3 +253,59 @@ html body #hcsStoveCoach button.hcs-sc-market small{color:#737780;font-weight:60
  html body #hcsStoveCoach .hcs-sc-act button{flex:none;min-height:34px!important;border-radius:999px!important;padding:6px 12px!important}
  html body #hcsStoveCoach button.hcs-sc-market{border-radius:999px!important;min-height:42px!important}
 }
+
+/* 스크림 연습경기 잡기 (hol-calendar.js plannerHtml, 2026-12-06) */
+html body .hcal-panel .hcal-dchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:thin}
+html body #dockBody .hcal-panel button.hcal-dchip{flex:0 0 auto!important;display:grid!important;justify-items:center!important;gap:2px!important;min-width:64px!important;min-height:76px!important;padding:8px 6px!important;background:#fff!important;color:#20232A!important;border:1px solid #E0E2E6!important;border-radius:12px!important;font-weight:700!important}
+html body #dockBody .hcal-panel button.hcal-dchip b{font-size:15px;font-weight:900}
+html body #dockBody .hcal-panel button.hcal-dchip small{font-size:12px;color:#737780;font-weight:600}
+html body #dockBody .hcal-panel button.hcal-dchip em{font-style:normal;font-size:11px;color:#9A9EA6;font-weight:600}
+html body #dockBody .hcal-panel button.hcal-dchip.planned{background:#fff0f1!important;border-color:#f3c3c7!important}
+html body #dockBody .hcal-panel button.hcal-dchip.sel{border:2px solid #20232A!important;padding:7px 5px!important}
+html body .hcal-dchip-team .team-crest{width:24px!important;height:24px!important;flex-basis:24px!important;font-size:8px!important}
+html body .hcal-panel .hcal-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+html body #dockBody .hcal-panel button.hcal-team{display:grid!important;justify-items:center!important;align-content:center!important;gap:3px!important;min-height:84px!important;padding:8px 4px!important;background:#fff!important;color:#20232A!important;border:1px solid #E0E2E6!important;border-radius:12px!important;font-weight:700!important;text-align:center!important}
+html body #dockBody .hcal-panel button.hcal-team .team-crest{width:36px!important;height:36px!important;flex-basis:36px!important}
+html body #dockBody .hcal-panel button.hcal-team b{font-size:12px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body #dockBody .hcal-panel button.hcal-team small{font-size:11px;color:#737780;font-weight:600;font-variant-numeric:tabular-nums}
+html body #dockBody .hcal-panel button.hcal-team.sel{border:2px solid #b3262f!important;background:#fff5f6!important;padding:7px 3px!important}
+html body #dockBody .hcal-panel button.hcal-team:focus-visible,html body #dockBody .hcal-panel button.hcal-dchip:focus-visible,html body #dockBody .hcal-panel .hcal-bo button:focus-visible{outline:3px solid #20232A!important;outline-offset:2px!important}
+html body .hcal-plan-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+html body .hcal-panel .hcal-bo{display:inline-flex;background:#F2F3F5;border-radius:12px;padding:3px;gap:3px}
+html body #dockBody .hcal-panel .hcal-bo button{background:transparent!important;color:#5B5F68!important;border:0!important;border-radius:9px!important;min-height:38px!important;font-size:14px!important}
+html body #dockBody .hcal-panel .hcal-bo button.sel{background:#fff!important;color:#20232A!important;box-shadow:0 1px 3px rgba(32,35,42,.15)!important}
+html body #dockBody .hcal-panel button.hcal-plan-btn{flex:1 1 200px!important;min-height:44px!important}
+html body .hcal-plan-help{color:#737780;font-size:12px}
+html body .hcal-planned{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px;border:1px solid #f3c3c7;background:#fff7f8;border-radius:12px}
+html body .hcal-planned-vs{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#737780}
+html body .hcal-planned-vs .team-crest{width:36px!important;height:36px!important;flex-basis:36px!important}
+html body .hcal-planned-txt{display:grid;gap:2px;min-width:0}
+html body .hcal-planned-txt b{font-size:16px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body .hcal-planned-txt small{color:#737780;font-size:13px}
+html body .hcal-planned-act{display:flex;gap:6px}
+/* 달력: 스크림 칩 */
+html body .hol-sched .hol-cal-cell .hcal-chip{display:flex;justify-content:center;gap:3px;margin-top:3px;font-size:10px;font-weight:800;border-radius:5px;padding:2px 3px;white-space:nowrap;overflow:hidden;color:#b3262f;background:#fff;border:1px dashed #d98a91}
+html body .hol-sched .hol-cal-cell .hcal-chip i{font-style:normal;font-weight:700}
+html body .hol-sched .hol-cal-cell .hcal-chip.done{border-style:solid;border-color:#E0E2E6;color:#5B5F68;background:#F7F7F8}
+html body .hol-sched .hol-cal-cell .hcal-chip.done.win{color:#1B7A47}
+html body .hol-sched .hol-cal-cell.hcal-has-scrim:not(.is-next){background:#fff!important}
+html body .hcal-sel-scrim{display:grid;gap:2px;padding:10px 0;border-top:1px solid #F0F1F3}
+html body .hcal-sel-scrim span{display:flex;align-items:center;gap:8px;font-size:14px}
+html body .hcal-sel-scrim small{color:#737780;font-size:12px}
+/* 홈 다음 경기: 스크림 */
+html body #nextMatch .hol-scrim-next{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px dashed #d98a91;border-radius:12px;background:#fff7f8;font-size:14px}
+html body #nextMatch .hol-scrim-tag{font-size:11px;font-weight:900;letter-spacing:.06em;color:#fff;background:#b3262f;border-radius:6px;padding:2px 6px}
+html body #nextMatch .hol-scrim-next small{color:#737780;font-size:12px;flex-basis:100%}
+@media (max-width:600px){
+ html body .hcal-panel .hcal-teams{grid-template-columns:repeat(4,minmax(0,1fr))}
+ html body #dockBody .hcal-panel button.hcal-team{min-height:76px!important}
+ html body .hcal-planned{grid-template-columns:auto minmax(0,1fr)}
+ html body .hcal-planned-act{grid-column:1/-1}
+ html body .hcal-planned-act button{flex:1!important}
+ html body .hcal-panel .hcal-bo{width:100%}
+ html body #dockBody .hcal-panel .hcal-bo button{flex:1!important}
+ html body .hol-sched .hol-cal-cell .hcal-chip i{display:none}
+}
+html body #dockBody .hcal-panel button.hcal-plan-btn,html body #dockBody .hcal-panel button[data-hcal-start]{background:#b3262f!important;color:#fff!important}
+html body #dockBody .hcal-panel button.hcal-plan-btn:disabled{background:#C9CBD0!important}
+html body #dockBody .hol-cal-legend span.hcal-lg::before{border:1px dashed #d98a91!important;background:#fff!important}
