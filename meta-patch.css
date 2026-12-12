@@ -1,0 +1,54 @@
+/* V5.73 시즌 메타 패치 */
+.hol-mp-modal{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,22,27,.55)}
+.hol-mp-card{width:min(560px,100%);max-height:min(86vh,760px);display:flex;flex-direction:column;background:#F2F3F5;border:1px solid #E0E2E6;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.28);color:#20232A;overflow:hidden}
+.hol-mp-card>header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 12px;background:#fff;border-bottom:1px solid #E0E2E6}
+.hol-mp-card>header small{display:block;font-size:12px;font-weight:700;color:#c30010;letter-spacing:.02em}
+.hol-mp-card>header h3{margin:2px 0 0;font-size:20px;font-weight:800;color:#20232A}
+html body .hol-mp-modal .hol-mp-x{appearance:none;width:32px!important;height:32px;min-height:0!important;padding:0!important;margin:0!important;border:1px solid #E0E2E6!important;border-radius:8px!important;background:#fff!important;background-image:none!important;color:#515965!important;font-size:20px!important;text-shadow:none!important;line-height:1;box-shadow:none!important;cursor:pointer}
+.hol-mp-body{flex:1;overflow:auto;padding:14px 20px 4px;-webkit-overflow-scrolling:touch}
+.hol-mp-card>footer{padding:12px 20px 16px;background:#fff;border-top:1px solid #E0E2E6;display:flex;justify-content:flex-end}
+html body .hol-mp-modal .hol-mp-ok{appearance:none;width:auto!important;min-width:110px;min-height:0!important;margin:0!important;padding:10px 20px!important;border:0!important;border-radius:8px!important;background:#b3262f!important;background-image:none!important;color:#fff!important;font-size:14px!important;text-shadow:none!important;font-weight:800!important;box-shadow:none!important;cursor:pointer}
+.hol-mp-intro{margin:0 0 12px;font-size:13px;line-height:1.55;color:#515965}
+.hol-mp-sec{background:#fff;border:1px solid #E0E2E6;border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.hol-mp-sec h4{display:flex;align-items:center;gap:6px;margin:0 0 4px;padding-bottom:7px;border-bottom:1px solid #EDEEF1;font-size:14px;font-weight:800}
+.hol-mp-sec h4 span{font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;background:#EDEEF1;color:#515965}
+.hol-mp-sec.nerf h4{color:#c30010}.hol-mp-sec.buff h4{color:#1B7F4C}.hol-mp-sec.revert h4{color:#515965}
+html body .hol-mp-sec ol,html body .hol-mp-hist ol{list-style:none;margin:0;padding:0}
+html body .hol-mp-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #F1F2F4}
+html body .hol-mp-row:last-child{border-bottom:0}
+.hol-mp-ic{flex:none;width:34px;height:34px;border-radius:7px;overflow:hidden;background:#EDEEF1}
+.hol-mp-ic img{width:100%;height:100%;object-fit:cover;display:block}
+.hol-mp-nm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.hol-mp-nm b{font-size:14px;font-weight:800;color:#20232A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hol-mp-nm small{font-size:11.5px;color:#737780}
+.hol-mp-tag{flex:none;display:flex;flex-direction:column;align-items:flex-end;font-size:12px;font-weight:800;line-height:1.3}
+.hol-mp-tag small{font-size:11px;font-weight:700;color:#737780}
+.hol-mp-row.nerf .hol-mp-tag{color:#c30010}.hol-mp-row.buff .hol-mp-tag{color:#1B7F4C}.hol-mp-row.revert .hol-mp-tag{color:#515965}
+.hol-mp-active{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 10px;font-size:12px;color:#515965}
+.hol-mp-active b{font-weight:800;color:#20232A;margin-right:2px}
+.hol-mp-active span{padding:2px 8px;border-radius:999px;font-weight:700;background:#fff;border:1px solid #E0E2E6}
+.hol-mp-active span.nerf{color:#c30010}.hol-mp-active span.buff{color:#1B7F4C}
+.hol-mp-foot{margin:0 0 12px;font-size:11px;color:#9A9EA6}
+.hol-mp-empty{margin:8px 0 12px;padding:22px 16px;text-align:center;font-size:13px;color:#737780;background:#fff;border:1px dashed #D5D8DD;border-radius:10px}
+/* 기록실 탭 */
+html body #dockBody .hol-mp-panel[hidden]{display:none!important}
+.hol-mp-inline{color:#20232A}
+.hol-mp-inline h3{margin:0 0 8px;font-size:17px;font-weight:800}
+.hol-mp-hist{margin-top:6px;background:#fff;border:1px solid #E0E2E6;border-radius:10px;padding:10px 14px}
+.hol-mp-hist summary{cursor:pointer;font-size:13px;font-weight:800;color:#515965}
+.hol-mp-hist-item{margin-top:10px}
+.hol-mp-hist-item>b{font-size:12px;color:#737780}
+/* 밴픽 카드 표시 */
+html body #matchModal .champ-card .hol-mp-badge{position:absolute;bottom:22px;right:4px;z-index:3;min-width:16px;padding:0 4px;border-radius:4px;font-size:10px;font-weight:800;line-height:15px;text-align:center;color:#fff;pointer-events:none}
+html body #matchModal .champ-card .hol-mp-badge.buff{background:#1B7F4C}
+html body #matchModal .champ-card .hol-mp-badge.nerf{background:#b3262f}
+@media (max-width:760px){
+ .hol-mp-modal{align-items:flex-end;padding:0}
+ .hol-mp-card{width:100%;max-height:88vh;border-radius:20px 20px 0 0}
+ .hol-mp-card>header{padding:16px 16px 10px}
+ .hol-mp-body{padding:12px 14px 4px}
+ .hol-mp-card>footer{padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
+ html body .hol-mp-modal .hol-mp-ok{width:100%!important}
+ html body #dockBody .hol-tcs-tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ html body #dockBody .hol-tcs-tabs button{flex:none;padding:9px 10px!important}
+}

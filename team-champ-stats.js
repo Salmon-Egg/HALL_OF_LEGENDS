@@ -31,7 +31,8 @@ function entriesFrom(r,season,phase){
  return sets.map(x=>{
   const u=pickList(x.draft?.ours,x.playerRows),t=pickList(x.draft?.theirs,x.opponentRows);
   if(!u.some(Boolean))return null;
-  return {s:season,ph:phase,o:opp,w:x.win?1:0,u,t};
+  const bans=x.draft?.bans,b=bans?[...(bans.blue||[]),...(bans.red||[])].map(c=>c?.id).filter(Boolean):null;
+  return b?{s:season,ph:phase,o:opp,w:x.win?1:0,u,t,b}:{s:season,ph:phase,o:opp,w:x.win?1:0,u,t};
  }).filter(Boolean);
 }
 function ensureLog(){

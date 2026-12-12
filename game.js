@@ -2413,7 +2413,7 @@ function chooseDraftCandidate(d,side,kind){
    const banReal=typeof holProBanRealism==="function"?holProBanRealism(c):0;
    // 상대가 실제로 쓸 수 없는 라인 픽은 밴 가치도 낮게.
    const usable=typeof holProRoleRealism==="function"?Math.max(...POS.map(r=>championRoleHints(c.id).includes(r)?holProRoleRealism(c,r,enemyByRole[r]):-40)):0;
-   return {c,score:holDraftCalib("ban",null,c.id)+playerThreat+metaThreat+directThreat+roleTarget+contestedThreat+banReal+Math.min(0,usable)*.3+Math.random()*10};
+   return {c,score:holDraftCalib("ban",null,c.id)+(typeof holMetaPatchBanBias==="function"?holMetaPatchBanBias(c):0)+playerThreat+metaThreat+directThreat+roleTarget+contestedThreat+banReal+Math.min(0,usable)*.3+Math.random()*10};
   }).sort((a,b)=>b.score-a.score);
   // Choose from several credible threats, not the same top ban every game.
   const viableBans=scored.filter(x=>x.score>-900),shortlist=(viableBans.length?viableBans:scored).slice(0,7);
@@ -2449,7 +2449,8 @@ function chooseDraftCandidate(d,side,kind){
   const proReal=typeof holProDuoRealism==="function"?holProDuoRealism(c,role,ownPicks,plan,player):0;
   const calib=holDraftCalib("role",role,c.id);
   const comp=holDraftCompFit(c,ownPicks,enemyPicks,compBase);
-  const score=comp+calib+proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
+  const patchBias=typeof holMetaPatchPickBias==="function"?holMetaPatchPickBias(c):0;
+  const score=patchBias+comp+calib+proReal+plan.score+roleCoverageGain+meta*.17+global*.10+regional*.14+pref*2.0+mastery*.075+counter*1.7+synergy*.85+pairSignal.synergy*1.4+pairSignal.counter*1.1+proSignal.score*.9+pickOrderBonus+noteBonus+styleFit+enemyTarget-roleDup-rareFlexPenalty+Math.random()*13;
   return {c,score,role};
  }).sort((a,b)=>b.score-a.score);
  // Weighted choice among the strongest viable options produces varied, still coherent drafts.
@@ -3095,7 +3096,9 @@ function* simulateMatchSteps(m,live=null){
  const coachEdge=typeof holCoachMatchEdge==="function"?holCoachMatchEdge(m):0;
  // 팀 색깔(team-identity.js): 밴픽 데이터 + 이번 조합이 요구하는 운영 숙련도(한타·후반·스노우볼), 최대 ±.8점.
  const identityEdge=typeof holIdentityMatchEdge==="function"?holIdentityMatchEdge(m):0;
- let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge+sanityEdge+talkEdge+coachEdge+identityEdge)*.4;
+ // 시즌 메타 패치(meta-patch.js): 버프·너프 챔피언 차이, 최대 ±0.8점.
+ const patchEdge=typeof holMetaPatchEdge==="function"?holMetaPatchEdge(draft):0;
+ let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge+sanityEdge+talkEdge+coachEdge+identityEdge+patchEdge)*.4;
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
  // 조합 속도(초반·오브젝트·후반) 차이의 영향. 1.0이면 최상 드래프트가 같은 전력 상대로 80%를 넘겨 0.6으로 낮췄다.
  for(const key in mod)mod[key]*=.6;
