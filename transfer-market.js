@@ -10,7 +10,7 @@ const TM={
  LOYAL_PER:3, LOYAL_MAX:12,
  APPEAL:[-10,0,5,10],                      // 성적 LEVEL 1~4 팀 매력 (야망 성향 배수)
  BID_RATE:{A:.25,"A+":.45,S:.65,"S+":.65}, // 경쟁 입찰 발생률
- AI_MOVES:5, AI_MOVES_MIN:2,               // 오프시즌 AI 간 이동(맞교환) 건수 범위
+ AI_MOVES:2, AI_MOVES_MIN:0,               // 오프시즌 AI 간 맞교환 트레이드 건수 범위(2026-12-12: 일방 이적 위주로 바꾸고 트레이드는 가끔만)
  RELEASE_PENALTY:.5,                       // 계약 기간 중 방출 위약금(남은 연봉 비율)
  MIDSEASON:1.05,                           // 시즌 중 조기 재계약 요구 연봉 가산
  BONUS:[0,.15,.3], BONUS_SAT:[0,4,8],      // 우승 보너스(연봉 대비)와 만족도 가산
@@ -24,7 +24,7 @@ const roundStep=v=>Math.max(TM.STEP,Math.round(v/TM.STEP)*TM.STEP);
 const key=p=>holCareerKey(p);
 const inStove=()=>!!(state.stoveActive||state.finished||state.phase>=4);
 const TIER_RANK={"유망주":0,"C":1,"B":2,"A":3,"A+":4,"S":5,"S+":6};
-const TYPE_LABEL={renewed:"재계약",signed:"영입",released:"방출",expired:"계약 만료",poached:"경쟁 구단 이적",rival_signed:"경쟁 구단 영입",ai_move:"트레이드",ai_released:"방출",ai_retired:"은퇴",ai_signed:"FA 영입",ai_transfer:"이적",ai_promoted:"2군 콜업",sold:"이적(판매)"};
+const TYPE_LABEL={renewed:"재계약",signed:"영입",released:"방출",expired:"계약 만료",poached:"경쟁 구단 이적",rival_signed:"경쟁 구단 영입",ai_move:"트레이드",ai_released:"방출",ai_expired:"계약 만료",ai_retired:"은퇴",ai_signed:"FA 계약",ai_transfer:"이적료 영입",ai_promoted:"2군 콜업",sold:"이적(판매)"};
 function hist(entry){
  state.transferHistory=Array.isArray(state.transferHistory)?state.transferHistory:[];
  state.transferHistory.push({season:Number(state.season)||0,...entry});
@@ -166,13 +166,13 @@ function simulateAiMoves(){
  let done=0,guard=0;
  while(done<count&&guard++<400&&teams.length>1){
   const a=teams[Math.floor(rnd()*teams.length)],i=Math.floor(rnd()*5),pos=POS[i],na=a.names[i];
-  if(!na||/미정|공석/.test(na)||used.has(na))continue;
+  if(!na||/미정|공석/.test(na)||used.has(na)||window.HolAiCareer?.movedNow?.(na))continue;
   const ra=Number(holAiCard(pos,na,season)?.r)||80;if(ra<86)continue;
   // 오래 뛴 프랜차이즈 선수·원클럽맨은 트레이드 대상에서 뺀다(ai-career.js).
   if(window.HolAiCareer?.tradeBlocked?.(na,pos,a.team))continue;
   const cross=rnd()<.3,pool=teams.filter(t=>t!==a&&(cross?t.league!==a.league:t.league===a.league));
   const b=pool[Math.floor(rnd()*pool.length)];if(!b)continue;
-  const nb=b.names[i];if(!nb||/미정|공석/.test(nb)||used.has(nb))continue;
+  const nb=b.names[i];if(!nb||/미정|공석/.test(nb)||used.has(nb)||window.HolAiCareer?.movedNow?.(nb))continue;
   if(window.HolAiCareer?.tradeBlocked?.(nb,pos,b.team))continue;
   const rb=Number(holAiCard(pos,nb,season)?.r)||80;
   if(Math.abs(ra-rb)>4)continue;
@@ -362,15 +362,16 @@ renderContractChoices=function(){
 };
 
 /* ---------- 이적 뉴스(트랜스퍼마켓) ---------- */
-const NEWS_TYPES=["ai_move","poached","rival_signed","signed","expired","released","ai_retired","ai_released","ai_signed","ai_transfer","ai_promoted","sold"];
+const NEWS_TYPES=["ai_move","ai_expired","poached","rival_signed","signed","expired","released","ai_retired","ai_released","ai_signed","ai_transfer","ai_promoted","sold"];
 let newsAll=false;
 function newsItems(){
  const season=Number(state.season);
  const all=(state.transferHistory||[]).filter(x=>Number(x.season)===season&&NEWS_TYPES.includes(x.type));
  // AI 팀이 방출한 선수를 같은 오프시즌에 다른 팀이 FA로 데려가면 한 장으로 합친다(원래 팀 → 새 팀).
  const resigned=new Map(all.filter(x=>x.type==="ai_signed"&&x.from==="FA").map(x=>[x.player,x]));
- return all.filter(x=>!(x.type==="ai_released"&&resigned.has(x.player)))
-  .map(x=>{if(x.type==="ai_signed"){const rel=all.find(y=>y.type==="ai_released"&&y.player===x.player);if(rel)return {...x,from:rel.from,viaRelease:true}}return x})
+ // 계약 만료로 나간 선수도 같은 방식(원래 팀 → 새 팀, "FA 계약").
+ return all.filter(x=>!(/^ai_(released|expired)$/.test(x.type)&&resigned.has(x.player)))
+  .map(x=>{if(x.type==="ai_signed"){const rel=all.find(y=>/^ai_(released|expired)$/.test(y.type)&&y.player===x.player);if(rel)return {...x,from:rel.from,viaRelease:rel.type==="ai_released",viaExpire:rel.type==="ai_expired"}}return x})
   .map(x=>({...x,ovr:Number(x.ovr)||Number(holAiCard(x.pos,x.player,season)?.r)||0}))
   .sort((a,b)=>b.ovr-a.ovr)
   // 트레이드는 두 줄 중 OVR 높은 선수 쪽 한 장만 보여준다(상대 선수는 태그에 표시).
@@ -387,9 +388,9 @@ function newsMarkup(){
  const items=newsItems(),rumors=rumorItems();
  if(!items.length&&!rumors.length)return "";
  const shown=newsAll?items:items.slice(0,6);
- const tag=x=>x.type==="ai_move"?`트레이드${x.trade?` ↔ ${esc(x.trade)}`:""}`:x.viaRelease?"방출 → 영입":esc(TYPE_LABEL[x.type]||"");
+ const tag=x=>x.type==="ai_move"?`트레이드${x.trade?` ↔ ${esc(x.trade)}`:""}`:x.viaRelease?"방출 → FA 계약":esc(TYPE_LABEL[x.type]||"");
  const money=x=>x.fee?`${x.type==="ai_move"?"몸값":"이적료"} ${x.fee}억`:x.salary?`연봉 ${x.salary}억`:x.type==="ai_retired"&&x.age?`${x.age}세${x.seasons>=3?` · 팀 ${x.seasons}시즌`:""}`:x.type==="ai_promoted"&&x.age?`${x.age}세 신인`:"";
- return `<section class="tm-news" aria-label="이적 뉴스"><div class="tm-news-head"><div><b>TRANSFER NEWS</b><small>${esc(state.season)} 오프시즌 주요 이적 · OVR 높은 순</small></div><span>${items.length}건</span></div>
+ return `<section class="tm-news" aria-label="이적 뉴스"><div class="tm-news-head"><div><b>TRANSFER NEWS</b><small>${esc(state.season)} 오프시즌 주요 이적 · OVR 높은 순</small>${(()=>{const c=t=>items.filter(x=>x.type===t).length,parts=[["ai_transfer","이적료 영입"],["ai_signed","FA 계약"],["ai_move","트레이드"]].filter(([t])=>c(t)).map(([t,l])=>`${l} ${c(t)}`);return parts.length?`<small class="tm-news-sum">${parts.join(" · ")}</small>`:""})()}</div><span>${items.length}건</span></div>
  ${rumors.length?`<div class="tm-rumors">${rumors.map(r=>`<p>🔥 <b>${esc(r.team)}</b>, 우리 팀 ${esc(r.pos)} <b>${esc(r.player)}</b> 영입 관심 <small>계약 만료 · 재계약 협상으로 지킬 수 있어요</small></p>`).join("")}</div>`:""}
  ${items.length?`<div class="tm-news-list">${shown.map(x=>`<article class="tm-news-card ${x.from===state.club||x.to===state.club?"is-ours":""}"><div class="tm-news-player"><em>${esc(x.pos)}</em><b>${esc(x.player)}</b>${x.ovr?`<small>OVR ${Math.round(x.ovr*10)/10}</small>`:""}</div><div class="tm-news-move"><span class="tm-news-team">${crest(x.from)}<i>${esc(x.from||"FA")}</i></span><span class="tm-news-arrow">→</span><span class="tm-news-team">${crest(x.to)}<i>${esc(x.to||"FA")}</i></span></div><div class="tm-news-meta"><em class="tm-tag tm-t-${esc(x.type)}">${tag(x)}</em>${money(x)?`<small>${money(x)}</small>`:""}</div></article>`).join("")}</div>`:""}
  ${items.length>6?`<button type="button" class="tm-news-more" data-tm-news-more>${newsAll?"접기":`전체 ${items.length}건 보기`}</button>`:""}</section>`;

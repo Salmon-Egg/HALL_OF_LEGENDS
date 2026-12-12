@@ -117,6 +117,10 @@ body.tm-open{overflow:hidden}
 .tm-news-meta{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
 .tm-news-meta small{color:#737780;font-size:10.5px;white-space:nowrap}
 .tm-t-ai_move{background:#EEF0F3!important;color:#20232A!important}
+.tm-t-ai_transfer{background:#FFF1DC!important;color:#9A5B00!important}
+.tm-t-ai_signed{background:#E8F6EE!important;color:#1B7A47!important}
+.tm-t-ai_expired{background:#EAF1FB!important;color:#24589E!important}
+.tm-news-head small.tm-news-sum{display:block;margin-top:2px;color:#4A4F59;font-weight:700}
 #stoveCandidate .tm-news-more{margin-top:8px;width:100%;min-height:34px!important;padding:6px!important;font-size:12px;background:#fff!important;color:#20232A!important;border:1px solid #D8DEE6!important;border-radius:10px!important}
 @media (max-width:1100px){.tm-news-list{grid-template-columns:1fr}}
 @media (max-width:760px){
