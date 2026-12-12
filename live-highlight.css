@@ -1,0 +1,46 @@
+/* 경기 화면 하이라이트 컷인 (live-highlight.js, 시험 적용) */
+html body #matchModal .hol-live-map-panel{position:relative}
+html body #matchModal .hol-live-map-panel canvas{transition:transform .45s cubic-bezier(.2,.8,.2,1);transform-origin:var(--hl-x,50%) var(--hl-y,50%)}
+html body #matchModal .hol-live-map-panel.is-hl canvas{transform:scale(1.75)}
+html body #matchModal .hol-hl{position:absolute;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:42% 1fr;min-height:46%;pointer-events:none;overflow:hidden;color:#fff;background:linear-gradient(90deg,rgba(12,14,18,.15),rgba(12,14,18,.92) 38%);border-top:3px solid var(--live-blue);animation:holHlIn .38s cubic-bezier(.2,.8,.2,1) both}
+html body #matchModal .hol-hl[data-color=red]{border-top-color:var(--live-red)}
+html body #matchModal .hol-hl.is-out{animation:holHlOut .3s ease-in both}
+html body #matchModal .hol-hl-art{position:relative;overflow:hidden}
+html body #matchModal .hol-hl-art>img:first-child{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 22%;-webkit-mask-image:linear-gradient(90deg,#000 55%,transparent);mask-image:linear-gradient(90deg,#000 55%,transparent);animation:holHlArt 2.8s ease-out both}
+html body #matchModal .hol-hl-icon{position:absolute;left:14px;bottom:14px;width:56px;height:56px;border-radius:10px;border:2px solid var(--live-blue);object-fit:cover;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+html body #matchModal .hol-hl[data-color=red] .hol-hl-icon{border-color:var(--live-red)}
+html body #matchModal .hol-hl-text{align-self:center;padding:14px 16px 14px 6px;min-width:0}
+html body #matchModal .hol-hl-text>small{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;color:#c3d0db}
+html body #matchModal .hol-hl-text>strong{display:block;margin:2px 0 4px;font-size:clamp(24px,3.2vw,40px);line-height:1.05;font-weight:900;letter-spacing:-.01em;font-style:italic;text-shadow:0 3px 14px rgba(0,0,0,.6)}
+html body #matchModal .hol-hl[data-kind=penta] .hol-hl-text>strong{color:#ff4d5a;font-size:clamp(30px,4.2vw,52px)}
+html body #matchModal .hol-hl-text>p{margin:0 0 8px;font-size:13px;color:#dfe6ee}
+html body #matchModal .hol-hl-text>p>b{font-size:15px;color:#fff}
+html body #matchModal .hol-hl-log{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+html body #matchModal .hol-hl-log li{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:2px 6px 2px 2px;border-left:3px solid var(--live-blue);background:rgba(255,255,255,.06);border-radius:0 4px 4px 0;min-width:0;animation:holHlRow .3s ease-out both}
+html body #matchModal .hol-hl-log li[data-color=red]{border-left-color:var(--live-red)}
+html body #matchModal .hol-hl-log li:nth-child(2){animation-delay:.06s}html body #matchModal .hol-hl-log li:nth-child(3){animation-delay:.12s}html body #matchModal .hol-hl-log li:nth-child(4){animation-delay:.18s}html body #matchModal .hol-hl-log li:nth-child(5){animation-delay:.24s}html body #matchModal .hol-hl-log li:nth-child(6){animation-delay:.3s}
+html body #matchModal .hol-hl-log img{width:20px;height:20px;border-radius:4px;object-fit:cover;flex:0 0 20px}
+html body #matchModal .hol-hl-log b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #matchModal .hol-hl-log span{color:#8a98a8}
+html body #matchModal .hol-hl-log em{font-style:normal;color:#a6b5c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #matchModal .hol-hl-toggle{white-space:nowrap}
+html body #matchModal .hol-hl-toggle[aria-pressed=false]{opacity:.7}
+@keyframes holHlIn{from{transform:translateY(30%);opacity:0}to{transform:none;opacity:1}}
+@keyframes holHlOut{to{transform:translateY(20%);opacity:0}}
+@keyframes holHlArt{from{transform:scale(1.18) translateX(-4%)}to{transform:scale(1.04)}}
+@keyframes holHlRow{from{transform:translateX(10px);opacity:0}to{transform:none;opacity:1}}
+@media(max-width:700px){
+ html body #matchModal .hol-hl{grid-template-columns:36% 1fr;min-height:50%}
+ html body #matchModal .hol-hl-icon{width:42px;height:42px;left:10px;bottom:10px}
+ html body #matchModal .hol-hl-text{padding:10px 10px 10px 4px}
+ html body #matchModal .hol-hl-text>strong{font-size:26px}
+ html body #matchModal .hol-hl[data-kind=penta] .hol-hl-text>strong{font-size:32px}
+ html body #matchModal .hol-hl-log li{font-size:10.5px}
+ html body #matchModal .hol-hl-log li:nth-child(n+5){display:none}
+ html body #matchModal[data-mode=live] .hol-hl-toggle{font-size:11px;padding:7px 9px}
+}
+@media(prefers-reduced-motion:reduce){
+ html body #matchModal .hol-live-map-panel canvas{transition:none}
+ html body #matchModal .hol-live-map-panel.is-hl canvas{transform:none}
+ html body #matchModal .hol-hl,html body #matchModal .hol-hl *{animation:none!important}
+}

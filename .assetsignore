@@ -11,6 +11,8 @@
 !match-live.css
 !live-broadcast.js
 !live-broadcast.css
+!live-highlight.js
+!live-highlight.css
 !rift-map.js
 !bgm.js
 !manifest.webmanifest
