@@ -13,6 +13,7 @@ const C={
  MGR_REP_START:50
 };
 window.HOL_COACH_C=C;
+const POOL_DATA_V=2; // 코치 데이터가 늘면 올린다(옛 세이브 시장에 새 무소속 코치 추가)
 const STATS=["draft","tactics","dev","mental","analysis","rep"];
 const LABEL={draft:"밴픽",tactics:"전술",dev:"육성",mental:"멘탈",analysis:"분석",rep:"명성"};
 const TRAITS={
@@ -35,18 +36,18 @@ const inStove=()=>!!(state.stoveActive||state.finished||state.phase>=4);
 /* ---------- 코치 만들기 ---------- */
 function secondSpec(id,spec){const pool=["draft","tactics","dev","mental","analysis"].filter(s=>s!==spec);return pool[hash(id+"|s2")%pool.length]}
 function salaryOf(role,tier){return r1(role==="hc"?1+tier*.6:.4+tier*.25)}
-function make({id,ign,real,team,role,tier,spec,traits,stats,fictional,origin}){
+function make({id,ign,real,team,role,tier,spec,traits,stats,fictional,origin,note}){
  const h=hash(id),base=C.TIER_BASE[tier]||74,adj=role==="c"?-3:0,s={};
  STATS.forEach((k,i)=>{s[k]=base+adj+((h>>>(i*3))%9)-4});
  s[spec]+=6;s[secondSpec(id,spec)]+=3;
  if(Array.isArray(stats))STATS.forEach((k,i)=>{if(Number.isFinite(stats[i]))s[k]=stats[i]});
  (traits||[]).forEach(t=>{if(t==="레전드 출신"&&!stats)s.rep+=8});
  STATS.forEach(k=>s[k]=clamp(Math.round(s[k]),40,99));
- return {id,ign,real:real||"",team:team||null,role,tier,spec,spec2:secondSpec(id,spec),traits:[...(traits||[])],stats:s,salary:salaryOf(role,tier),fictional:!!fictional,origin:origin||""};
+ return {id,ign,real:real||"",team:team||null,role,tier,spec,spec2:secondSpec(id,spec),traits:[...(traits||[])],stats:s,salary:salaryOf(role,tier),fictional:!!fictional,origin:origin||"",note:note||""};
 }
 const DB=new Map();
-(window.HOL_COACH_ROWS||[]).forEach(([id,ign,real,team,role,tier,spec,traits,stats])=>DB.set(id,make({id,ign,real,team,role,tier,spec,traits,stats})));
-function historicFor(team,year){const row=(window.HOL_HISTORIC_COACHES||{})[`${team}|${year}`];if(!row)return null;const [id,ign,real,tier,spec,traits]=row;const known=DB.get(id);return make({id,ign,real,team:null,role:"hc",tier,spec,traits,stats:known&&Number(year)>=2026?STATS.map(k=>known.stats[k]):null,origin:`${year} ${team} 감독`})}
+(window.HOL_COACH_ROWS||[]).forEach(([id,ign,real,team,role,tier,spec,traits,stats,note])=>DB.set(id,make({id,ign,real,team,role,tier,spec,traits,stats,note})));
+function historicFor(team,year){const row=(window.HOL_HISTORIC_COACHES||{})[`${team}|${year}`];if(!row)return null;const [id,ign,real,tier,spec,traits]=row;const known=DB.get(id);return make({id,ign,real,team:null,role:"hc",tier,spec,traits,stats:known&&Number(year)>=2026?STATS.map(k=>known.stats[k]):null,origin:`${year} ${team} 감독`,note:known?.note})}
 function generated(seed,rating,role,extra={}){
  const h=hash(seed),tier=clamp(rating>=90?4:rating>=86?3:rating>=82?2:1,1,4)-(role==="c"?1:0)||1;
  const spec=["draft","tactics","dev","mental","analysis"][h%5];
@@ -69,7 +70,8 @@ function S(){
  const pk=`${state.club}|${state.rosterYear??""}`;
  // 직접 영입한 코치가 없을 때만(빈자리·자동 배정뿐) 커리어가 바뀌면 시장·자동 코치를 다시 만든다.
  const onlyAuto=["head","c1","c2"].every(k=>!s.staff[k]||s.staff[k].auto);
- if(!s.pool||(s.poolKey!==pk&&onlyAuto)){s.pool=buildPool();s.poolKey=pk;if(s.autoKey&&s.autoKey!==pk){s.staff={head:null,c1:null,c2:null};s.autoKey=null}}
+ if(!s.pool||(s.poolKey!==pk&&onlyAuto)){s.pool=buildPool();s.poolKey=pk;s.poolDataV=POOL_DATA_V;if(s.autoKey&&s.autoKey!==pk){s.staff={head:null,c1:null,c2:null};s.autoKey=null}}
+ if(s.poolDataV!==POOL_DATA_V){s.poolDataV=POOL_DATA_V;mergeNewFreeAgents(s)}
  // 사용자 요청(2026-12-05): 커리어 시작 때는 가상 코치를 아무나 배정하고, 코치 영입은 첫 시즌이 끝난 스토브리그부터.
  if(!s.autoKey&&!inStove()){
   const h=hash(`auto|${pk}`);
@@ -82,6 +84,13 @@ function S(){
 function hiredIds(){const s=state.coachSys?.staff||{};return new Set(["head","c1","c2"].map(k=>s[k]?.id).filter(Boolean))}
 function aiTeams(){try{return [...new Set([...(state.opponentTeams||[]),...(typeof GLOBAL_OPPONENTS!=="undefined"?GLOBAL_OPPONENTS:[])])].filter(t=>t!==state.club)}catch(e){return []}}
 function employedByAi(c){if(!c.team)return false;return c.team!==state.club&&aiTeams().includes(c.team)}
+// 2026-12-12: 실제 코치 30명 추가. 이미 만든 세이브의 시장에도 새 무소속 실존 코치를 한 번 넣는다.
+function mergeNewFreeAgents(s){
+ const taken=new Set([...(s.pool||[]).map(c=>c.id),...["head","c1","c2"].map(k=>s.staff[k]?.id).filter(Boolean),...Object.values(s.aiHead||{}).map(c=>c?.id).filter(Boolean)]);
+ for(const c of DB.values())if(!c.team&&!taken.has(c.id))s.pool.push({...c,origin:"계약 없음"});
+ // 경력 한 줄이 없던 옛 카드에도 붙여 준다
+ s.pool.forEach(c=>{if(!c.note&&DB.get(c.id)?.note)c.note=DB.get(c.id).note});
+}
 function buildPool(){
  const out=new Map(),add=c=>{if(c&&!out.has(c.id))out.set(c.id,c)};
  const year=Number(state.rosterYear),team=state.archiveTeamName||state.club;
@@ -98,7 +107,8 @@ function refreshPool(){
  const s=S();if(!s)return;const keep=s.pool.filter(c=>!hiredIds().has(c.id));
  const ids=new Set(keep.map(c=>c.id));
  for(let i=0;i<4;i++){const g=generated(`pool|${season()}|${state.club}|r${i}`,[79,82,85,87][i],i%2?"c":"hc",{traits:i<2?["신예 코치"]:undefined,origin:i<2?"신예":"무소속"});if(!ids.has(g.id)){keep.push(g);ids.add(g.id)}}
- s.pool=keep.slice(-24);
+ const gen=keep.filter(c=>c.fictional),dropGen=new Set(gen.slice(0,Math.max(0,gen.length-8)).map(c=>c.id));
+ s.pool=keep.filter(c=>!dropGen.has(c.id));
 }
 
 /* ---------- 팀 수치 ---------- */
@@ -380,7 +390,7 @@ function marketHtml(){
   <div class="hcs-market-list">${list.map(c=>{const chk=acceptCheck(c,false),ban=firedNow(c);if(ban)return `<article class="hcs-card market fired"><header>${nameHtml(c)}<span class="hcs-origin">최근 방출</span></header>
    <div class="hcs-meta"><span>${c.role==="hc"?"감독 경력":"코치"}</span><span>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]}</span><span>연 ${c.salary}억</span></div>${bars(c)}
    <p class="hcs-fired-note">이번 스토브리그에 내보낸 코치예요. 다음 스토브리그부터 다시 영입할 수 있어요.</p></article>`;return `<article class="hcs-card market"><header>${nameHtml(c)}<span class="hcs-origin">${esc(c.origin||"")}</span></header>
-   <div class="hcs-meta"><span>${c.role==="hc"?"감독 경력":"코치"}</span><span>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]}</span><span>연 ${c.salary}억</span></div>${bars(c)}${traitsHtml(c)}
+   <div class="hcs-meta"><span>${c.role==="hc"?"감독 경력":"코치"}</span><span>전문 ${LABEL[c.spec]}·${LABEL[c.spec2]}</span><span>연 ${c.salary}억</span></div>${c.note?`<p class="hcs-career">${esc(c.note)}</p>`:""}${bars(c)}${traitsHtml(c)}
    <div class="hcs-actions">${!marketOpen()?"":empty.map(k=>`<button type="button" data-hcs-hire="${esc(c.id)}" data-slot="${k}">${SLOT[k]}로 영입</button>`).join("")}${marketOpen()&&!chk.ok&&empty.length?`<button type="button" class="ghost" data-hcs-hire="${esc(c.id)}" data-slot="${empty[0]}" data-bonus="1">연봉 30% 더 제시</button>`:""}</div>
    ${!chk.ok?`<small class="hcs-warn">명성 ${c.stats.rep} · 감독 명성이 모자라 거절할 수 있어요</small>`:""}</article>`}).join("")}</div></section>`;
 }

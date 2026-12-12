@@ -1,6 +1,6 @@
 /* 코치 데이터 (기획서 https://claude.ai/artifact/XuB7YcfANb7N12nKxAV9vs, 2026-12-05 조사)
    - 2027 실제 코칭스태프(공식·보도 기준). 능력치는 경력·성적으로 매긴 게임용 추정치이며 실제 평가가 아니다.
-   - 행 형식: [id, 닉네임, 본명, 팀, 역할("hc"|"c"), 등급 1~5, 전문 분야, 특성 목록, 능력치(선택: [밴픽,전술,육성,멘탈,분석,명성])]
+   - 행 형식: [id, 닉네임, 본명, 팀, 역할("hc"|"c"), 등급 1~5, 전문 분야, 특성 목록, 능력치(선택: [밴픽,전술,육성,멘탈,분석,명성]), 경력 한 줄(선택)]
    - 팀이 null이면 계약 없는 코치(코치 시장 후보).
    - 발표가 없는 팀은 coach-system.js가 팀 전력에 맞춘 가상 코치를 만든다. */
 window.HOL_COACH_ROWS=[
@@ -81,6 +81,14 @@ window.HOL_COACH_ROWS=[
  ["chengz","chengz","","Invictus Gaming","c",2,"analysis",[]],
  ["renzhe","Renzhe","李仁哲","Ninjas in Pyjamas","c",1,"dev",[]],
  ["yondaime","Yondaime","","Oh My God","c",2,"tactics",[]],
+ // 2026-12-12 추가: 감독이 비어 있던 팀의 실제 감독 (2026 보도 기준, 2027 발표 전이면 2026 코치진 유지)
+ ["clearlove","Clearlove","明凯","Weibo Gaming","hc",4,"tactics",["레전드 출신","국제전 경험"],[80,84,76,80,80,90],"2015 MSI 우승 정글러. EDG·JDG 감독(2025 LPL 4강), 2026 WBG 감독"],
+ ["sondy","손대영","손대영","Invictus Gaming","hc",3,"mental",["국제전 경험","카리스마"],[78,80,78,84,76,82],"MiG·Azubu Frost 1세대 감독, EDG·RNG·한화생명, 2026 IG 감독"],
+ ["chawy","Chawy","Wong Xing Lei","CTBC Flying Oyster","hc",4,"draft",["국제전 경험","메타 선도"],[84,82,78,78,82,80],"CFO 2025 LCP 3스플릿 전승 우승, 월즈 8강"],
+ ["wulala","Wulala","Liu Sheng-Wei","CTBC Flying Oyster","c",2,"analysis",[],null,"CFO 코치, 2025 그랜드슬램 코치진"],
+ ["thinkcard","Thinkcard","","FlyQuest","hc",4,"tactics",["국제전 경험"],[82,84,78,80,80,80],"FlyQuest 감독, 2024 월즈 8강·LCS 우승, 2026 복귀"],
+ ["naul","Naul","Võ Thành Luân","GAM Esports","hc",3,"dev",["리빌딩 장인"],[76,78,82,78,76,72],"Team Secret 감독 출신, 2026 GAM 감독"],
+ ["warhorse","WarHorse","Chen Ju-Chih","Team Secret Whales","hc",3,"tactics",["국제전 경험"],[78,80,76,78,78,74],"LPL 코치 출신, 2026 TSW 감독(MSI 출전)"],
  // 계약 없는 코치 (코치 시장)
  ["kkoma","kkOma","김정균",null,"hc",5,"draft",["카리스마","국제전 경험"],[90,87,84,86,86,96]],
  ["homme","Homme","윤성영",null,"hc",4,"tactics",["국제전 경험"]],
@@ -89,33 +97,57 @@ window.HOL_COACH_ROWS=[
  ["bengi","Bengi","배성웅",null,"hc",4,"mental",["레전드 출신","국제전 경험"]],
  ["shin","Shin","신동욱",null,"c",2,"dev",[]],
  ["naehyun","Naehyun","",null,"c",2,"tactics",[]],
- ["maizijian","Maizijian","",null,"hc",4,"tactics",["국제전 경험"]]
+ ["maizijian","Maizijian","",null,"hc",4,"tactics",["국제전 경험"]],
+ // 2026-12-12 추가: 계약 없는 실제 감독·코치 (경력·성적 기반 게임용 추정치)
+ ["kimjs","KIM","김정수",null,"hc",5,"tactics",["운영의 신","국제전 경험"],[86,91,82,84,86,92],"DWG KIA 2021 LCK 우승, Gen.G 2024·2025 MSI 2연패·LCK 우승"],
+ ["zefa","Zefa","이재민",null,"hc",5,"draft",["육성 전문가","국제전 경험"],[89,84,86,78,85,90],"담원 2020 월즈 우승 감독, T1 2021, DK 2022"],
+ ["choiwb","Edgar","최우범",null,"hc",4,"dev",["리빌딩 장인","국제전 경험"],[82,82,86,82,80,86],"삼성 갤럭시 2017 월즈 우승 감독, Gen.G·프레딧 브리온"],
+ ["nofe","NoFe","정노철",null,"hc",4,"tactics",["분위기 메이커","국제전 경험"],[82,85,78,85,80,84],"ROX 타이거즈 2016 LCK 우승, EDG·IG 감독"],
+ ["hirai","Hirai","강동훈",null,"hc",4,"analysis",["카리스마","국제전 경험"],[82,82,78,84,87,86],"롱주 2017 LCK 우승, KT 2022~2024 감독, 2026 아시안게임 국가대표 감독"],
+ ["heart","Heart","이관형",null,"hc",3,"mental",["레전드 출신"],[78,78,76,84,78,82],"LGD 감독, RNG 코치(Uzi 시절)"],
+ ["mafa","Mafa","원상연",null,"c",3,"draft",["레전드 출신"],[82,78,76,78,80,78],"Gen.G 2022 코치(LCK 우승), 서포터 출신"],
+ ["museong","Museong","",null,"c",2,"analysis",[],null,"Gen.G 2022 코치"],
+ ["locodoco","Locodoco","최윤섭",null,"hc",3,"tactics",["국제전 경험"],[78,82,76,76,80,76],"북미 Team Liquid·TSM 등 코치·감독"],
+ ["kanghj","강현종","강현종",null,"hc",3,"mental",[],[74,76,78,82,74,76],"CJ 엔투스 감독(LCK 1세대)"],
+ ["leejh","이지훈","이지훈",null,"c",2,"mental",[],null,"KT 애로우즈 2014 감독"],
+ ["xero","Xero","신혁",null,"hc",3,"dev",["리빌딩 장인"],[78,78,82,78,76,74],"paiN Gaming 감독(CBLOL), 2026 단장 전환"],
+ ["yamato","YamatoCannon","Jakob Mebdi",null,"hc",4,"mental",["카리스마","국제전 경험"],[82,80,78,86,80,86],"Splyce·Vitality(2018 월즈 8강)·Los Ratones 감독, Cloud9 코치"],
+ ["dylan","Dylan Falco","",null,"hc",5,"draft",["밴픽 장인","국제전 경험"],[88,85,80,82,86,90],"Fnatic 2018 월즈 준우승, G2 2021~2026 LEC 11회 우승"],
+ ["deilor","Deilor","Joaquín Pérez",null,"hc",3,"tactics",["국제전 경험"],[80,82,76,76,78,80],"Fnatic 2015 감독(LCS 전승 우승·월즈 4강)"],
+ ["youngbuck","YoungBuck","Joey Steltenpool",null,"c",3,"mental",["레전드 출신"],[78,78,76,82,76,80],"Fnatic 감독·코치(2017~2019)"],
+ ["peterdun","Peter Dun","",null,"hc",4,"dev",["육성 전문가"],[80,82,85,80,82,80],"Splyce(2018 올해의 코치)·EG(2022 LCS 우승)·Team Heretics"],
+ ["inero","Inero","",null,"hc",3,"analysis",["국제전 경험"],[80,78,76,76,84,76],"LCS 코치, 2026 ENC 미국 대표 감독"],
+ ["jatt","Jatt","Joshua Leesman",null,"hc",3,"analysis",[],[78,78,76,78,82,78],"Team Liquid 감독, 해설 출신"],
+ ["zikz","Zikz","",null,"hc",3,"mental",["카리스마"],[76,80,76,84,76,80],"CLG 2015·2016 LCS 2연패, MSI 2016 준우승"],
+ ["maestro","Maestro","Lucas Pierre",null,"hc",4,"tactics",["리빌딩 장인"],[80,84,82,80,78,78],"INTZ·FURIA 감독, CBLOL 2회 우승·최우수 감독 2회"],
+ ["sarkis","Sarkis","Matheus Guimarães",null,"c",2,"tactics",[],null,"paiN Gaming 코치·2026 감독"],
+ ["blidzy","Blidzy","",null,"c",2,"dev",["신예 코치"],null,"Karmine Corp Blue 감독(LFL)"]
 ];
 /* 옛 카드 팀의 그 시절 감독. 키 = "팀|연도". 그 팀으로 커리어를 시작하면 코치 시장에 '그 시절 감독'으로 나온다.
    [id, 닉네임, 본명, 등급, 전문 분야, 특성] — 2027 시장에 같은 id가 있으면 그 시절 버전으로 대신한다. */
 window.HOL_HISTORIC_COACHES={
  "T1|2025":["kkoma","kkOma","김정균",5,"draft",["카리스마","국제전 경험"]],
- "Gen.G|2025":["kimjs","김정수","김정수",5,"tactics",["운영의 신","국제전 경험"]],
+ "Gen.G|2025":["kimjs","KIM","김정수",5,"tactics",["운영의 신","국제전 경험"]],
  "Hanwha Life Esports|2025":["homme","Homme","윤성영",4,"tactics",["국제전 경험"]],
  "Dplus KIA|2025":["cvmax","cvMax","김대호",5,"draft",["밴픽 장인","육성 전문가"]],
  "T1|2024":["kkoma","kkOma","김정균",5,"draft",["카리스마","국제전 경험"]],
- "Gen.G|2024":["kimjs","김정수","김정수",5,"tactics",["운영의 신","국제전 경험"]],
+ "Gen.G|2024":["kimjs","KIM","김정수",5,"tactics",["운영의 신","국제전 경험"]],
  "Hanwha Life Esports|2024":["dandy","DanDy","최인규",5,"tactics",["운영의 신","국제전 경험"]],
  "Gen.G|2023":["score","Score","고동빈",4,"mental",["카리스마","레전드 출신"]],
  "T1|2023":["bengi","Bengi","배성웅",4,"mental",["레전드 출신","국제전 경험"]],
  "JD Gaming|2023":["homme","Homme","윤성영",4,"tactics",["국제전 경험"]],
  "T1|2022":["bengi","Bengi","배성웅",4,"mental",["레전드 출신","국제전 경험"]],
  "EDward Gaming|2021":["maizijian","Maizijian","",5,"tactics",["국제전 경험","운영의 신"]],
- "DWG KIA|2021":["kimjs","김정수","김정수",5,"tactics",["운영의 신","국제전 경험"]],
- "Fredit BRION|2021":["choiwb","최우범","최우범",3,"dev",["리빌딩 장인"]],
- "DAMWON Gaming|2020":["kimjs","김정수","김정수",5,"tactics",["운영의 신","국제전 경험"]],
+ "DWG KIA|2021":["kimjs","KIM","김정수",5,"tactics",["운영의 신","국제전 경험"]],
+ "Fredit BRION|2021":["choiwb","Edgar","최우범",3,"dev",["리빌딩 장인"]],
+ "DAMWON Gaming|2020":["zefa","Zefa","이재민",5,"draft",["육성 전문가","국제전 경험"]],
  "DAMWON Gaming|2019":["zefa","Zefa","이재민",4,"draft",["육성 전문가"]],
  "G2 Esports|2019":["grabbz","GrabbZ","",5,"draft",["밴픽 장인","국제전 경험"]],
  "Griffin|2018":["cvmax","cvMax","김대호",5,"draft",["밴픽 장인","육성 전문가"]],
  "Griffin|2019":["cvmax","cvMax","김대호",5,"draft",["밴픽 장인","육성 전문가"]],
  "Invictus Gaming|2018":["ssong","Ssong","김상수",5,"draft",["국제전 경험","육성 전문가"]],
- "Longzhu Gaming|2017":["nofear","Nofear","강동훈",4,"tactics",["카리스마"]],
- "Samsung Galaxy|2017":["choiwb","최우범","최우범",4,"dev",["리빌딩 장인","국제전 경험"]],
+ "Longzhu Gaming|2017":["hirai","Hirai","강동훈",4,"tactics",["카리스마"]],
+ "Samsung Galaxy|2017":["choiwb","Edgar","최우범",4,"dev",["리빌딩 장인","국제전 경험"]],
  "ROX Tigers|2016":["nofe","NoFe","정노철",4,"tactics",["분위기 메이커"]],
  "SK Telecom T1|2016":["kkoma","kkOma","김정균",5,"draft",["카리스마","국제전 경험"]],
  "SK Telecom T1|2015":["kkoma","kkOma","김정균",5,"draft",["카리스마","국제전 경험"]],
