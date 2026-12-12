@@ -49,10 +49,13 @@ function releasePenalty(p){return isDue(p)?0:round1((Number(p.salary)||0)*remain
 
 /* ---------- 2. 성향·요구 조건·만족도 ---------- */
 function traits(p){
+ // 실제 성향(player-persona.js)이 있으면 그것을, 없으면 세이브별 해시
+ try{if(window.HolPersona){const x=HolPersona.get(p);return {ambition:x.ambition,loyalty:x.loyalty,money:x.money,playtime:x.playtime}}}catch(e){}
  const h=holCareerHash(holCareerState().seed+"|trait|"+key(p));
  const t=i=>1+((h>>>(i*7))%5);
  return {ambition:t(0),loyalty:t(1),money:t(2),playtime:t(3)};
 }
+function personaInfo(p){try{return window.HolPersona?HolPersona.renewFactor(p):null}catch(e){return null}}
 function age(p){try{return Number(p.career?.age)||holCardAge(p).age}catch(e){return 24}}
 function termPref(p){const a=age(p);return a<=22?1:a>=28?3:2}
 function teamLevel(){try{return holPerformanceTier()}catch(e){return 2}}
@@ -94,7 +97,8 @@ function nego(p,mode){
  if(!book[k]){
   const base=mode==="renew"?holRenewalSalary(p):holDemandSalary(p);
   const demand=roundStep(base*(mode==="renew"&&!inStove()?TM.MIDSEASON:1));
-  book[k]={demand,original:demand,patience:TM.PATIENCE,broken:false,done:false,rivals:rivalsFor(p,mode),last:null};
+  const loyal=mode==="renew"&&traits(p).loyalty>=5;
+  book[k]={demand,original:demand,patience:TM.PATIENCE+(loyal?1:0),broken:false,done:false,rivals:rivalsFor(p,mode),last:null};
  }
  return book[k];
 }
@@ -106,13 +110,13 @@ function satisfaction(p,mode,n,offer){
  const diff=Math.abs(offer.term-pref);s+=diff===0?3:diff===1?-3:-8;
  s+=TM.BONUS_SAT[offer.bonus||0]*(tr.ambition>=4?1.25:1);
  s+=TM.APPEAL[teamLevel()-1]*(tr.ambition/3);
- if(mode==="renew")s+=(tr.loyalty-3)*2+Math.min(TM.LOYAL_MAX,TM.LOYAL_PER*(Number(p.contractSeasons)||0));
+ if(mode==="renew"){s+=(tr.loyalty-3)*2+Math.min(TM.LOYAL_MAX,TM.LOYAL_PER*(Number(p.contractSeasons)||0));if(personaInfo(p)?.home)s+=tr.loyalty>=4?5:2}
  else s+=(tr.playtime-3);  // 주전 보장(영입은 항상 주전 자리) 선호
  return Math.max(0,Math.min(100,Math.round(s)));
 }
 function rivalSatisfaction(p,r){
  const tr=traits(p),money=.6+(tr.money-1)*.2;
- return Math.max(0,Math.min(100,Math.round(75+(r.ratio-1)*100*money*.8+rivalAppeal(r.team)*(tr.ambition/3))));
+ return Math.max(0,Math.min(100,Math.round(75+(r.ratio-1)*100*money*.8+rivalAppeal(r.team)*(tr.ambition/3)-(tr.loyalty-3)*4)));
 }
 function bestRival(p,n){
  return (n.rivals||[]).map(r=>({...r,sat:rivalSatisfaction(p,r)})).sort((a,b)=>b.sat-a.sat)[0]||null;
@@ -247,6 +251,17 @@ const LINES={
  open:["조건 이야기해 보죠.","제 요구는 이렇습니다.","어떤 제안을 준비하셨나요?"]
 };
 const pick=(arr,salt)=>arr[holCareerHash(salt+"|"+(panelCtx?.n.patience||0))%arr.length];
+function personaLine(p){
+ const pi=personaInfo(p);if(!pi)return "";
+ const pct=Math.round((pi.factor-1)*100),note=HolPersona.get(p).note;
+ if(!note&&!pct&&!pi.home)return "";
+ const tag=pct<0?`연봉 양보 ${pct}%`:pct>0?`연봉 욕심 +${pct}%`:"";
+ return `<p class="tm-persona ${pct<0?"is-loyal":pct>0?"is-money":""}">${pi.home?"💙 친정팀 · ":""}${esc(note||(pct<0?"팀에 남고 싶어 함":"조건을 꼼꼼히 따짐"))}${tag?` <b>${tag}</b>`:""}</p>`;
+}
+function personaChip(p){
+ const pi=personaInfo(p);if(!pi)return "";const pct=Math.round((pi.factor-1)*100);
+ return pct<0?`<em class="tm-pchip is-loyal" title="충성 성향 연봉 양보">${pi.home?"💙 ":""}충성 ${pct}%</em>`:pct>0?`<em class="tm-pchip is-money" title="연봉 욕심">돈 +${pct}%</em>`:"";
+}
 function stars(v){return "★".repeat(v)+"☆".repeat(5-v)}
 function panelMarkup(){
  const {p,mode,n,offer,fee}=panelCtx,tr=traits(p),sat=satisfaction(p,mode,n,offer),riv=bestRival(p,n),pref=termPref(p);
@@ -260,13 +275,14 @@ function panelMarkup(){
  return `<div class="tm-backdrop" id="tmBackdrop"><section class="tm-panel" role="dialog" aria-modal="true" aria-label="${esc(p.n)} 계약 협상">
  <header class="tm-head"><div><small>${mode==="renew"?(inStove()?"재계약 협상":"조기 재계약 협상 · 요구 +5%"):"영입 협상"}</small><b>${esc(p.pos)} · ${esc(p.n)}</b><span>${age(p)}세 · ${mode==="sign"&&typeof holScoutOvr==="function"?holScoutOvr(p):`OVR ${Number(p.r).toFixed?Number(p.r).toFixed(1).replace(/\.0$/,""):p.r}`} · ${esc(holPlayerTier(p))}급${mode==="sign"?` · ${esc(p.team||p.currentTeam||"FA")}`:` · 계약 ~${contractUntil(p)}`}</span></div><button type="button" class="tm-close" data-tm-close aria-label="닫기">✕</button></header>
  <div class="tm-traits">${[["야망",tr.ambition],["충성",tr.loyalty],["돈",tr.money],["출전",tr.playtime]].map(([l,v])=>`<span title="${l} ${v}/5"><em>${l}</em><i>${stars(v)}</i></span>`).join("")}</div>
+ ${mode==="renew"?personaLine(p):""}
  ${riv?`<p class="tm-rival">🔥 <b>${esc(riv.team)}</b> 관심 · 제안 규모 약 ${roundStep(n.original*riv.ratio*.92)}~${roundStep(n.original*riv.ratio*1.08)}억</p>`:""}
  <p class="tm-demand">요구 조건 <b>연봉 ${n.demand}억 · ${pref}시즌</b>${f.known&&f.pct?` ${holFormChip(f)}`:""}${mode==="sign"&&fee?` · 이적료 ${fee}억(즉시 지불)`:""}</p>
  ${f.text?`<p class="tm-form">${esc(f.text)}</p>`:""}
  <div class="tm-field"><label>연봉</label><div class="tm-salary"><button type="button" data-tm-step="-1" ${offer.salary<=lo||closed?"disabled":""}>−</button><output>${offer.salary.toFixed(1)}억</output><button type="button" data-tm-step="1" ${offer.salary>=hi||closed?"disabled":""}>+</button><input type="range" min="${lo}" max="${hi}" step="${TM.STEP}" value="${offer.salary}" data-tm-range ${closed?"disabled":""} aria-label="제안 연봉"></div></div>
  <div class="tm-field"><label>계약 기간</label><div class="tm-seg">${[1,2,3].map(t=>`<button type="button" data-tm-term="${t}" aria-pressed="${offer.term===t}" ${closed?"disabled":""}>${t}시즌${t===pref?" ★":""}</button>`).join("")}</div></div>
  <div class="tm-field"><label>우승 보너스</label><div class="tm-seg">${["없음","소","대"].map((l,b)=>`<button type="button" data-tm-bonus="${b}" aria-pressed="${(offer.bonus||0)===b}" ${closed?"disabled":""}>${l}${b?` ${bonusAmt(b)}억`:""}</button>`).join("")}</div></div>
- <div class="tm-meter"><div class="tm-meter-top"><span>만족도 <b>${sat}</b></span><span class="tm-patience" aria-label="인내심 ${n.patience}">${[0,1,2].map(i=>`<i class="${i<n.patience?"on":""}"></i>`).join("")}</span></div><div class="tm-bar"><i style="width:${sat}%" class="${sat>=TM.ACCEPT?"ok":sat>=TM.COUNTER?"mid":"low"}"></i><b style="left:${TM.ACCEPT}%"></b></div></div>
+ <div class="tm-meter"><div class="tm-meter-top"><span>만족도 <b>${sat}</b></span><span class="tm-patience" aria-label="인내심 ${n.patience}">${Array.from({length:Math.max(TM.PATIENCE,n.patience)},(_,i)=>`<i class="${i<n.patience?"on":""}"></i>`).join("")}</span></div><div class="tm-bar"><i style="width:${sat}%" class="${sat>=TM.ACCEPT?"ok":sat>=TM.COUNTER?"mid":"low"}"></i><b style="left:${TM.ACCEPT}%"></b></div></div>
  <p class="tm-say">“${esc(n.last||pick(LINES.open,key(p)))}”</p>
  <p class="tm-avail ${avail<0?"is-negative":""}">계약 후 가용 금액 <b>${holMoneyText(avail)}</b>${offer.bonus?` · 우승 시 보너스 ${bonusAmt(offer.bonus)}억 별도`:""}</p>
  <div class="tm-actions">${closed?`<button type="button" data-tm-close>닫기</button>`:`<button type="button" class="ghost" data-tm-asis>요구 조건 그대로 수락</button><button type="button" data-tm-offer>제안하기</button>`}</div>
@@ -330,7 +346,7 @@ renderContractChoices=function(){
  const rows=state.roster.map((p,i)=>{
   const due=isDue(p),until=contractUntil(p),f=holFormSummary(p),n=due?nego(p,"renew"):null,riv=n?bestRival(p,n):null,pen=releasePenalty(p);
   const status=n?.broken?`<em class="tm-tag is-bad">협상 결렬</em>`:due?`<em class="tm-tag is-due">계약 만료</em>`:isExpiringSoon(p)?`<em class="tm-tag is-soon">${until}시즌 후 만료</em>`:`<em class="tm-tag">~${until}</em>`;
-  return `<div class="contract-row tm-contract"><div><b>${esc(p.pos)} · ${esc(p.n)} ${status}</b><small>OVR ${p.r} · ${age(p)}세 · 연봉 ${Number(p.salary||0).toFixed(1)}억${due?` → 요구 <b>${holRenewalSalary(p)}억</b> ${holFormChip(f)}`:""}</small>${due&&f.text?`<small class="hol-form-line">${esc(f.text)}</small>`:""}${riv?`<small class="tm-rival-line">🔥 ${esc(riv.team)} 관심</small>`:""}</div><div class="contract-actions">${due&&!n.broken?`<button type="button" data-tm-renew="${i}">재계약 협상</button><button type="button" class="ghost" data-tm-release="${i}">FA 방출</button>`:due?"":`<button type="button" class="ghost" data-tm-release="${i}">방출${pen?` · 위약금 ${pen}억`:""}</button>`}</div></div>`;
+  return `<div class="contract-row tm-contract"><div><b>${esc(p.pos)} · ${esc(p.n)} ${status}</b><small>OVR ${p.r} · ${age(p)}세 · 연봉 ${Number(p.salary||0).toFixed(1)}억${due?` → 요구 <b>${holRenewalSalary(p)}억</b> ${holFormChip(f)}${personaChip(p)}`:""}</small>${due&&f.text?`<small class="hol-form-line">${esc(f.text)}</small>`:""}${riv?`<small class="tm-rival-line">🔥 ${esc(riv.team)} 관심</small>`:""}</div><div class="contract-actions">${due&&!n.broken?`<button type="button" data-tm-renew="${i}">재계약 협상</button><button type="button" class="ghost" data-tm-release="${i}">FA 방출</button>`:due?"":`<button type="button" class="ghost" data-tm-release="${i}">방출${pen?` · 위약금 ${pen}억`:""}</button>`}</div></div>`;
  }).join("");
  const dueCount=state.roster.filter(isDue).length;
  root.innerHTML=`<p class="tiny tm-contract-note">${dueCount?`재계약 대상 ${dueCount}명. 재계약하지 않은 선수는 다음 시즌 시작 때 계약이 끝나 팀을 떠나요.`:"이번 스토브리그 재계약 대상 선수가 없습니다."} 계약 기간 중 방출하면 남은 연봉의 ${Math.round(TM.RELEASE_PENALTY*100)}%를 위약금으로 내요.</p>${rows}`;

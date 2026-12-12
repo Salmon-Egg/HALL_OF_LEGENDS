@@ -11,6 +11,13 @@
 .tm-traits em{font-style:normal;font-size:11px;color:#737780;font-weight:700}
 .tm-traits i{font-style:normal;color:#C30010;font-size:12px;letter-spacing:-1px}
 .tm-rival{margin:6px 0;padding:7px 10px;border-radius:10px;background:#FDECEC;color:#8F0010;font-size:12px}
+.tm-persona{margin:6px 0;padding:7px 10px;border-radius:10px;background:#F7F8FA;color:#4A4F59;font-size:12px;line-height:1.45}
+.tm-persona.is-loyal{background:#EAF3FF;color:#1F4E8C}
+.tm-persona.is-money{background:#FFF4E0;color:#8A5A00}
+.tm-persona b{white-space:nowrap;margin-left:2px}
+.tm-pchip{font-style:normal;display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:800;background:#F2F3F5;color:#4A4F59;white-space:nowrap}
+.tm-pchip.is-loyal{background:#EAF3FF;color:#1F4E8C}
+.tm-pchip.is-money{background:#FFF4E0;color:#8A5A00}
 .tm-demand{margin:8px 0 2px;font-size:13px}
 .tm-form{margin:0 0 8px;color:#737780;font-size:11.5px}
 .tm-field{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px;margin:9px 0}

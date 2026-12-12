@@ -66,7 +66,7 @@ function info(n,pos,team){
  return track(n,pos,team);
 }
 function tenure(t){return Math.max(0,S()-(Number(t.since)||S())+1)}
-function loyalty(t){return Math.min(8,tenure(t)*.8)+(t.oneClub?3:0)}
+function loyalty(t){let v=Math.min(8,tenure(t)*.8)+(t.oneClub?3:0);try{if(window.HolPersona&&!t.career)v+=(HolPersona.get(t).loyalty-3)*1.5}catch(e){}return v}
 
 /* ---------- 팀 명성 ---------- */
 const prestigeCache=new Map();
