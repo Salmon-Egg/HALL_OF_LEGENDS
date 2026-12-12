@@ -1,0 +1,79 @@
+/* 경기 화면 중계 보강: 골드 차이 그래프 + 스코어보드 (live-broadcast.js) */
+html body #matchModal .hol-lb-tabs{display:flex;gap:4px;padding:3px;border-radius:8px;background:#0f161d}
+html body #matchModal .hol-lb-tabs>button{min-height:30px;padding:4px 12px!important;border:0!important;border-radius:6px!important;background:transparent!important;color:#a6b5c7!important;font-size:12.5px!important;font-weight:700;box-shadow:none!important}
+html body #matchModal .hol-lb-tabs>button[aria-pressed=true]{background:#fff!important;color:#20232A!important}
+
+html body #matchModal .hol-lb-graph{padding:8px 12px 10px;border-bottom:1px solid #354454}
+html body #matchModal .hol-lb-graph>header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;font-size:11.5px}
+html body #matchModal .hol-lb-graph>header>b{color:#a6b5c7;font-weight:700}
+html body #matchModal .hol-lb-now{font-weight:800;font-size:12.5px;color:#edf2f8}
+html body #matchModal .hol-lb-now[data-color=blue]{color:var(--live-blue)}
+html body #matchModal .hol-lb-now[data-color=red]{color:var(--live-red)}
+html body #matchModal .hol-lb-svg{position:relative;height:84px}
+html body #matchModal .hol-lb-svg svg{display:block;width:100%;height:100%;overflow:visible}
+html body #matchModal .hol-lb-svg .grid line{stroke:#2a3943;stroke-width:1;vector-effect:non-scaling-stroke}
+html body #matchModal .hol-lb-svg .zero{stroke:#5b6a79;stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+html body #matchModal .hol-lb-svg .c-blue{fill:rgba(117,177,255,.32)}
+html body #matchModal .hol-lb-svg .c-red{fill:rgba(255,128,145,.32)}
+html body #matchModal .hol-lb-svg .edge{fill:none;stroke:#edf2f8;stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+html body #matchModal .hol-lb-svg .dot{fill:#fff}
+html body #matchModal .hol-lb-svg .cap{position:absolute;left:2px;font-size:9.5px;line-height:1;color:#7d8a98;pointer-events:none}
+html body #matchModal .hol-lb-svg .cap.top{top:1px}
+html body #matchModal .hol-lb-svg .cap.bottom{bottom:1px}
+html body #matchModal .hol-lb-svg .cap.end{left:auto;right:2px;bottom:1px}
+
+/* 스코어보드 탭: 타임라인(필터·피드)을 가리고 표를 보인다 */
+html body #matchModal .hol-live-feed-panel.is-board :is(.hol-live-filters,.hol-live-feed,#liveFollow){display:none!important}
+html body #matchModal .hol-lb-board[hidden]{display:none!important}
+html body #matchModal .hol-lb-board{flex:1;min-height:0;overflow:auto;padding:8px 10px 10px;display:grid;grid-auto-rows:max-content;gap:10px;align-content:start}
+html body #matchModal .hol-lb-team{border-left:3px solid var(--live-blue);background:#131d27;border-radius:8px}
+html body #matchModal .hol-lb-team[data-color=red]{border-left-color:var(--live-red)}
+html body #matchModal .hol-lb-team>header{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid #2a3943;font-size:12px}
+html body #matchModal .hol-lb-team>header>strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#fff}
+html body #matchModal .hol-lb-team>header>span{color:#c3d0db;font-weight:700}
+html body #matchModal .hol-lb-team>header>b{color:#fff;font-weight:800}
+html body #matchModal .hol-lb-team table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+html body #matchModal .hol-lb-team th{padding:5px 4px;font-size:10px;font-weight:700;color:#7d8a98;text-align:center;background:none;border:0}
+html body #matchModal .hol-lb-team th:first-child{text-align:left;padding-left:10px;width:34%}
+html body #matchModal .hol-lb-team th:nth-child(2){width:17%}
+html body #matchModal .hol-lb-team th:nth-child(3){width:10%}
+html body #matchModal .hol-lb-team th:nth-child(4){width:16%}
+html body #matchModal .hol-lb-team td{padding:4px 4px;border-top:1px solid #1f2b36;text-align:center;color:#edf2f8;vertical-align:middle;background:none}
+html body #matchModal .hol-lb-team td:first-child{text-align:left;padding-left:8px}
+html body #matchModal .hol-lb-team tr.is-dead td{opacity:.45}
+html body #matchModal .hol-lb-player{display:flex;align-items:center;gap:6px;min-width:0}
+html body #matchModal .hol-lb-player>img{width:24px;height:24px;border-radius:5px;flex:0 0 24px;object-fit:cover;background:#263544}
+html body #matchModal .hol-lb-player>span{display:grid;min-width:0;line-height:1.15}
+html body #matchModal .hol-lb-player strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body #matchModal .hol-lb-player small{font-size:10px;color:#8a98a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body #matchModal .hol-lb-team td.kda{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+html body #matchModal .hol-lb-team td.num{font-variant-numeric:tabular-nums;color:#c3d0db}
+html body #matchModal .hol-lb-team td.dmg span{display:block;font-size:11px;font-variant-numeric:tabular-nums}
+html body #matchModal .hol-lb-team td.dmg i{display:block;height:3px;margin-top:2px;border-radius:2px;background:linear-gradient(90deg,var(--live-blue) var(--w),#25323f var(--w))}
+html body #matchModal .hol-lb-team[data-color=red] td.dmg i{background:linear-gradient(90deg,var(--live-red) var(--w),#25323f var(--w))}
+html body #matchModal .hol-lb-team td.items>div{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;max-width:84px;margin:0 auto}
+html body #matchModal .hol-lb-team td.items i{aspect-ratio:1;border-radius:2px;background:#25323f}
+html body #matchModal .hol-lb-team td.items i.is-full{background:#d7dee6}
+html body #matchModal .hol-lb-team td.items i.is-part{background:linear-gradient(90deg,#d7dee6 50%,#25323f 50%)}
+html body #matchModal .hol-lb-team td.items small{display:block;margin-top:2px;font-size:9.5px;color:#8a98a8;font-variant-numeric:tabular-nums}
+
+/* 데스크톱: 오른쪽 칼럼 높이 안에서 표가 스크롤 */
+@media(min-width:1000px){
+ html body #matchModal .hol-live-feed-panel .hol-live-section-head{padding:8px 12px!important}
+}
+/* 모바일: 스코어보드는 펼쳐서 보여 주고, 표는 촘촘하게 */
+@media(max-width:999px){
+ html body #matchModal .hol-lb-board{overflow:visible}
+}
+@media(max-width:430px){
+ html body #matchModal .hol-lb-tabs>button{padding:4px 10px!important;font-size:12px!important}
+ html body #matchModal .hol-lb-board{padding:8px 6px 10px}
+ html body #matchModal .hol-lb-team table{font-size:11px}
+ html body #matchModal .hol-lb-team th:first-child{width:33%;padding-left:8px}
+ html body #matchModal .hol-lb-team td{padding:5px 2px}
+ html body #matchModal .hol-lb-team td:first-child{padding-left:6px}
+ html body #matchModal .hol-lb-player>img{width:22px;height:22px;flex-basis:22px}
+ html body #matchModal .hol-lb-player strong{font-size:11px}
+ html body #matchModal .hol-lb-player small{font-size:9px}
+ html body #matchModal .hol-lb-team td.items>div{max-width:60px;gap:1.5px}
+}

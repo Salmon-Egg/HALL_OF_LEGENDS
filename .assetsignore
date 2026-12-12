@@ -9,6 +9,8 @@
 !game.css
 !match-live.js
 !match-live.css
+!live-broadcast.js
+!live-broadcast.css
 !rift-map.js
 !bgm.js
 !manifest.webmanifest
