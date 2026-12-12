@@ -206,5 +206,59 @@ if(typeof draftCard==="function"){
  };
 }
 
-window.HolMetaPatch={ensurePatch,buildPatch,seasonStats,levelOf,draftEdge,showPatchModal};
+
+/* ---------- 스킵(자동 진행) 경기: 가벼운 자동 밴픽 ----------
+   시즌·대회 스킵(quickMode)은 원래 밴픽 없이 계산해서 챔피언 기록이 안 쌓였다(그래서 패치도 안 바뀜).
+   정식 자동 밴픽(holQuickAutoDraft)은 한 세트 약 0.35초라 스킵이 너무 느려지므로,
+   실제 프로 픽·밴 분포(HOL_PRO_DRAFT_2026) × 선수 선호 × 이번 시즌 패치 단계로 빠르게 뽑는다(세트당 수 ms).
+   뽑은 조합은 finalizeDraft로 평가해 그대로 경기 계산에 쓰므로 승패도 챔피언 영향을 받는다. */
+let liteCache=null;
+function litePools(){
+ const sig=(hasState()?state.season+"|"+state.league:"")+"|"+JSON.stringify(patchOf()?.levels||{});
+ if(liteCache&&liteCache.sig===sig)return liteCache;
+ const P=(typeof POS!=="undefined"&&POS)||["TOP","JUG","MID","ADC","SUP"],D=HOL_PRO_DRAFT_2026,list=champList();
+ const key=c=>typeof holProKey==="function"?holProKey(c.id):c.id;
+ const roles={};
+ P.forEach(R=>{roles[R]=list.map(c=>{const n=Number(D.role?.[R]?.[key(c)])||0;return n>=3?{c,w:(n+2)*Math.exp(levelOf(c.id)*.4)}:null}).filter(Boolean)});
+ const bans=list.map(c=>{const n=Number(D.ban?.[key(c)])||0;return n>=20?{c,w:n*Math.exp(levelOf(c.id)*.35)}:null}).filter(Boolean);
+ liteCache={sig,roles,bans,P};return liteCache;
+}
+function wpick(arr,used){
+ const xs=arr.filter(x=>!used.has(x.c.id));let t=xs.reduce((a,x)=>a+x.w,0);if(!xs.length)return null;
+ let r=Math.random()*t;for(const x of xs){r-=x.w;if(r<=0)return x.c}return xs[xs.length-1].c;
+}
+function liteDraft(m){
+ if(typeof HOL_PRO_DRAFT_2026==="undefined"||typeof finalizeDraft!=="function"||champList().length<40)return null;
+ const L=litePools(),used=new Set(),side=Math.random()<.5?"blue":"red",enemy=side==="blue"?"red":"blue";
+ const d={match:m,lite:true,actions:[],index:0,bans:{blue:[],red:[]},picks:{blue:[],red:[]},used:[],champions:champList(),side,autoAssign:true};
+ for(let i=0;i<10;i++){const c=wpick(L.bans,used);if(!c)break;used.add(c.id);d.bans[i%2?"red":"blue"].push(c)}
+ const ourNames=(state.roster||[]).map(p=>p.n),theirNames=(typeof opponentRosterForDraft==="function"?opponentRosterForDraft(d):[])||[];
+ const team=(names)=>L.P.map((R,i)=>{
+  const pool=L.roles[R].map(x=>{let pref=0;try{pref=names[i]?proChampionPreference(names[i],x.c,R):0}catch(e){}return {c:x.c,w:x.w*Math.exp(Math.max(-3,Math.min(30,pref))/9)}});
+  const c=wpick(pool,used);if(c)used.add(c.id);return c;
+ });
+ const ours=team(ourNames),theirs=team(theirNames);
+ if(ours.some(x=>!x)||theirs.some(x=>!x))return null;
+ d.picks[side]=ours;d.picks[enemy]=theirs;d.used=[...used];
+ let temp=null;const prev=typeof activeDraft!=="undefined"?activeDraft:null;
+ try{
+  if(!document.getElementById("draftMain")){temp=document.createElement("div");temp.id="draftMain";temp.hidden=true;document.body.appendChild(temp)}
+  try{activeDraft=d}catch(e){}
+  finalizeDraft(d,ours,theirs);
+  // 스킵 경기 승패가 예전(밴픽 없음)과 크게 달라지지 않게 밴픽 보정은 절반만 쓴다.
+  if(d.result){d.result.lite=true;d.result.bonus=(Number(d.result.bonus)||0)*.5}
+  return d.result||null;
+ }catch(e){console.warn("스킵 경기 밴픽 생성 실패",e);return null}
+ finally{try{activeDraft=prev}catch(e){}temp?.remove()}
+}
+if(typeof simulateMatchSteps==="function"){
+ const baseSteps=simulateMatchSteps;
+ simulateMatchSteps=function*(m,live){
+  // 스킵 중이고 밴픽이 없으면(또는 앞 세트의 가벼운 밴픽이면) 이 세트용 가벼운 밴픽을 새로 만든다.
+  try{if(typeof quickMode!=="undefined"&&quickMode&&hasState()&&(!state.currentDraft||state.currentDraft.lite)){ensurePatch();state.currentDraft=liteDraft(m)||null}}catch(e){}
+  return yield* baseSteps.apply(this,arguments);
+ };
+}
+
+window.HolMetaPatch={ensurePatch,buildPatch,seasonStats,levelOf,draftEdge,showPatchModal,liteDraft};
 })();
