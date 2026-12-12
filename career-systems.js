@@ -297,7 +297,8 @@ function holSettleCareerSeason() {
   const wins=Number(state.record?.w)||0;
   const base=Number(state.seasonIncome)||90;
   holCareerTransaction("income",base-12,"리그 중계권·분배금","broadcast");
-  holCareerTransaction("income",12+Math.min(12,wins*.4),"팬 굿즈 수입","merch");
+  // 팬·굿즈(club-ops.js): 팬 수·승수로 매출, 정산 때 팬 수 갱신. 없으면 예전 공식.
+  holCareerTransaction("income",typeof holClubMerchSettle==="function"?holClubMerchSettle(wins,placements):12+Math.min(12,wins*.4),"팬 굿즈 수입","merch");
   for(const sponsor of sponsors){
     holCareerTransaction("income",sponsor.base,sponsor.name+" 계약금","sponsor");
     holCareerTransaction("income",sponsor.earned,sponsor.name+" 성적 보너스","sponsor");
@@ -306,6 +307,7 @@ function holSettleCareerSeason() {
   const seasonPayroll=state.roster.reduce((sum,p)=>sum+(Number(p.salary)||0),0);
   holCareerTransaction("expense",holLuxuryTax(seasonPayroll),"사치세 (총연봉 "+HOL_LUXURY_TAX_LINE+"억 초과분의 "+Math.round(HOL_LUXURY_TAX_RATE*100)+"%)","tax");
   for(const item of HOL_OPERATING_COSTS)holCareerTransaction("expense",item.amount,item.label,"operating");
+  if(typeof holFacilityUpkeepSettle==="function")holFacilityUpkeepSettle();
   finance.receipts=sponsors.map(sponsor=>({name:sponsor.name, brand:sponsor.brand, guaranteed:sponsor.base, bonus:sponsor.earned, rate:sponsor.rate}));
   finance.receipt=finance.receipts[0];
   const titleBonus=Math.min(.19,(placements.worlds===1?.12:0)+(placements.msi===1?.07:0)+placements.leagueTitles*.045);

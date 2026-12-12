@@ -3098,7 +3098,9 @@ function* simulateMatchSteps(m,live=null){
  const identityEdge=typeof holIdentityMatchEdge==="function"?holIdentityMatchEdge(m):0;
  // 시즌 메타 패치(meta-patch.js): 버프·너프 챔피언 차이, 최대 ±0.8점.
  const patchEdge=typeof holMetaPatchEdge==="function"?holMetaPatchEdge(draft):0;
- let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge+sanityEdge+talkEdge+coachEdge+identityEdge+patchEdge)*.4;
+ // 구단 시설 숙소(club-ops.js): 컨디션 보정, 최대 .24점.
+ const facilityEdge=typeof holFacilityMatchEdge==="function"?holFacilityMatchEdge(m):0;
+ let base=(avg-oppRating+form+draftEdge+masteryAdj+banEdge+noteEdge+sanityEdge+talkEdge+coachEdge+identityEdge+patchEdge+facilityEdge)*.4;
  const mod={earlyLane:pd("early")*2.2,firstObjective:pd("objective")*1.8+pd("early"),objectiveTrade:pd("objective")*1.2,midLane:pd("engage")*.8+pd("siege")*.8,objectiveControl:pd("objective")*1.6+pd("engage")*1.2,lateGame:pd("scale")*2.6+pd("engage")*1.2};
  // 조합 속도(초반·오브젝트·후반) 차이의 영향. 1.0이면 최상 드래프트가 같은 전력 상대로 80%를 넘겨 0.6으로 낮췄다.
  for(const key in mod)mod[key]*=.6;

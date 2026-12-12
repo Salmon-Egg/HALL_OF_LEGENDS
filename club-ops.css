@@ -1,0 +1,32 @@
+/* 구단 시설 · 팬·굿즈 (club-ops.js) */
+html body .hco-sub{margin:-6px 0 10px}
+html body .hco-facs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+html body .hco-fac{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid #E0E2E6;border-radius:12px;background:#F7F8FA;min-width:0}
+html body .hco-fac.is-built{background:#fff;border-color:#e7b9bd}
+html body .hco-fac-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+html body .hco-fac-top b{font-size:15px}
+html body .hco-fac-top em{font-style:normal;font-size:11px;font-weight:700;color:#5b6170;background:#EEF0F3;border-radius:999px;padding:2px 7px}
+html body .hco-ic{font-size:17px;line-height:1}
+html body .hco-pips{display:inline-flex;gap:3px;margin-left:auto}
+html body .hco-pips i{width:14px;height:6px;border-radius:999px;background:#E0E2E6}
+html body .hco-pips i.is-on{background:#c30010}
+html body .hco-fac p{margin:0;font-size:13px;font-weight:600;color:#1d2230;line-height:1.45}
+html body .hco-next{display:block;font-size:11.5px;font-weight:500;color:#6b7180;margin-top:2px}
+html body .hco-act{margin-top:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html body .hco-act button{min-height:34px;padding:6px 12px;font-size:13px}
+html body .hco-act button:disabled{opacity:.45;cursor:not-allowed}
+html body .hco-why{font-size:11.5px;color:#8a8f99}
+html body .hco-max{font-size:12px;font-weight:700;color:#c30010}
+html body .hco-fan-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:8px}
+html body .hco-fan-kpis>div{padding:10px 12px;border:1px solid #E0E2E6;border-radius:12px;background:#F7F8FA;display:flex;flex-direction:column;gap:2px;min-width:0}
+html body .hco-fan-kpis small{font-size:11.5px;color:#6b7180}
+html body .hco-fan-kpis b{font-size:18px}
+html body .hco-fan-kpis span{font-size:11.5px;color:#6b7180}
+html body .hco-forecast b{font-weight:800}
+@media (max-width:720px){
+ html body .hco-facs{grid-template-columns:1fr;gap:8px}
+ html body .hco-fac{padding:10px 12px}
+ html body .hco-fan-kpis{grid-template-columns:1fr 1fr;gap:8px}
+ html body .hco-fan-kpis>div:last-child{grid-column:1 / -1}
+ html body .hco-fan-kpis b{font-size:16px}
+}
